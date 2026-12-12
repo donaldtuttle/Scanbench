@@ -89,7 +89,8 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
  self.onmessage=async e=>{
   try{
    let out;
-   if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
+   if(e.data.op==='preflight')out=await stlPreflight(e.data.a);
+   else if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
      const m=await ThreeMF.parse(e.data.opt.buf);
      m.box=bounds(m);out={m};
    }else out=work(e.data);

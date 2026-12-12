@@ -206,7 +206,7 @@ function guide(){
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
  <h3>5 &nbsp; Verify</h3>
- <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
+ <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
@@ -236,6 +236,30 @@ function addOther(m,name){
  }
  commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
 }
+function downloadGeometry(blob,name){
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);tell('Requested download of '+a.download);
+}
+function reviewSTL(data,name){
+ const {audit:q,box,triangles,sourceVertices,stlVertices,source}=data.info;
+ const dz=box.lo[2],merged=sourceVertices-stlVertices;
+ const issue=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate||q.crossings;
+ const changed=q.nonmanifold!==source.nonmanifold || q.boundary!==source.boundary || q.components!==source.components;
+ const warning=changed?note('Connectivity changed on STL reimport. Open edges '+count(source.boundary)+' → '+count(q.boundary)+', nonmanifold edges '+count(source.nonmanifold)+' → '+count(q.nonmanifold)+', surfaces '+count(source.components)+' → '+count(q.components)+'.','warn'):'';
+ const height=Math.abs(dz)>.0005?note('Minimum Z is '+fmt(dz,3)+' mm. If the bottom should sit at zero, use Align → Center XY & ground Z after your last edit.','warn'):'';
+ dialog('STL export check',
+  '<p>Reopened the binary STL in memory. All '+count(triangles)+' triangles retained their positions and winding.</p>'+
+  '<div class="note"><b>XYZ bounds</b> &nbsp; '+box.size.map(n=>fmt(n)).join(' × ')+' mm<br><b>Minimum Z</b> &nbsp; '+fmt(dz,3)+' mm</div>'+
+  (merged?'<p>Vertex count changed from '+count(sourceVertices)+' to '+count(stlVertices)+'. STL omits vertex IDs and unused points. Scanbench joins identical positions on import.</p>':'')+
+  warning+height+auditHTML(q)+
+  '<div class="row fill">'+act('returnToPart','Back to model','','')+act('acceptSTL',issue?'Save STL anyway':'Save STL','save','primary')+'</div>');
+ const target=$('dialogContent');
+ target.querySelector('[data-action="returnToPart"]').onclick=()=>$('modal').close();
+ target.querySelector('[data-action="acceptSTL"]').onclick=()=>{$('modal').close();downloadGeometry(data.blob,name)};
+ $('modal').addEventListener('close',()=>{if(! $('modal').open)target.replaceChildren()},{once:true});
+}
+
 function chooseExport(m,label){
  if(preview)throw Error('Apply the repair or discard its preview before exporting.');
  const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
@@ -243,15 +267,19 @@ function chooseExport(m,label){
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
- ${m.f.length?act('download-stl','STL  ·  Triangle mesh','save','primary wide'):''}
+ ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}
  ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
  ${act('download-obj','OBJ  ·  '+(m.f.length?'Mesh':'Vertices'),'save','wide')}
  ${!m.f.length?note('STL requires faces. Reconstruct the point cloud in a separate meshing tool first.'):''}`);
  $('dialogContent').querySelectorAll('[data-action^="download-"]').forEach(btn=>btn.onclick=guard(async()=>{
    const type=btn.dataset.action.split('-')[1];$('modal').close();
+   const filename=source+'-scanbench.'+type;
+   if(type==='stl'){
+     const data=await execute('Checking the exported STL…','preflight',m);
+     reviewSTL(data,filename);return;
+   }
    const {blob}=await execute('Encoding '+type.toUpperCase()+'…','save',m,null,{type});
-   let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=source+'-scanbench.'+type;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-   tell('Requested download of '+a.download);
+   downloadGeometry(blob,filename);
  }));
 }
 function rotate(a,deg){

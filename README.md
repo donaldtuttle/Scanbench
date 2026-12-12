@@ -1,4 +1,4 @@
-# Scanbench 1.1
+# Scanbench 1.1.1
 
 Scanbench is an offline 3D scan editor for mechanical parts. Open a scan, align the part to world axes, and rebuild a broken side by reflecting the intact one. All geometry stays in the browser. Coordinates use millimeters.
 
@@ -20,6 +20,7 @@ The files below are the original standalone builds. The first, previously unnumb
 | --- | --- |
 | [1.0](versions/Scanbench-1.0.html) | Open, crop, register, orient and mirror scans. Measure distances and save a new mesh. |
 | [1.1](versions/Scanbench-1.1.html) | Recover perpendicular axes, load simple 3MF meshes and inspect crossing triangles. |
+| [1.1.1](versions/Scanbench-1.1.1.html) | Reopen encoded STL bytes before saving and check how coordinate welding changes connectivity. |
 
 ## Development
 
