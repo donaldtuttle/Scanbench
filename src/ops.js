@@ -67,7 +67,8 @@ function work({op,a,b,opt}){
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
-    case 'audit':return {info:Surgery.audit(a)};
+    case 'audit':return {info:{...Surgery.audit(a),crossings:Crossings.check(a).crossings}};
+    case 'relax':({m,info}=relaxFolds(a));break;
     case 'clean':m=Surgery.clean(a,opt.k);break;
     case 'largest':m=Surgery.largest(a);break;
     case 'crop':m=crop(a,opt);break;
@@ -75,6 +76,7 @@ function work({op,a,b,opt}){
     case 'transform':m=transform(a,opt);break;
     case 'datum':info=Orient.datum(opt.points);m=transform(a,info);break;
     case 'plane':info=Orient.plane(a,opt.tol);m=transform(a,info);break;
+    case 'square':info=Orient.square(a);m=transform(a,info);break;
     case 'pca':info=Orient.pca(a);m=transform(a,info);break;
     case 'pairs':info=Registration.pairs(opt.from,opt.to);m=transform(a,info);break;
     case 'icp':info=Registration.icp(a,b,opt);m=transform(a,info);break;
@@ -84,8 +86,14 @@ function work({op,a,b,opt}){
   return {m,info};
 }
 if(typeof document==="undefined" && typeof self!=="undefined"){
- self.onmessage=e=>{
-  try{let out=work(e.data);self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
+ self.onmessage=async e=>{
+  try{
+   let out;
+   if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
+     const m=await ThreeMF.parse(e.data.opt.buf);
+     m.box=bounds(m);out={m};
+   }else out=work(e.data);
+   self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
   catch(err){self.postMessage({error:err.message||String(err)})}
  };
 }

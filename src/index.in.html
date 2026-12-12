@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench • Geometry workshop</title>
+<title>Scanbench 1.1 • Geometry workshop</title>
 <style>
 *{box-sizing:border-box}
 :root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
@@ -85,7 +85,7 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench</span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -111,7 +111,7 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
 <footer><span class="row" style="color:#007363"><span class="dot"></span>Local only</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
 <dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
 <div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
-<input hidden type="file" id="files" accept=".stl,.obj,.ply">
+<input hidden type="file" id="files" accept=".stl,.obj,.ply,.3mf">
 <script type="text/plain" id="worker">
 /* ENGINE */
 </script>

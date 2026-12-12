@@ -131,7 +131,9 @@ function panel(){
    </section><section><h3>Set scale</h3><div class="row">${field('scale',1,'×') }${act('scale','Scale XYZ')}</div><p>Coordinates are read as mm. Use 25.4 for source inches or 1,000 for meters.</p></section>`;
  }
  if(tab==='Align'){
-   content=`<section><h3>Automatic orientation</h3><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
+   content=`<section><h3>Automatic orientation</h3>
+   ${act('square','Align flat faces to XYZ','box','primary wide',!m.f.length)}
+   <p>For parts with perpendicular faces. Confirm the result in Top and Front. Curved parts may need datum points.</p><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
    ${act('pca','Align principal axes','Align','wide')}
    <div class="row end"><label class="label" for="tolerance">Plane tolerance</label><div style="width:122px">${field('tolerance',tol,'mm',.05)}</div></div>
    ${act('plane','Fit dominant face to XY','','wide')}
@@ -150,7 +152,10 @@ function panel(){
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section><section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
-      ${audit?auditHTML(audit):''}</section>
+      ${audit?auditHTML(audit):''}
+      ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
+        '<p>For small scan folds only. Local smoothing moves nearby points. Check the dimensions after using it.</p>'+act('relax','Relax local crossings','','wide'):''}
+      ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
  if(tab==='Register') content=registrationHTML();
@@ -158,9 +163,9 @@ function panel(){
  if($('otherName'))$('otherName').textContent=doc.other;
 }
 function auditHTML(q){
- const labels={components:'Connected surfaces',boundary:'Open edges',nonmanifold:'Nonmanifold edges',inconsistent:'Winding conflicts',degenerate:'Degenerate faces'};
- let bad=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate;
- return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Basic edge checks passed. Self-intersections, wall thickness and physical fit still need inspection.',bad?'warn':'good');
+ const labels={components:'Connected surfaces',boundary:'Open edges',nonmanifold:'Nonmanifold edges',inconsistent:'Winding conflicts',degenerate:'Degenerate faces',crossings:'Crossing triangle pairs'};
+ let bad=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate||q.crossings;
+ return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Edge and crossing checks passed. Shared vertices, coplanar overlap, wall thickness and fit still need inspection.',bad?'warn':'good');
 }
 function registrationHTML(){
  if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open scan</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
@@ -192,23 +197,23 @@ function dialog(title,html){
 function guide(){
  dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open scan. Save results before closing the tab. Each export creates a new file.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. Assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
- <p>Choose Align. Click three points on a known face, starting at the intended origin. Use the second point to set X and the third to set the positive side of Y. Z follows the right-hand rule. Use Top and Front to check the result.</p>
+ <p>On parts with flat perpendicular faces, try Align flat faces to XYZ. For manual alignment, click Pick datum points, then select three points on a known face, starting at the intended origin. Use the second point to set X and the third to set the positive side of Y. Z follows the right-hand rule. Use Top and Front to check the result.</p>
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
  <h3>5 &nbsp; Verify</h3>
- <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. The mirror operation shares cut vertices and preserves existing defects. Check the slicer layers and test fit off the crate before use.</p>
+ <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
 function chooseFile(what){actionFile=what;$('files').value='';$('files').click()}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
- if(!/\.(ply|obj|stl)$/i.test(file.name))throw Error('Choose a PLY, STL or OBJ exported from Revo Scan.');
+ if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
  if(file.size>1024**3)throw Error('File exceeds 1 GiB. Crop the scan first.');
  if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
@@ -220,6 +225,15 @@ async function loadScan(file,whichFile){
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
+ if(!doc.demo && m.p.length===doc.a.p.length && m.f.length===doc.a.f.length){
+  let same=true;
+  for(let i=0;i<m.f.length&&same;i++)if(m.f[i]!==doc.a.f[i])same=false;
+  for(let i=0;i<m.p.length&&same;i+=3){
+    let u=m.p[i]-doc.a.p[i],v=m.p[i+1]-doc.a.p[i+1],w=m.p[i+2]-doc.a.p[i+2];
+    if(u*u+v*v+w*w>0.000004)same=false;
+  }
+  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return;
+ }
  commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
 }
 function chooseExport(m,label){
@@ -248,6 +262,7 @@ async function edit(op,opt,label,fit=true){
  let m=fixed();
  let {m:result,info}=await execute(label+'…',op,m,null,opt);
  commit(which?{b:result}:{a:result},label);
+ if(op==='square')metrics= 'About '+pct(info.fraction)+' of sampled surface area is within 6° of the world axes. Verify the mirror plane independently.';
  if(op==='plane')metrics='Plane support '+pct(info.fraction)+' · RMS '+fmt(info.rms,3)+' mm';
  if(op==='datum')metrics='Plane RMS '+fmt(info.rms,3)+' mm';
  if(op==='clean'||op==='largest')tell(count((m.p.length-result.p.length)/3)+' vertices removed.');
@@ -308,6 +323,7 @@ async function doAction(id){
     let h=num('height');
     return edit('crop',{u:[0,0,1],v:[1,0,0],c:[0,0,0],rect:[-Infinity,-Infinity,h,Infinity],inside:false},'Trimmed scan bed');
   }
+  case 'square':return edit('square',{},'Aligned flat faces');
   case 'pca':return edit('pca',{},'Aligned principal axes');
   case 'plane':tol=num('tolerance',0);return edit('plane',{tol},'Fitted dominant plane');
   case 'applyDatum':return edit('datum',{points},'Aligned datum');
@@ -317,6 +333,12 @@ async function doAction(id){
   case 'calibrate':return applyScale(num('known',0)/measured());
   case 'clean':kStd=num('cutoff',0);return edit('clean',{k:kStd},'Filtered outliers');
   case 'largest':return edit('largest',{},'Kept largest surface');
+  case 'relax':{
+    const {m:r,info}=await execute('Relaxing local folds…','relax',m);
+    commit(which?{b:r}:{a:r},'Relaxed local crossings');audit=info.audit;
+    metrics='Moved '+count(info.changed)+' vertices, up to '+fmt(info.maximum,3)+' mm. Check contact surfaces. Undo to restore.';
+    refresh();return;
+  }
   case 'audit':audit=(await execute('Checking topology…','audit',m)).info;break;
   case 'show':
    show=i;if(i===2&&mode==='pairs'){mode='';points=[]}

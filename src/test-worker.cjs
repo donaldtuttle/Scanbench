@@ -18,7 +18,7 @@ async function run(op,a,b,opt) {
  const {m:res}=await run('mirror',broken,null,{axis:0,side:-1,offset:0});
  function pts(g){return Array.from({length:g.p.length/3},(_,i)=>g.p.slice(i*3,3*i+3).join(',')).sort()}
  assert.deepEqual(pts(res),pts(whole));
- const closed={boundary:0,nonmanifold:0,degenerate:0,inconsistent:0,components:1};
+ const closed={boundary:0,nonmanifold:0,degenerate:0,inconsistent:0,components:1,crossings:0};
  assert.deepEqual((await run('audit',res)).info,closed);
  for(let type of ['stl','ply','obj']){
    let {blob}=await run('save',res,null,{type}),buf=await blob.arrayBuffer();

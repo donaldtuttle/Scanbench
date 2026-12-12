@@ -171,5 +171,61 @@ const Orient = (() => {
     }
     return {...center(a,best,false),count,fraction:count/total,rms:Math.sqrt(error/count)};
   }
-  return {pca,plane,datum};
+  // Recover mutually perpendicular directions from the surface of machined or
+  // printed parts. Initial PCA fixes the order and signs, not the final angles.
+  // Assign each triangle to the closest unsigned world axis. Use its area to
+  // avoid overweighting dense tessellation. Robust iterations reject fillets.
+  function square(mesh) {
+    const p=checked(mesh),f=mesh.f;
+    if(!f || !f.length) throw Error('Flat-face alignment requires mesh triangles.');
+    let {x,y,z}=fit(p),R=[x,y,z];
+    const count=Math.min(240000,f.length/3),stride=f.length/(3*count);
+    let normals=new Float64Array(count*4),total=0,n=0;
+    for(let i=0;i<count;i++){
+      let j=3*Math.floor(i*stride),a=f[j]*3,b=f[j+1]*3,c=f[j+2]*3;
+      let ax=p[b]-p[a],ay=p[b+1]-p[a+1],az=p[b+2]-p[a+2],bx=p[c]-p[a],by=p[c+1]-p[a+1],bz=p[c+2]-p[a+2];
+      let u=ay*bz-az*by,v=az*bx-ax*bz,w=ax*by-ay*bx,L=Math.hypot(u,v,w);
+      if(!(L>0))continue;
+      normals[n++]=u/L;normals[n++]=v/L;normals[n++]=w/L;normals[n++]=L;total+=L;
+    }
+    if(!total)throw Error('No valid triangle areas.');
+    let support;
+    for(const gate of [38,29,20,14,9,6]){
+      const cs=Math.cos(gate*Math.PI/180);
+      for(let iter=0;iter<9;iter++){
+        let A=[0,0,0,0,0,0,0,0,0],s=0;
+        support=[0,0,0];
+        const [X,Y,Z]=R;
+        for(let i=0;i<n;i+=4){
+          let a=normals[i],b=normals[i+1],c=normals[i+2],area=normals[i+3];
+          let u=X[0]*a+X[1]*b+X[2]*c,v=Y[0]*a+Y[1]*b+Y[2]*c,w=Z[0]*a+Z[1]*b+Z[2]*c;
+          let k=0,d=u;
+          if(Math.abs(v)>Math.abs(d)){k=1;d=v}
+          if(Math.abs(w)>Math.abs(d)){k=2;d=w}
+          if(Math.abs(d)<cs)continue;
+          support[k]+=area;
+          let wt=(Math.abs(d)-cs)**2*area*d;
+          A[3*k]+=wt*u;A[3*k+1]+=wt*v;A[3*k+2]+=wt*w;
+        }
+        // Solve the 3D proper-rotation Procrustes step by coordinate ascent.
+        for(let k=0;k<6;k++)for(let [i,j] of [[0,1],[0,2],[1,2]]){
+          let a=Math.atan2(A[3*i+j]-A[3*j+i],A[3*i+i]+A[3*j+j]);
+          if(Math.abs(a)<1e-12)continue;
+          s+=Math.abs(a);
+          let C=Math.cos(a),S=Math.sin(a);
+          for(let k=0;k<3;k++){
+            let d=A[3*k+i],e=A[3*k+j];
+            A[3*k+i]=C*d+S*e;A[3*k+j]=C*e-S*d;
+            d=R[i][k];e=R[j][k];R[i][k]=C*d+S*e;R[j][k]=C*e-S*d;
+          }
+        }
+        if(s<1e-7)break;
+      }
+    }
+    let share=support.map(v=>v/total),fraction=share[0]+share[1]+share[2];
+    if(fraction<.15||share.filter(x=>x>.025).length<2)throw Error('Too few flat, perpendicular faces. Pick datum points instead.');
+    return {...center(p,{x:R[0],y:R[1],z:R[2]},true),fraction,share};
+  }
+
+  return {pca,plane,datum,square};
 })();

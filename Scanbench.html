@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench • Geometry workshop</title>
+<title>Scanbench 1.1 • Geometry workshop</title>
 <style>
 *{box-sizing:border-box}
 :root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
@@ -85,7 +85,7 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench</span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -111,7 +111,7 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
 <footer><span class="row" style="color:#007363"><span class="dot"></span>Local only</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
 <dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
 <div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
-<input hidden type="file" id="files" accept=".stl,.obj,.ply">
+<input hidden type="file" id="files" accept=".stl,.obj,.ply,.3mf">
 <script type="text/plain" id="worker">
 // Geometry-only codecs. Coordinates are kept in source units (assumed mm).
 const Formats = (() => {
@@ -456,6 +456,136 @@ const Formats = (() => {
   return {parse,exportFile};
 })();
 
+// Narrow import for Revo Scan: one plain mesh, one untransformed build item,
+// millimeter coordinates, optional per-vertex colors (geometry only).
+// Reject other 3MF dialects explicitly instead of ignoring placement or units.
+const ThreeMF = (() => {
+  'use strict';
+  const LIMIT = 256 * 1024 * 1024;
+  const utf8 = bytes => new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  function check(test, why) {
+    if (!test) throw Error('3MF: '+why+'. Try exporting a meshed OBJ or STL from Revo Scan.');
+  }
+  function checksum(bytes) {
+    const table = new Uint32Array(256);
+    for (let j=0;j<256;j++) {
+      let x=j;
+      for(let k=0;k<8;k++) x=(x>>>1)^((x&1)?0xedb88320:0);
+      table[j]=x;
+    }
+    let x=-1;
+    for(let i=0;i<bytes.length;i++) x=(x>>>8)^table[(x^bytes[i])&255];
+    return (~x)>>>0;
+  }
+  // No file extraction, path traversal, network or general-purpose XML parser.
+  // Only the model part is inflated, with a bound on the actual output bytes.
+  async function unpack(input) {
+    const data=ArrayBuffer.isView(input)?new Uint8Array(input.buffer,input.byteOffset,input.byteLength):new Uint8Array(input);
+    const d=new DataView(data.buffer,data.byteOffset,data.byteLength);
+    const u=(i)=>d.getUint32(i,true),s=(i)=>d.getUint16(i,true);
+    const end=data.length-22;
+    check(end>=0 && u(end)===0x06054b50 && s(end+20)===0 && !u(end+4) && s(end+8)===3 && s(end+10)===3,
+      'expected a simple three-entry Revo Scan archive');
+    let pos=u(end+16);
+    const central=pos;
+    check(pos+u(end+12)===end,'invalid directory');
+    const seen=new Set(),paths=['[content_types].xml','3d/3dmodel.model','_rels/.rels'];
+    let model;
+    for(let i=0;i<3;i++){
+      check(pos+46<=end && u(pos)===0x02014b50,'damaged ZIP directory');
+      const n=s(pos+28),flags=s(pos+8),method=s(pos+10),crc=u(pos+16),size=u(pos+20),length=u(pos+24),local=u(pos+42);
+      check(pos+46+n<=end && local+30<=central && u(local)===0x04034b50 && !(flags&~0x800) && (method===8||method===0)
+        && s(local+6)===flags && s(local+8)===method && s(local+26)===n && !s(pos+34),'unsupported ZIP format');
+      const path=utf8(data.subarray(pos+46,pos+46+n)).toLowerCase();
+      const start=local+30+n+s(local+28);
+      check(paths.includes(path)&&!seen.has(path)&&start+size<=central&&
+        utf8(data.subarray(local+30,local+30+n)).toLowerCase()===path,'unexpected archive entry');
+      seen.add(path);
+      if(path===paths[1]){
+        check(length>0 && length<=LIMIT && size<=LIMIT && (method!==0 || size===length),'invalid size or model XML above 256 MiB');
+        check(u(local+14)===crc && u(local+18)===size && u(local+22)===length,'ZIP header mismatch');
+        model={method,crc,length,src:data.subarray(start,start+size)};
+      }
+      pos+=46+n+s(pos+30)+s(pos+32);
+    }
+    check(pos===end && model,'missing model part');
+    const {method,crc,length,src}=model;
+    let bytes=src;
+    if(method===8){
+      let stream;
+      try {stream=new DecompressionStream('deflate-raw');}
+      catch(e){throw Error('3MF requires a browser supporting deflate-raw. Try a current desktop Edge or Chrome.');}
+      const reader=new Blob([src]).stream().pipeThrough(stream).getReader();
+      bytes=new Uint8Array(length);
+      let written=0;
+      try{
+        for(;;){
+          const {done,value}=await reader.read();if(done)break;
+          check(written+value.byteLength<=length,'expanded archive exceeds its declared size');
+          bytes.set(value,written); written+=value.byteLength;
+        }
+      }finally{reader.cancel().catch(()=>{});}
+      check(written===length,'truncated model');
+    }
+    check(checksum(bytes)===crc,'model CRC mismatch');
+    return utf8(bytes);
+  }
+  // A strict grammar keeps object/build semantics explicit. These regexes
+  // consume the entire model in order. Unknown elements and attributes fail.
+  function mesh(text){
+    let at=0;
+    function accept(re) {
+      re.lastIndex=at;
+      const x=re.exec(text);
+      if(x)at=re.lastIndex;
+      return x;
+    }
+    function need(re,why){
+      const m=accept(re);
+      check(m,why||'only one untransformed Revo Scan mesh is supported');
+      return m;
+    }
+    accept(/\s*<\?xml\s+version="1\.0"\s+encoding="UTF-8"\s*\?>/iy);
+    need(/\s*<model\s+unit="millimeter"(?:\s+xmlns:m="http:\/\/schemas\.microsoft\.com\/3dmanufacturing\/material\/2015\/02")?\s+xmlns="http:\/\/schemas\.microsoft\.com\/3dmanufacturing\/core\/2015\/02"\s*>\s*<resources>/y,
+      'expected Revo Scan millimeter geometry');
+    const colors=accept(/\s*<m:colorgroup\s+id="([1-9]\d*)">/y);
+    if(colors){
+      let count=0;
+      const color=/\s*<m:color\s+color="#[a-f0-9]{6}(?:[a-f0-9]{2})?"\s*\/>/iy;
+      while(accept(color))count++;
+      check(count>0,'empty color group');
+      need(/\s*<\/m:colorgroup>/y);
+    }
+    const id=need(/\s*<object\s+id="([1-9]\d*)"(?:\s+type="model")?\s*>\s*<mesh>\s*<vertices>/y)[1];
+    const vertex=/\s*<vertex\s+x="([+0-9.eE-]{1,48})"\s+y="([+0-9.eE-]{1,48})"\s+z="([+0-9.eE-]{1,48})"\s*\/>/y;
+    const triangle=/\s*<triangle\s+v1="(\d{1,10})"\s+v2="(\d{1,10})"\s+v3="(\d{1,10})"(?:\s+pid="\d+"\s+p1="\d+"\s+p2="\d+"\s+p3="\d+")?\s*\/>/y;
+    function read(re,Type,limit,n) {
+      let data=new Type(3072),i=0,row;
+      while((row=accept(re))){
+        check(i<3*limit,'mesh exceeds the vertex or triangle limit');
+        if(i===data.length){
+          const bigger=new Type(Math.min(3*limit,2*i));bigger.set(data);data=bigger;
+        }
+        for(let j=1;j<=3;j++){
+          const v=Number(row[j]);
+          check(n?v<n:Number.isFinite(Math.fround(v)),n?'invalid face index':'invalid vertex coordinate');
+          data[i++]=v;
+        }
+      }
+      check(i>0,'missing or invalid vertex or triangle data');
+      return data.slice(0,i);
+    }
+    const p=read(vertex,Float32Array,3000000,0);
+    need(/\s*<\/vertices>\s*<triangles>/y);
+    const f=read(triangle,Uint32Array,6000000,p.length/3);
+    need(/\s*<\/triangles>\s*<\/mesh>\s*<\/object>\s*<\/resources>\s*<build>/y);
+    const built=need(/\s*<item\s+objectid="([1-9]\d*)"\s*\/>\s*<\/build>\s*<\/model>\s*$/y)[1];
+    check(id===built,'build item does not match the mesh');
+    return {p,f};
+  }
+  return {async parse(input){return mesh(await unpack(input))}};
+})();
+
 // R is a row-major orthonormal frame. Coordinates in that frame are R * point + t.
 const Orient = (() => {
   'use strict';
@@ -629,7 +759,63 @@ const Orient = (() => {
     }
     return {...center(a,best,false),count,fraction:count/total,rms:Math.sqrt(error/count)};
   }
-  return {pca,plane,datum};
+  // Recover mutually perpendicular directions from the surface of machined or
+  // printed parts. Initial PCA fixes the order and signs, not the final angles.
+  // Assign each triangle to the closest unsigned world axis. Use its area to
+  // avoid overweighting dense tessellation. Robust iterations reject fillets.
+  function square(mesh) {
+    const p=checked(mesh),f=mesh.f;
+    if(!f || !f.length) throw Error('Flat-face alignment requires mesh triangles.');
+    let {x,y,z}=fit(p),R=[x,y,z];
+    const count=Math.min(240000,f.length/3),stride=f.length/(3*count);
+    let normals=new Float64Array(count*4),total=0,n=0;
+    for(let i=0;i<count;i++){
+      let j=3*Math.floor(i*stride),a=f[j]*3,b=f[j+1]*3,c=f[j+2]*3;
+      let ax=p[b]-p[a],ay=p[b+1]-p[a+1],az=p[b+2]-p[a+2],bx=p[c]-p[a],by=p[c+1]-p[a+1],bz=p[c+2]-p[a+2];
+      let u=ay*bz-az*by,v=az*bx-ax*bz,w=ax*by-ay*bx,L=Math.hypot(u,v,w);
+      if(!(L>0))continue;
+      normals[n++]=u/L;normals[n++]=v/L;normals[n++]=w/L;normals[n++]=L;total+=L;
+    }
+    if(!total)throw Error('No valid triangle areas.');
+    let support;
+    for(const gate of [38,29,20,14,9,6]){
+      const cs=Math.cos(gate*Math.PI/180);
+      for(let iter=0;iter<9;iter++){
+        let A=[0,0,0,0,0,0,0,0,0],s=0;
+        support=[0,0,0];
+        const [X,Y,Z]=R;
+        for(let i=0;i<n;i+=4){
+          let a=normals[i],b=normals[i+1],c=normals[i+2],area=normals[i+3];
+          let u=X[0]*a+X[1]*b+X[2]*c,v=Y[0]*a+Y[1]*b+Y[2]*c,w=Z[0]*a+Z[1]*b+Z[2]*c;
+          let k=0,d=u;
+          if(Math.abs(v)>Math.abs(d)){k=1;d=v}
+          if(Math.abs(w)>Math.abs(d)){k=2;d=w}
+          if(Math.abs(d)<cs)continue;
+          support[k]+=area;
+          let wt=(Math.abs(d)-cs)**2*area*d;
+          A[3*k]+=wt*u;A[3*k+1]+=wt*v;A[3*k+2]+=wt*w;
+        }
+        // Solve the 3D proper-rotation Procrustes step by coordinate ascent.
+        for(let k=0;k<6;k++)for(let [i,j] of [[0,1],[0,2],[1,2]]){
+          let a=Math.atan2(A[3*i+j]-A[3*j+i],A[3*i+i]+A[3*j+j]);
+          if(Math.abs(a)<1e-12)continue;
+          s+=Math.abs(a);
+          let C=Math.cos(a),S=Math.sin(a);
+          for(let k=0;k<3;k++){
+            let d=A[3*k+i],e=A[3*k+j];
+            A[3*k+i]=C*d+S*e;A[3*k+j]=C*e-S*d;
+            d=R[i][k];e=R[j][k];R[i][k]=C*d+S*e;R[j][k]=C*e-S*d;
+          }
+        }
+        if(s<1e-7)break;
+      }
+    }
+    let share=support.map(v=>v/total),fraction=share[0]+share[1]+share[2];
+    if(fraction<.15||share.filter(x=>x>.025).length<2)throw Error('Too few flat, perpendicular faces. Pick datum points instead.');
+    return {...center(p,{x:R[0],y:R[1],z:R[2]},true),fraction,share};
+  }
+
+  return {pca,plane,datum,square};
 })();
 
 // Rigid point registration, in millimeters. No scale or reflection is fitted.
@@ -1250,6 +1436,185 @@ const Surgery = (() => {
   return {mirror, clean, largest:mesh=>topology(mesh,true), audit:mesh=>topology(mesh,false)};
 })();
 
+// Screen for pairs of triangles whose interiors cross. Does not test shared
+// indices, coplanar overlap, mere contact or agreement with the physical part.
+const Crossings = (() => {
+  "use strict";
+  // Project a triangle's intersection with a plane on one axis of the
+  // intersection line. The triangle must strictly straddle the plane.
+  function interval(a,b,c,da,db,dc,out,i) {
+    // Start with the isolated vertex on one side, zeros on either side.
+    if ((da>=0 && db<=0 && dc<=0) || (da<=0 && db>=0 && dc>=0)) {
+      out[i]=a+(b-a)*(da/(da-db)); out[i+1]=a+(c-a)*(da/(da-dc));
+    } else if ((db>=0 && da<=0 && dc<=0) || (db<=0 && da>=0 && dc>=0)) {
+      out[i]=b+(a-b)*(db/(db-da)); out[i+1]=b+(c-b)*(db/(db-dc));
+    } else {
+      out[i]=c+(a-c)*(dc/(dc-da)); out[i+1]=c+(b-c)*(dc/(dc-db));
+    }
+  }
+  function straddles(a,b,c,u,v,w,p,out,i) {
+    const x=p[a],y=p[a+1],z=p[a+2];
+    const X=p[b]-x,Y=p[b+1]-y,Z=p[b+2]-z;
+    const U=p[c]-x,V=p[c+1]-y,W=p[c+2]-z;
+    const nx=Y*W-Z*V,ny=Z*U-X*W,nz=X*V-Y*U;
+    const da=nx*(p[u]-x)+ny*(p[u+1]-y)+nz*(p[u+2]-z);
+    const db=nx*(p[v]-x)+ny*(p[v+1]-y)+nz*(p[v+2]-z);
+    const dc=nx*(p[w]-x)+ny*(p[w+1]-y)+nz*(p[w+2]-z);
+    const eps=(Math.abs(nx)+Math.abs(ny)+Math.abs(nz))*1e-9;
+    if (!(Math.min(da,db,dc)<-eps && Math.max(da,db,dc)>eps)) return false;
+    out[i]=nx; out[i+1]=ny; out[i+2]=nz;
+    out[i+3]=da; out[i+4]=db; out[i+5]=dc;
+    return true;
+  }
+  function proper(a,b,c,u,v,w,p,t) {
+    if (!straddles(a,b,c,u,v,w,p,t,0)||!straddles(u,v,w,a,b,c,p,t,6)) return false;
+    const nx=Math.abs(t[1]*t[8]-t[2]*t[7]), ny=Math.abs(t[2]*t[6]-t[0]*t[8]), nz=Math.abs(t[0]*t[7]-t[1]*t[6]);
+    const k=nx>=ny && nx>=nz?0:ny>=nz?1:2;
+    interval(p[a+k],p[b+k],p[c+k],t[9],t[10],t[11],t,12);
+    interval(p[u+k],p[v+k],p[w+k],t[3],t[4],t[5],t,14);
+    return Math.min(Math.max(t[12],t[13]),Math.max(t[14],t[15])) -
+           Math.max(Math.min(t[12],t[13]),Math.min(t[14],t[15])) > 1e-9;
+  }
+  function check({p,f},marked) {
+    if(!p || !f || p.length%3 || f.length%3) throw Error('Expected indexed triangle geometry.');
+    if(marked && marked.length!==p.length/3) throw Error('Expected one mark per vertex.');
+    const n=f.length/3;
+    if(n<2) return {crossings:0,tests:0};
+    const leaf=8, ArrayType=p instanceof Float32Array ? Float32Array : Float64Array;
+    const ids=new Uint32Array(n), box=new ArrayType(n*6);
+    const levels=Math.ceil(Math.log2(Math.ceil(n/leaf)));
+    const nodes=new ArrayType(6*2**(1+levels));
+    for(let i=0;i<n;i++){
+      const a=3*f[i*3],b=3*f[i*3+1],c=3*f[i*3+2];
+      ids[i]=i;
+      for(let k=0;k<3;k++){
+        box[6*i+k]=Math.min(p[a+k],p[b+k],p[c+k]);
+        box[6*i+k+3]=Math.max(p[a+k],p[b+k],p[c+k]);
+        if(!Number.isFinite(box[6*i+k]+box[6*i+k+3])) throw Error('Invalid geometry for crossing test.');
+      }
+    }
+    // In-place median partition on the triangle box centers.
+    function center(i,k) { const j=ids[i]*6+k; return box[j]+box[j+3]; }
+    function partition(lo,hi,k,m) {
+      for(let step=0;step<45 && hi-lo>1;step++){
+        const a=center(lo,k),b=center((lo+hi)>>1,k),c=center(hi-1,k);
+        const pivot=Math.max(Math.min(a,b),Math.min(c,Math.max(a,b)));
+        let left=lo,right=hi,i=lo;
+        while(i<right){
+          const x=center(i,k),id=ids[i];
+          if(x<pivot){ids[i++]=ids[left];ids[left++]=id}
+          else if(x>pivot){ids[i]=ids[--right];ids[right]=id}
+          else i++;
+        }
+        if(m<left)hi=left;
+        else if(m>=right)lo=right;
+        else break;
+      }
+    }
+    function build(node,lo,hi) {
+      const h=6*node;
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+      for(let i=lo;i<hi;i++){
+        const j=ids[i]*6;
+        x0=Math.min(x0,box[j]);y0=Math.min(y0,box[j+1]);z0=Math.min(z0,box[j+2]);
+        x1=Math.max(x1,box[j+3]);y1=Math.max(y1,box[j+4]);z1=Math.max(z1,box[j+5]);
+      }
+      nodes[h]=x0;nodes[h+1]=y0;nodes[h+2]=z0;nodes[h+3]=x1;nodes[h+4]=y1;nodes[h+5]=z1;
+      if(hi-lo<=leaf)return;
+      const x=x1-x0,y=y1-y0,z=z1-z0,mid=(lo+hi)>>1;
+      partition(lo,hi,x>=y&&x>=z?0:y>=z?1:2,mid);
+      build(node*2,lo,mid); build(node*2+1,mid,hi);
+    }
+    function overlap(arr,i,j){
+      return arr[i]<=arr[j+3] && arr[j]<=arr[i+3] &&
+        arr[i+1]<=arr[j+4] && arr[j+1]<=arr[i+4] &&
+        arr[i+2]<=arr[j+5] && arr[j+2]<=arr[i+5];
+    }
+    let crossings=0,tests=0;
+    const t=new Float64Array(16);
+    function visit(A,i0,i1,B,j0,j1){
+      if(A!==B && !overlap(nodes,6*A,6*B))return;
+      if(A===B && i1-i0>leaf){
+        const m=(i0+i1)>>1,L=A*2,R=L+1;
+        visit(L,i0,m,L,i0,m);visit(L,i0,m,R,m,i1);visit(R,m,i1,R,m,i1);return;
+      }
+      if(i1-i0>leaf && i1-i0>=j1-j0){
+        const m=(i0+i1)>>1;
+        visit(2*A,i0,m,B,j0,j1);visit(2*A+1,m,i1,B,j0,j1);return;
+      }
+      if(j1-j0>leaf){
+        const m=(j0+j1)>>1;
+        visit(A,i0,i1,2*B,j0,m);visit(A,i0,i1,2*B+1,m,j1);return;
+      }
+      for(let i=i0;i<i1;i++){
+        const k=ids[i]*3,a=f[k],b=f[k+1],c=f[k+2];
+        for(let j=A===B ? i+1:j0;j<j1;j++){
+          const h=ids[j]*3;
+          if(!overlap(box,k*2,h*2))continue;
+          const u=f[h],v=f[h+1],w=f[h+2];
+          if(a===u||a===v||a===w||b===u||b===v||b===w||c===u||c===v||c===w)continue;
+          tests++;
+          if(proper(3*a,3*b,3*c,3*u,3*v,3*w,p,t)){
+            crossings++;
+            if(marked)marked[a]=marked[b]=marked[c]=marked[u]=marked[v]=marked[w]=1;
+          }
+        }
+      }
+    }
+    build(1,0,n); visit(1,0,n,1,0,n);
+    return {crossings,tests};
+  }
+  return {check};
+})();
+
+// Local relaxation of small folds in one continuous closed shell.
+// Operates only on vertices of crossing triangles and their one-ring neighbors.
+// An edit is returned only if the final screen and edge audit pass.
+function relaxFolds(mesh) {
+  const audit=Surgery.audit(mesh);
+  if(!mesh.f.length || audit.components!==1 || audit.degenerate || audit.inconsistent || audit.nonmanifold || audit.boundary)
+    throw Error('Local relaxation requires one closed, consistently indexed shell. Repair open edges first.');
+  const p=mesh.p.slice(),f=mesh.f,n=p.length/3,m={p,f:f.slice()};
+  const marks=new Uint8Array(n),alpha=new Float64Array(n),next=new Float64Array(p.length),degree=new Uint32Array(n);
+  const steps=[];
+  for(let i=0;i<f.length;i++)degree[f[i]]++;
+  for(let cycle=0;cycle<=5;cycle++){
+    marks.fill(0);let hits=Crossings.check(m,marks).crossings;
+    steps.push(hits);
+    if(hits===0)break;
+    if(cycle===5)throw Error('Crossings remain after five rounds. No geometry was changed.');
+    if(hits>f.length/60)throw Error('Crossings are too extensive for local relaxation. No changes applied.');
+    for(let i=0;i<n;i++)alpha[i]=marks[i];
+    // Consistent winding gives one occurrence of each directed edge.
+    for(let i=0;i<f.length;i+=3){
+      let a=f[i],b=f[i+1],c=f[i+2];
+      if(marks[b]&&!marks[a])alpha[a]=.65;
+      if(marks[c]&&!marks[b])alpha[b]=.65;
+      if(marks[a]&&!marks[c])alpha[c]=.65;
+    }
+    for(let pass=0;pass<4;pass++){
+      next.fill(0);
+      for(let i=0;i<f.length;i+=3){
+        const a=f[i],b=f[i+1],c=f[i+2];
+        if(alpha[a])for(let j=0;j<3;j++)next[3*a+j]+=p[3*b+j];
+        if(alpha[b])for(let j=0;j<3;j++)next[3*b+j]+=p[3*c+j];
+        if(alpha[c])for(let j=0;j<3;j++)next[3*c+j]+=p[3*a+j];
+      }
+      for(let i=0;i<n;i++)if(alpha[i]>0)for(let j=3*i;j<3*i+3;j++)
+        p[j]+=.6*alpha[i]*(next[j]/degree[i]-p[j]);
+    }
+  }
+  const final=Surgery.audit(m);
+  if(final.components!==1 || final.degenerate || final.inconsistent || final.nonmanifold || final.boundary)
+    throw Error('Mesh checks failed after smoothing. No changes applied.');
+  let changed=0,maximum=0;
+  for(let i=0;i<p.length;i+=3){
+    const delta=Math.hypot(p[i]-mesh.p[i],p[i+1]-mesh.p[i+1],p[i+2]-mesh.p[i+2]);
+    if(delta>0){changed++;maximum=Math.max(delta,maximum)}
+  }
+  return {m,info:{steps,changed,maximum,audit:{...final,crossings:0}}};
+}
+
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -1319,7 +1684,8 @@ function work({op,a,b,opt}){
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
-    case 'audit':return {info:Surgery.audit(a)};
+    case 'audit':return {info:{...Surgery.audit(a),crossings:Crossings.check(a).crossings}};
+    case 'relax':({m,info}=relaxFolds(a));break;
     case 'clean':m=Surgery.clean(a,opt.k);break;
     case 'largest':m=Surgery.largest(a);break;
     case 'crop':m=crop(a,opt);break;
@@ -1327,6 +1693,7 @@ function work({op,a,b,opt}){
     case 'transform':m=transform(a,opt);break;
     case 'datum':info=Orient.datum(opt.points);m=transform(a,info);break;
     case 'plane':info=Orient.plane(a,opt.tol);m=transform(a,info);break;
+    case 'square':info=Orient.square(a);m=transform(a,info);break;
     case 'pca':info=Orient.pca(a);m=transform(a,info);break;
     case 'pairs':info=Registration.pairs(opt.from,opt.to);m=transform(a,info);break;
     case 'icp':info=Registration.icp(a,b,opt);m=transform(a,info);break;
@@ -1336,8 +1703,14 @@ function work({op,a,b,opt}){
   return {m,info};
 }
 if(typeof document==="undefined" && typeof self!=="undefined"){
- self.onmessage=e=>{
-  try{let out=work(e.data);self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
+ self.onmessage=async e=>{
+  try{
+   let out;
+   if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
+     const m=await ThreeMF.parse(e.data.opt.buf);
+     m.box=bounds(m);out={m};
+   }else out=work(e.data);
+   self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
   catch(err){self.postMessage({error:err.message||String(err)})}
  };
 }
@@ -1862,7 +2235,9 @@ function panel(){
    </section><section><h3>Set scale</h3><div class="row">${field('scale',1,'×') }${act('scale','Scale XYZ')}</div><p>Coordinates are read as mm. Use 25.4 for source inches or 1,000 for meters.</p></section>`;
  }
  if(tab==='Align'){
-   content=`<section><h3>Automatic orientation</h3><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
+   content=`<section><h3>Automatic orientation</h3>
+   ${act('square','Align flat faces to XYZ','box','primary wide',!m.f.length)}
+   <p>For parts with perpendicular faces. Confirm the result in Top and Front. Curved parts may need datum points.</p><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
    ${act('pca','Align principal axes','Align','wide')}
    <div class="row end"><label class="label" for="tolerance">Plane tolerance</label><div style="width:122px">${field('tolerance',tol,'mm',.05)}</div></div>
    ${act('plane','Fit dominant face to XY','','wide')}
@@ -1881,7 +2256,10 @@ function panel(){
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section><section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
-      ${audit?auditHTML(audit):''}</section>
+      ${audit?auditHTML(audit):''}
+      ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
+        '<p>For small scan folds only. Local smoothing moves nearby points. Check the dimensions after using it.</p>'+act('relax','Relax local crossings','','wide'):''}
+      ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
  if(tab==='Register') content=registrationHTML();
@@ -1889,9 +2267,9 @@ function panel(){
  if($('otherName'))$('otherName').textContent=doc.other;
 }
 function auditHTML(q){
- const labels={components:'Connected surfaces',boundary:'Open edges',nonmanifold:'Nonmanifold edges',inconsistent:'Winding conflicts',degenerate:'Degenerate faces'};
- let bad=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate;
- return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Basic edge checks passed. Self-intersections, wall thickness and physical fit still need inspection.',bad?'warn':'good');
+ const labels={components:'Connected surfaces',boundary:'Open edges',nonmanifold:'Nonmanifold edges',inconsistent:'Winding conflicts',degenerate:'Degenerate faces',crossings:'Crossing triangle pairs'};
+ let bad=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate||q.crossings;
+ return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Edge and crossing checks passed. Shared vertices, coplanar overlap, wall thickness and fit still need inspection.',bad?'warn':'good');
 }
 function registrationHTML(){
  if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open scan</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
@@ -1923,23 +2301,23 @@ function dialog(title,html){
 function guide(){
  dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open scan. Save results before closing the tab. Each export creates a new file.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. Assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
- <p>Choose Align. Click three points on a known face, starting at the intended origin. Use the second point to set X and the third to set the positive side of Y. Z follows the right-hand rule. Use Top and Front to check the result.</p>
+ <p>On parts with flat perpendicular faces, try Align flat faces to XYZ. For manual alignment, click Pick datum points, then select three points on a known face, starting at the intended origin. Use the second point to set X and the third to set the positive side of Y. Z follows the right-hand rule. Use Top and Front to check the result.</p>
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
  <h3>5 &nbsp; Verify</h3>
- <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. The mirror operation shares cut vertices and preserves existing defects. Check the slicer layers and test fit off the crate before use.</p>
+ <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
 function chooseFile(what){actionFile=what;$('files').value='';$('files').click()}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
- if(!/\.(ply|obj|stl)$/i.test(file.name))throw Error('Choose a PLY, STL or OBJ exported from Revo Scan.');
+ if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
  if(file.size>1024**3)throw Error('File exceeds 1 GiB. Crop the scan first.');
  if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
@@ -1951,6 +2329,15 @@ async function loadScan(file,whichFile){
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
+ if(!doc.demo && m.p.length===doc.a.p.length && m.f.length===doc.a.f.length){
+  let same=true;
+  for(let i=0;i<m.f.length&&same;i++)if(m.f[i]!==doc.a.f[i])same=false;
+  for(let i=0;i<m.p.length&&same;i+=3){
+    let u=m.p[i]-doc.a.p[i],v=m.p[i+1]-doc.a.p[i+1],w=m.p[i+2]-doc.a.p[i+2];
+    if(u*u+v*v+w*w>0.000004)same=false;
+  }
+  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return;
+ }
  commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
 }
 function chooseExport(m,label){
@@ -1979,6 +2366,7 @@ async function edit(op,opt,label,fit=true){
  let m=fixed();
  let {m:result,info}=await execute(label+'…',op,m,null,opt);
  commit(which?{b:result}:{a:result},label);
+ if(op==='square')metrics= 'About '+pct(info.fraction)+' of sampled surface area is within 6° of the world axes. Verify the mirror plane independently.';
  if(op==='plane')metrics='Plane support '+pct(info.fraction)+' · RMS '+fmt(info.rms,3)+' mm';
  if(op==='datum')metrics='Plane RMS '+fmt(info.rms,3)+' mm';
  if(op==='clean'||op==='largest')tell(count((m.p.length-result.p.length)/3)+' vertices removed.');
@@ -2039,6 +2427,7 @@ async function doAction(id){
     let h=num('height');
     return edit('crop',{u:[0,0,1],v:[1,0,0],c:[0,0,0],rect:[-Infinity,-Infinity,h,Infinity],inside:false},'Trimmed scan bed');
   }
+  case 'square':return edit('square',{},'Aligned flat faces');
   case 'pca':return edit('pca',{},'Aligned principal axes');
   case 'plane':tol=num('tolerance',0);return edit('plane',{tol},'Fitted dominant plane');
   case 'applyDatum':return edit('datum',{points},'Aligned datum');
@@ -2048,6 +2437,12 @@ async function doAction(id){
   case 'calibrate':return applyScale(num('known',0)/measured());
   case 'clean':kStd=num('cutoff',0);return edit('clean',{k:kStd},'Filtered outliers');
   case 'largest':return edit('largest',{},'Kept largest surface');
+  case 'relax':{
+    const {m:r,info}=await execute('Relaxing local folds…','relax',m);
+    commit(which?{b:r}:{a:r},'Relaxed local crossings');audit=info.audit;
+    metrics='Moved '+count(info.changed)+' vertices, up to '+fmt(info.maximum,3)+' mm. Check contact surfaces. Undo to restore.';
+    refresh();return;
+  }
   case 'audit':audit=(await execute('Checking topology…','audit',m)).info;break;
   case 'show':
    show=i;if(i===2&&mode==='pairs'){mode='';points=[]}

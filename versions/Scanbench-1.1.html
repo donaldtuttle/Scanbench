@@ -1,0 +1,2575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Scanbench 1.1 • Geometry workshop</title>
+<style>
+*{box-sizing:border-box}
+:root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
+body{margin:0;display:grid;height:100vh;height:100dvh;grid-template-rows:64px minmax(0,1fr) 34px;overflow:hidden}
+h1,h2,h3,h4,p{margin:0}h2{font-size:21px;letter-spacing:-.65px;line-height:1.3}h3{font-size:14px;letter-spacing:-.12px}
+a{color:var(--accent)}svg{width:18px;height:18px;flex-shrink:0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+p,.sub{font-size:13px;line-height:1.55;color:var(--text)}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=number]{border:1px solid #cdd7df;background:white;box-shadow:0 1px 1px #0f345408;border-radius:7px;min-height:35px;font-size:13px;font-weight:550;padding:7px 12px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+button:hover:not(:disabled){background:#eef4f6;border-color:#b2c1cd}
+button:active:not(:disabled){box-shadow:inset 0 1px 4px #15294022}
+:focus-visible{outline:2px solid #149a88;outline-offset:2px}button:disabled{opacity:.41;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:white}
+button.primary:hover:not(:disabled){background:#075f57;border-color:#075f57}
+button.flat{background:transparent;border:1px solid transparent;box-shadow:none;padding:7px}
+button.flat:hover:not(:disabled){background:#53627011;border-color:transparent}
+button.active,button.active:hover:not(:disabled){color:#00685a;background:var(--tint);border-color:#b3dfd6}
+input[type=number]{min-width:0;padding:6px 9px;width:100%;font-variant-numeric:tabular-nums;font-weight:450}
+input[type=range]{accent-color:var(--accent);width:100%;height:16px;margin:2px 0;cursor:pointer}
+header,footer,.row,.bar,.frame,.logo{display:flex;align-items:center;gap:8px}
+header,footer{padding:0 20px;z-index:2;border-bottom:1px solid var(--line)}
+.logo{font-weight:690;letter-spacing:-.9px;font-size:21px;gap:10px}.logo svg{width:34px;height:34px}
+.split{background:var(--line);width:1px;height:22px;margin:0 7px;flex:none}.grow{flex:1}
+#title{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500;color:#46576a;font-size:13px}
+#badge{background:#eaf0f5;border-radius:4px;padding:2px 6px;color:#586c7c;font-size:10px;letter-spacing:1px;font-weight:700}
+main{display:grid;grid-template-columns:80px minmax(0,1fr) 326px;min-height:0}
+nav{border-right:1px solid var(--line);padding:13px 7px;display:flex;flex-direction:column;gap:5px;overflow:auto}
+nav button.flat{flex-direction:column;gap:5px;min-height:62px;border-radius:9px;color:var(--text);font-size:11px;font-weight:550}nav button svg{width:22px;height:22px}nav .flat.active{background:#e2f3ef;color:#006958;border-color:transparent}
+#viewport{background:radial-gradient(ellipse at 47% 43%,#f8fafb 5%,#eef2f5 75%,#e6edf2);overflow:hidden;position:relative;isolation:isolate}
+canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}canvas.pick{cursor:crosshair}
+.bar{position:absolute;left:17px;top:16px;right:17px;justify-content:space-between;pointer-events:none}
+.frame{gap:2px;background:#fffffff2;border:1px solid #d5dfe6;box-shadow:var(--s);padding:3px;border-radius:9px;pointer-events:auto}
+.frame button.flat{min-height:29px;padding:4px 9px;border-radius:5px;font-size:12px;color:#43576a}
+.frame button.active{background:#deefec;color:#057060;border-color:transparent}
+#tip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#496073;font-size:11px;font-weight:500;white-space:nowrap;pointer-events:none;background:#ffffffd9;border:1px solid #d9e2e9;padding:7px 12px;border-radius:20px}
+#tip.guided{background:#193440;color:#fff;white-space:normal;width:max-content;max-width:80%;text-align:center;font-size:12px}
+#notice{position:absolute;top:68px;left:50%;transform:translateX(-50%);padding:8px 13px;max-width:90%;width:max-content;border-radius:6px;background:#fff;border:1px solid #d2dce2;box-shadow:var(--s);font-size:12px;color:#315468;pointer-events:none}
+#notice.error{color:#8c340b;background:#fff4e7;border-color:#e9ccb4}
+#selectbox{background:#04b79924;border:1px dashed #00816f;position:absolute;pointer-events:none}
+aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+#panel{flex:1;min-height:0;overflow:auto;padding:21px 20px}
+.stack,section{display:flex;flex-direction:column;gap:10px}
+section{padding:17px 0;border-bottom:1px solid var(--line)}
+section:last-child{padding-bottom:0;border-bottom:none}
+section:first-child{padding-top:0}
+.row.fill>*{flex:1;min-width:0}
+.row.fill{gap:7px}.row.end{justify-content:space-between}
+.row.small{font-size:12px;color:var(--text)}
+.segments{display:flex;padding:3px;gap:3px;background:#edf1f4;border-radius:8px}
+.segments button{background:transparent;border:1px solid transparent;box-shadow:none;flex:1;min-width:0;color:#486071;font-size:12px;min-height:30px;padding:4px 6px}
+.segments button.active,.segments button.active:hover{background:#fff;color:#006b5d;border-color:#dce5ea;box-shadow:var(--s);font-weight:650}
+.label{font-size:12px;font-weight:550}.mono{font:12px/1.5 Consolas,monospace;color:#3f5369}
+.unit{position:relative;flex:1}.unit span{right:23px;top:9px;position:absolute;color:#6d7c8e;font-size:12px;pointer-events:none}
+.unit input{padding-right:40px}.unit input::-webkit-inner-spin-button{margin-right:-33px}
+.wide{width:100%;min-height:39px}.mini{font-size:12px;min-height:31px;padding:5px 8px}
+.note{background:#f1f5f7;border-radius:7px;padding:10px 12px;font-size:12px;line-height:1.55;color:#496172}.note.good{background:#e5f5f0;color:#216258}.note.warn{background:#fff3e4;color:#954512}
+.note b{font-weight:650}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);vertical-align:1px}
+#dims{background:#fafbfc;border-top:1px solid var(--line);padding:14px 20px 18px}
+#dims .row.end{font-size:11px;color:var(--text);letter-spacing:.75px;font-weight:650;text-transform:uppercase}
+#dims .row.fill{margin-top:8px;gap:1px}
+#dims .row.fill span{font-size:13px;font-variant-numeric:tabular-nums;font-weight:550}#dims b{padding-right:5px;font-size:11px}
+footer{border-bottom:none;border-top:1px solid var(--line);gap:17px;font-size:11px;color:#54697c;font-variant-numeric:tabular-nums}
+footer .row{gap:6px}footer svg{width:14px;height:14px}#stat{margin-left:auto}
+dialog{border:1px solid #c9d5dd;border-radius:14px;box-shadow:0 20px 70px #10324733;color:inherit;width:min(510px,91vw);padding:24px;max-height:88vh;overflow:auto}
+dialog::backdrop,#busy{background:#142c3d4d;backdrop-filter:blur(2px)}
+dialog .row.end{margin-bottom:14px}
+#busy{position:fixed;inset:0;z-index:10;display:grid;place-items:center}
+#busy>div{background:white;box-shadow:var(--s);border-radius:10px;padding:14px 20px}
+.spinner{border:2px solid #bbe9e2;border-top-color:var(--accent);width:18px;height:18px;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
+@media(max-height:765px){body{grid-template-rows:54px minmax(0,1fr) 29px}#panel{padding:15px 17px}section{padding:12px 0;gap:8px}#dims{padding:9px 17px 11px}nav{padding-top:8px}nav button.flat{min-height:55px}}
+@media(max-width:1030px){main{grid-template-columns:69px minmax(0,1fr) 292px}header{padding:0 10px;gap:5px}#panel{padding:16px}#tip:not(.guided){display:none}.bar{left:8px;right:8px}.frame button.flat{padding:4px 6px}.logo{font-size:18px}}
+@media(max-width:790px){main{grid-template-columns:1fr;grid-template-rows:48px minmax(235px,1fr) minmax(195px,39vh);overflow:auto}nav{flex-direction:row;justify-content:space-around;gap:0;border:0;padding:0}nav button.flat{min-height:40px;gap:2px;font-size:10px}nav button svg{width:17px;height:17px}.logo span,#badge,#title,.split,#stat,#dims,.mobilehide{display:none}body{grid-template-rows:52px minmax(0,1fr) 30px}#panel{padding:12px 17px}aside{border:0;border-top:1px solid var(--line)}footer{padding:0 9px;gap:10px;font-size:10px}header button{padding:5px 8px}#tip.guided{bottom:9px;max-width:65%}.bar{top:7px}.frame button.flat{font-size:11px;padding:3px 5px}.frame{gap:1px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.1</small></span></div>
+ <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
+ <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
+ <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
+ <span class="split"></span><button id="open" data-icon="open">Open scan</button><button class="primary" id="export" data-icon="save">Export</button>
+</header>
+<main>
+ <nav id="nav" aria-label="Tools"></nav>
+ <div id="viewport">
+  <canvas id="world" aria-label="Interactive 3D scene. Drag to orbit, shift and drag to pan, wheel to zoom."></canvas>
+  <div id="selectbox" hidden></div>
+  <div class="bar">
+    <div class="frame" id="cams"></div>
+    <div class="frame">
+     <button class="flat" id="box" data-icon="box" title="Bounding box"></button>
+     <button class="flat" id="grid" data-icon="grid" title="Grid"></button>
+     <button class="flat" id="fit" data-icon="fit" title="Fit view (F)"></button>
+    </div>
+  </div>
+  <div id="tip"></div><div hidden role="status" id="notice"></div>
+ </div>
+ <aside><div id="panel"></div><div id="dims"></div></aside>
+</main>
+<footer><span class="row" style="color:#007363"><span class="dot"></span>Local only</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
+<dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
+<div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
+<input hidden type="file" id="files" accept=".stl,.obj,.ply,.3mf">
+<script type="text/plain" id="worker">
+// Geometry-only codecs. Coordinates are kept in source units (assumed mm).
+const Formats = (() => {
+  'use strict';
+  const MAX_VERTS = 12000000, MAX_FACES = 20000000;
+  const limit = () => { throw Error('Scan too large. Crop or simplify it in Revo Scan before import.'); };
+  function check(g) {
+    const {p,f} = g, count = p.length/3;
+    if (!count || count%1 || f.length%3) throw Error('Expected XYZ points and triangular faces.');
+    if (count > MAX_VERTS || f.length/3 > MAX_FACES) limit();
+    for (let i=0; i<p.length; i++) if (!Number.isFinite(p[i])) throw Error('Invalid vertex coordinate.');
+    for (let i=0; i<f.length; i++) {
+      const j = f[i];
+      if (!Number.isInteger(j) || j<0 || j>=count) throw Error('Face references a missing vertex.');
+    }
+    return g;
+  }
+  function triples(Type, max, initial=4096) {
+    let a = new Type(3*Math.min(max,initial)), n=0;
+    return {
+      push(x,y,z) {
+        if (n===a.length) {
+          if (n>=max*3) limit();
+          const next = new Type(Math.min(max*3,Math.max(12,2*n)));
+          next.set(a); a=next;
+        }
+        a[n++]=x; a[n++]=y; a[n++]=z;
+      },
+      get count() { return n/3; },
+      get data() { return a; },
+      finish() { return n===a.length ? a : a.slice(0,n); }
+    };
+  }
+  function asciiNumber(s) {
+    if (!s || !Number.isFinite(+s)) throw Error('Invalid numeric data in scan.');
+    return +s;
+  }
+  function eachLine(bytes, visit) {
+    // Decode in blocks to bound peak memory for million-face text meshes.
+    const decoder = new TextDecoder();
+    let tail = '';
+    for (let i=0; i<bytes.length; i+=1048576) {
+      const end = Math.min(i+1048576, bytes.length);
+      const rows = (tail + decoder.decode(bytes.subarray(i,end),{stream:end<bytes.length})).split(/[\r\n]/);
+      tail = rows.pop();
+      for (const line of rows) visit(line);
+      if (tail.length>16*1024*1024) throw Error('Text mesh line too long.');
+    }
+    if (tail) visit(tail);
+  }
+  function obj(bytes) {
+    const verts = triples(Float32Array,MAX_VERTS), faces = triples(Uint32Array,MAX_FACES);
+    let continued = '';
+    eachLine(bytes, row => {
+      if (!row) return;
+      const line = (continued + row.split('#',1)[0]).trim();
+      if (line.endsWith('\\')) {
+        if (line.length>16*1024*1024) throw Error('OBJ line too long.');
+        continued = line.slice(0,-1)+' '; return;
+      }
+      continued = '';
+      if (!/^[vf](?:\s|$)/.test(line)) return;
+      const parts = line.split(/\s+/);
+      if (parts[0]==='v') {
+        verts.push(asciiNumber(parts[1]),asciiNumber(parts[2]),asciiNumber(parts[3]));
+      } else {
+        if (parts.length<4) throw Error('Incomplete OBJ face.');
+        let a,b;
+        for (let k=1; k<parts.length; k++) {
+          const token = parts[k], slash = token.indexOf('/');
+          const index = Number(slash<0 ? token : token.slice(0,slash));
+          if (!Number.isInteger(index) || !index || index < -verts.count || index>MAX_VERTS)
+            throw Error('Invalid OBJ vertex index.');
+          const c = index<0 ? verts.count+index : index-1;
+          if (k===1) a=c;
+          else if (k>=3) faces.push(a,b,c);
+          b=c;
+        }
+      }
+    });
+    if (continued) throw Error('Truncated OBJ.');
+    return {p:verts.finish(),f:faces.finish()};
+  }
+  // Open addressing with integer keys keeps STL welding exact and memory bounded.
+  function weldTable(hint) {
+    const verts = triples(Float32Array, MAX_VERTS, hint);
+    let slots = new Uint32Array(1 << Math.max(8,Math.ceil(Math.log2(hint*1.6))));
+    const xyz = new Float32Array(3), u = new Uint32Array(xyz.buffer);
+    function hash(x,y,z) {
+      xyz[0]=x||0; xyz[1]=y||0; xyz[2]=z||0;
+      let h = Math.imul(u[0],0x9e3779b1)^Math.imul(u[1],0x85ebca77)^Math.imul(u[2],0xc2b2ae3d);
+      h = Math.imul(h^(h>>>16),0x7feb352d);
+      return (h^(h>>>15))&(slots.length-1);
+    }
+    function grow() {
+      slots = new Uint32Array(2*slots.length);
+      const p=verts.data;
+      for (let i=0; i<verts.count; i++) {
+        let k = hash(p[3*i],p[3*i+1],p[3*i+2]);
+        while (slots[k]) k=(k+1)&(slots.length-1);
+        slots[k]=i+1;
+      }
+    }
+    function id(x,y,z) {
+      x=Math.fround(x); y=Math.fround(y); z=Math.fround(z);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
+        throw Error('Invalid STL vertex.');
+      if (10*verts.count>=7*slots.length) grow();
+      let k=hash(x,y,z);
+      const p=verts.data;
+      while (slots[k]) {
+        const j=slots[k]-1;
+        if (p[3*j]===x && p[3*j+1]===y && p[3*j+2]===z) return j;
+        k=(k+1)&(slots.length-1);
+      }
+      verts.push(x,y,z);
+      slots[k]=verts.count;
+      return verts.count-1;
+    }
+    return {id,finish:verts.finish};
+  }
+  function stl(bytes) {
+    const dv = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const count = bytes.length>=84 ? dv.getUint32(80,true) : 0;
+    const binarySize = 84 + count*50;
+    const head=bytes.subarray(0,256);
+    if (bytes.length===binarySize || head.includes(0) || !/^\s*solid\b/i.test(new TextDecoder().decode(head))) {
+      if (bytes.length<binarySize || !count) throw Error('Empty or truncated binary STL.');
+      if (count>MAX_FACES) limit();
+      const weld = weldTable(Math.ceil(count/2)+4), f = new Uint32Array(count*3);
+      let j=0;
+      for (let i=96; i<binarySize; i+=50)
+        for (let k=i; k<i+36; k+=12)
+          f[j++]=weld.id(dv.getFloat32(k,true),dv.getFloat32(k+4,true),dv.getFloat32(k+8,true));
+      return {p:weld.finish(),f};
+    }
+    const weld=weldTable(4096), faces=triples(Uint32Array,MAX_FACES), ids=[];
+    let inFacet=false;
+    eachLine(bytes, row => {
+      const line = row.trim();
+      if (/^facet\b/i.test(line)) {
+        if (inFacet) throw Error('Incomplete ASCII STL facet.');
+        inFacet=true;
+      } else if (/^vertex\b/i.test(line)) {
+        if (!inFacet || ids.length>=3) throw Error('Unexpected ASCII STL vertex.');
+        const v=line.split(/\s+/);
+        ids.push(weld.id(asciiNumber(v[1]),asciiNumber(v[2]),asciiNumber(v[3])));
+      } else if (/^endfacet\b/i.test(line)) {
+        if (!inFacet || ids.length!==3) throw Error('Incomplete ASCII STL facet.');
+        faces.push(ids[0],ids[1],ids[2]); ids.length=0; inFacet=false;
+      }
+    });
+    if (inFacet || !faces.count) throw Error('Empty or truncated ASCII STL.');
+    return {p:weld.finish(),f:faces.finish()};
+  }
+
+  const plyTypes = new Map();
+  for (const [names,method,size,integer] of [
+    ['char int8','getInt8',1,true], ['uchar uint8','getUint8',1,true],
+    ['short int16','getInt16',2,true], ['ushort uint16','getUint16',2,true],
+    ['int int32','getInt32',4,true], ['uint uint32','getUint32',4,true],
+    ['float float32','getFloat32',4,false], ['double float64','getFloat64',8,false]
+  ]) {
+    for (const name of names.split(' ')) plyTypes.set(name,{method,size,integer});
+  }
+  function plyHeader(bytes) {
+    let end = -1;
+    const marker = 'end_header';
+    for (let i=0; i<Math.min(bytes.length,1048576); i++) {
+      if (bytes[i]!==101 || (bytes[i-1]!==10 && bytes[i-1]!==13)) continue;
+      let j=0;
+      while (j<marker.length && marker.charCodeAt(j)===bytes[i+j]) j++;
+      if (j!==marker.length) continue;
+      let k=i+j;
+      while (bytes[k]===32 || bytes[k]===9) k++;
+      if (bytes[k]!==13 && bytes[k]!==10) continue;
+      end=k+(bytes[k]===13 && bytes[k+1]===10 ? 2 : 1); break;
+    }
+    if (end<0) throw Error('Missing or oversized PLY header.');
+    const header = new TextDecoder().decode(bytes.subarray(0,end)).trim().split(/[\r\n]+/);
+    if (header.shift().trim()!=='ply') throw Error('Invalid PLY signature.');
+    const elements=[];
+    let format, el;
+    for (const line of header) {
+      const t=line.trim().split(/\s+/);
+      if (t[0]==='format') {
+        if (t[2]!=='1.0') throw Error('Only version 1.0 PLY is supported.');
+        format=t[1];
+      } else if (t[0]==='element') {
+        if (!Number.isSafeInteger(+t[2]) || +t[2]<0) throw Error('Invalid PLY element count.');
+        if (+t[2]>(t[1]==='vertex' ? MAX_VERTS : MAX_FACES)) limit();
+        el={name:t[1], count:+t[2], props:[], min:0};
+        elements.push(el);
+      } else if (t[0]==='property') {
+        const list=t[1]==='list';
+        const countType = list ? plyTypes.get(t[2]) : null;
+        const type = plyTypes.get(t[list ? 3 : 1]), name=t[list ? 4 : 2];
+        if (!el || !name || !type || (list && !countType?.integer)) throw Error('Unsupported PLY property.');
+        const axis = el.name==='vertex' && name.length===1 ? 'xyz'.indexOf(name) : -1;
+        const indices = el.name==='face' && (name==='vertex_indices' || name==='vertex_index');
+        if ((axis>=0 && list) || (indices && (!list || !type.integer))) throw Error('Invalid PLY property type.');
+        el.props.push({type,countType,axis,indices});
+        el.min+= (countType || type).size;
+      }
+    }
+    if (!['ascii','binary_little_endian','binary_big_endian'].includes(format))
+      throw Error('Unsupported PLY encoding.');
+    const verts = elements.filter(e=>e.name==='vertex');
+    if (verts.length!==1 || !verts[0].count || [0,1,2].some(x=>!verts[0].props.some(p=>p.axis===x)))
+      throw Error('Expected one PLY vertex element with XYZ coordinates.');
+    const faces = elements.filter(e=>e.name==='face');
+    if (faces.length>1 || (faces[0]?.count && faces[0].props.filter(p=>p.indices).length!==1))
+      throw Error('Expected PLY face vertex_indices.');
+    let min=0;
+    for (const e of elements) {
+      if (!e.min && e.count) throw Error('Missing PLY properties.');
+      min+=(format==='ascii' ? e.props.length : e.min)*e.count;
+    }
+    if (min>bytes.length-end) throw Error('Truncated PLY body.');
+    return {format,elements,end,n:verts[0].count,m:faces[0]?.count || 0};
+  }
+  function ply(bytes) {
+    const {format,elements,end,n,m} = plyHeader(bytes);
+    const p=new Float32Array(3*n), faces=triples(Uint32Array,MAX_FACES,m);
+    const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const ascii=format==='ascii', little=format==='binary_little_endian';
+    let at=end;
+    function read(t,skip=false) {
+      if (ascii) {
+        while (at<bytes.length && bytes[at]<=32) at++;
+        const start=at;
+        while (at<bytes.length && bytes[at]>32) at++;
+        if (start===at || at-start>128) throw Error('Malformed ASCII PLY data.');
+        if (skip) return 0;
+        let s='';
+        for (let j=start;j<at;j++) s+=String.fromCharCode(bytes[j]);
+        return asciiNumber(s);
+      }
+      const offset=at;
+      at+=t.size;
+      if (at>bytes.length) throw Error('Truncated binary PLY data.');
+      return skip ? 0 : dv[t.method](offset,little);
+    }
+    for (const el of elements) {
+      for (let i=0;i<el.count;i++) {
+        for (const prop of el.props) {
+          const {type,countType,axis,indices}=prop;
+          if (!countType) {
+            if (axis>=0) p[i*3+axis]=read(type);
+            else read(type,true);
+            continue;
+          }
+          const len=read(countType);
+          if (!Number.isInteger(len) || len<0 || len>(bytes.length-at)/(ascii ? 1 : type.size))
+            throw Error('Invalid PLY list length.');
+          if (!indices) {
+            if (ascii) for (let j=0;j<len;j++) read(type,true);
+            else at+=type.size*len;
+            continue;
+          }
+          if (len<3) throw Error('Incomplete PLY face.');
+          let a,b;
+          for (let j=0;j<len;j++) {
+            const c=read(type);
+            if (!Number.isInteger(c) || c<0 || c>=n) throw Error('Invalid PLY vertex index.');
+            if (!j) a=c;
+            else if (j>=2) faces.push(a,b,c);
+            b=c;
+          }
+        }
+      }
+    }
+    return {p,f:faces.finish()};
+  }
+
+  function parse(input,filename) {
+    const bytes=ArrayBuffer.isView(input)
+      ? new Uint8Array(input.buffer,input.byteOffset,input.byteLength) : new Uint8Array(input);
+    if (!bytes.length) throw Error('File is empty.');
+    if (bytes.length>1024*1024*1024) limit();
+    const fmt = String(filename).toLowerCase().split('.').pop();
+    if (fmt==='obj') return check(obj(bytes));
+    if (fmt==='stl') return check(stl(bytes));
+    if (fmt==='ply') return check(ply(bytes));
+    throw Error('Import an STL, OBJ or PLY scan.');
+  }
+
+  function writeStl({p,f}) {
+    if (!f.length) throw Error('STL requires a triangle mesh. Export point clouds as PLY or OBJ.');
+    const buf=new ArrayBuffer(84+(f.length/3)*50), dv=new DataView(buf);
+    dv.setUint32(80,f.length/3,true);
+    for (let i=0, k=84;i<f.length;i+=3,k+=50) {
+      const a=3*f[i], b=3*f[i+1], c=3*f[i+2];
+      const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+      const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      const len=Math.hypot(nx,ny,nz)||1;
+      dv.setFloat32(k,nx/len,true); dv.setFloat32(k+4,ny/len,true); dv.setFloat32(k+8,nz/len,true);
+      for (let j=0;j<3;j++) {
+        dv.setFloat32(k+12+j*4,p[a+j],true);
+        dv.setFloat32(k+24+j*4,p[b+j],true);
+        dv.setFloat32(k+36+j*4,p[c+j],true);
+      }
+    }
+    return new Blob([buf],{type:'model/stl'});
+  }
+  function writePly({p,f}) {
+    let header='ply\nformat binary_little_endian 1.0\ncomment units mm\nelement vertex '+p.length/3+
+      '\nproperty float x\nproperty float y\nproperty float z\n';
+    if (f.length) header+='element face '+f.length/3+'\nproperty list uchar int vertex_indices\n';
+    header+='end_header\n';
+    const buf=new ArrayBuffer(4*p.length+13*(f.length/3)), dv=new DataView(buf);
+    let k=0;
+    for (let i=0;i<p.length;i++,k+=4) dv.setFloat32(k,p[i],true);
+    for (let i=0;i<f.length;i+=3,k+=13) {
+      dv.setUint8(k,3); dv.setInt32(k+1,f[i],true);
+      dv.setInt32(k+5,f[i+1],true); dv.setInt32(k+9,f[i+2],true);
+    }
+    return new Blob([header,buf],{type:'application/octet-stream'});
+  }
+  function writeObj({p,f}) {
+    const chunks=['# Units: mm\n'], lines=[];
+    const flush=()=>{ chunks.push(lines.join('')); lines.length=0; };
+    for (let i=0;i<p.length;i+=3) {
+      lines.push('v '+p[i]+' '+p[i+1]+' '+p[i+2]+'\n');
+      if (lines.length>=16384) flush();
+    }
+    for (let i=0;i<f.length;i+=3) {
+      lines.push('f '+(f[i]+1)+' '+(f[i+1]+1)+' '+(f[i+2]+1)+'\n');
+      if (lines.length>=16384) flush();
+    }
+    flush();
+    return new Blob(chunks,{type:'model/obj'});
+  }
+  function exportFile(g,fmt) {
+    check(g);
+    if (fmt==='stl') return writeStl(g);
+    if (fmt==='ply') return writePly(g);
+    if (fmt==='obj') return writeObj(g);
+    throw Error('Choose STL, PLY or OBJ.');
+  }
+  return {parse,exportFile};
+})();
+
+// Narrow import for Revo Scan: one plain mesh, one untransformed build item,
+// millimeter coordinates, optional per-vertex colors (geometry only).
+// Reject other 3MF dialects explicitly instead of ignoring placement or units.
+const ThreeMF = (() => {
+  'use strict';
+  const LIMIT = 256 * 1024 * 1024;
+  const utf8 = bytes => new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  function check(test, why) {
+    if (!test) throw Error('3MF: '+why+'. Try exporting a meshed OBJ or STL from Revo Scan.');
+  }
+  function checksum(bytes) {
+    const table = new Uint32Array(256);
+    for (let j=0;j<256;j++) {
+      let x=j;
+      for(let k=0;k<8;k++) x=(x>>>1)^((x&1)?0xedb88320:0);
+      table[j]=x;
+    }
+    let x=-1;
+    for(let i=0;i<bytes.length;i++) x=(x>>>8)^table[(x^bytes[i])&255];
+    return (~x)>>>0;
+  }
+  // No file extraction, path traversal, network or general-purpose XML parser.
+  // Only the model part is inflated, with a bound on the actual output bytes.
+  async function unpack(input) {
+    const data=ArrayBuffer.isView(input)?new Uint8Array(input.buffer,input.byteOffset,input.byteLength):new Uint8Array(input);
+    const d=new DataView(data.buffer,data.byteOffset,data.byteLength);
+    const u=(i)=>d.getUint32(i,true),s=(i)=>d.getUint16(i,true);
+    const end=data.length-22;
+    check(end>=0 && u(end)===0x06054b50 && s(end+20)===0 && !u(end+4) && s(end+8)===3 && s(end+10)===3,
+      'expected a simple three-entry Revo Scan archive');
+    let pos=u(end+16);
+    const central=pos;
+    check(pos+u(end+12)===end,'invalid directory');
+    const seen=new Set(),paths=['[content_types].xml','3d/3dmodel.model','_rels/.rels'];
+    let model;
+    for(let i=0;i<3;i++){
+      check(pos+46<=end && u(pos)===0x02014b50,'damaged ZIP directory');
+      const n=s(pos+28),flags=s(pos+8),method=s(pos+10),crc=u(pos+16),size=u(pos+20),length=u(pos+24),local=u(pos+42);
+      check(pos+46+n<=end && local+30<=central && u(local)===0x04034b50 && !(flags&~0x800) && (method===8||method===0)
+        && s(local+6)===flags && s(local+8)===method && s(local+26)===n && !s(pos+34),'unsupported ZIP format');
+      const path=utf8(data.subarray(pos+46,pos+46+n)).toLowerCase();
+      const start=local+30+n+s(local+28);
+      check(paths.includes(path)&&!seen.has(path)&&start+size<=central&&
+        utf8(data.subarray(local+30,local+30+n)).toLowerCase()===path,'unexpected archive entry');
+      seen.add(path);
+      if(path===paths[1]){
+        check(length>0 && length<=LIMIT && size<=LIMIT && (method!==0 || size===length),'invalid size or model XML above 256 MiB');
+        check(u(local+14)===crc && u(local+18)===size && u(local+22)===length,'ZIP header mismatch');
+        model={method,crc,length,src:data.subarray(start,start+size)};
+      }
+      pos+=46+n+s(pos+30)+s(pos+32);
+    }
+    check(pos===end && model,'missing model part');
+    const {method,crc,length,src}=model;
+    let bytes=src;
+    if(method===8){
+      let stream;
+      try {stream=new DecompressionStream('deflate-raw');}
+      catch(e){throw Error('3MF requires a browser supporting deflate-raw. Try a current desktop Edge or Chrome.');}
+      const reader=new Blob([src]).stream().pipeThrough(stream).getReader();
+      bytes=new Uint8Array(length);
+      let written=0;
+      try{
+        for(;;){
+          const {done,value}=await reader.read();if(done)break;
+          check(written+value.byteLength<=length,'expanded archive exceeds its declared size');
+          bytes.set(value,written); written+=value.byteLength;
+        }
+      }finally{reader.cancel().catch(()=>{});}
+      check(written===length,'truncated model');
+    }
+    check(checksum(bytes)===crc,'model CRC mismatch');
+    return utf8(bytes);
+  }
+  // A strict grammar keeps object/build semantics explicit. These regexes
+  // consume the entire model in order. Unknown elements and attributes fail.
+  function mesh(text){
+    let at=0;
+    function accept(re) {
+      re.lastIndex=at;
+      const x=re.exec(text);
+      if(x)at=re.lastIndex;
+      return x;
+    }
+    function need(re,why){
+      const m=accept(re);
+      check(m,why||'only one untransformed Revo Scan mesh is supported');
+      return m;
+    }
+    accept(/\s*<\?xml\s+version="1\.0"\s+encoding="UTF-8"\s*\?>/iy);
+    need(/\s*<model\s+unit="millimeter"(?:\s+xmlns:m="http:\/\/schemas\.microsoft\.com\/3dmanufacturing\/material\/2015\/02")?\s+xmlns="http:\/\/schemas\.microsoft\.com\/3dmanufacturing\/core\/2015\/02"\s*>\s*<resources>/y,
+      'expected Revo Scan millimeter geometry');
+    const colors=accept(/\s*<m:colorgroup\s+id="([1-9]\d*)">/y);
+    if(colors){
+      let count=0;
+      const color=/\s*<m:color\s+color="#[a-f0-9]{6}(?:[a-f0-9]{2})?"\s*\/>/iy;
+      while(accept(color))count++;
+      check(count>0,'empty color group');
+      need(/\s*<\/m:colorgroup>/y);
+    }
+    const id=need(/\s*<object\s+id="([1-9]\d*)"(?:\s+type="model")?\s*>\s*<mesh>\s*<vertices>/y)[1];
+    const vertex=/\s*<vertex\s+x="([+0-9.eE-]{1,48})"\s+y="([+0-9.eE-]{1,48})"\s+z="([+0-9.eE-]{1,48})"\s*\/>/y;
+    const triangle=/\s*<triangle\s+v1="(\d{1,10})"\s+v2="(\d{1,10})"\s+v3="(\d{1,10})"(?:\s+pid="\d+"\s+p1="\d+"\s+p2="\d+"\s+p3="\d+")?\s*\/>/y;
+    function read(re,Type,limit,n) {
+      let data=new Type(3072),i=0,row;
+      while((row=accept(re))){
+        check(i<3*limit,'mesh exceeds the vertex or triangle limit');
+        if(i===data.length){
+          const bigger=new Type(Math.min(3*limit,2*i));bigger.set(data);data=bigger;
+        }
+        for(let j=1;j<=3;j++){
+          const v=Number(row[j]);
+          check(n?v<n:Number.isFinite(Math.fround(v)),n?'invalid face index':'invalid vertex coordinate');
+          data[i++]=v;
+        }
+      }
+      check(i>0,'missing or invalid vertex or triangle data');
+      return data.slice(0,i);
+    }
+    const p=read(vertex,Float32Array,3000000,0);
+    need(/\s*<\/vertices>\s*<triangles>/y);
+    const f=read(triangle,Uint32Array,6000000,p.length/3);
+    need(/\s*<\/triangles>\s*<\/mesh>\s*<\/object>\s*<\/resources>\s*<build>/y);
+    const built=need(/\s*<item\s+objectid="([1-9]\d*)"\s*\/>\s*<\/build>\s*<\/model>\s*$/y)[1];
+    check(id===built,'build item does not match the mesh');
+    return {p,f};
+  }
+  return {async parse(input){return mesh(await unpack(input))}};
+})();
+
+// R is a row-major orthonormal frame. Coordinates in that frame are R * point + t.
+const Orient = (() => {
+  'use strict';
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const scale = (v,s) => [v[0]*s,v[1]*s,v[2]*s];
+  const length = v => Math.hypot(v[0],v[1],v[2]);
+  function unit(v) {
+    const n=length(v);
+    if (!(n>0)) throw new Error('Choose points farther apart to define the axes.');
+    return scale(v,1/n);
+  }
+  function signed(v) {
+    let i=0;
+    for(let j=1;j<3;j++) if(Math.abs(v[j])>Math.abs(v[i])) i=j;
+    return v[i]<0 ? scale(v,-1) : v;
+  }
+  const pos = (a,i) => [a[i*3],a[i*3+1],a[i*3+2]];
+  function checked(mesh) {
+    const a=mesh?.p;
+    if (!a || a.length<9 || a.length%3) throw new Error('Need at least three 3D points.');
+    for(let i=0;i<a.length;i++) if(!Number.isFinite(a[i])) throw new Error('Invalid XYZ coordinates.');
+    return a;
+  }
+
+  // Diagonalize a symmetric 3x3 matrix by Jacobi rotations.
+  function axes(A) {
+    const V=[[1,0,0],[0,1,0],[0,0,1]];
+    for(let pass=0;pass<32;pass++) {
+      let i=0,j=1;
+      if(Math.abs(A[0][2])>Math.abs(A[i][j])) j=2;
+      if(Math.abs(A[1][2])>Math.abs(A[i][j])) {i=1;j=2;}
+      const a=A[i][i],b=A[j][j],h=A[i][j];
+      if(Math.abs(h)<=1e-15*(A[0][0]+A[1][1]+A[2][2])) break;
+      const r=(b-a)/(2*h), t=(r>=0?1:-1)/(Math.abs(r)+Math.hypot(1,r));
+      const c=1/Math.hypot(t,1),s=t*c,k=3-i-j;
+      const u=A[k][i],v=A[k][j];
+      A[k][i]=A[i][k]=c*u-s*v;
+      A[k][j]=A[j][k]=s*u+c*v;
+      A[i][i]=a-t*h; A[j][j]=b+t*h;
+      A[i][j]=A[j][i]=0;
+      for(let d=0;d<3;d++) {
+        const x=V[i][d],y=V[j][d];
+        V[i][d]=c*x-s*y; V[j][d]=s*x+c*y;
+      }
+    }
+    const order=[0,1,2].sort((i,j)=>A[j][j]-A[i][i]);
+    const [i,j,k]=order;
+    if(!(A[j][j]>A[i][i]*1e-12)) throw new Error('Points are coincident or collinear. Choose a wider triangle.');
+    const z=signed(unit(V[k])), y=unit(cross(z,signed(V[i]))), x=unit(cross(y,z));
+    return {x,y,z};
+  }
+
+  // Welford covariance. A test plane restricts the fit to its current inliers.
+  function fit(a,plane,tol) {
+    let mx=0,my=0,mz=0,xx=0,yy=0,zz=0,xy=0,xz=0,yz=0,n=0;
+    for(let i=0;i<a.length;i+=3) {
+      const x=a[i],y=a[i+1],z=a[i+2];
+      if(plane && Math.abs(x*plane.z[0]+y*plane.z[1]+z*plane.z[2]-plane.d)>tol) continue;
+      n++;
+      const u=x-mx,v=y-my,w=z-mz;
+      mx+=u/n; my+=v/n; mz+=w/n;
+      xx+=u*(x-mx); yy+=v*(y-my); zz+=w*(z-mz);
+      xy+=u*(y-my); xz+=u*(z-mz); yz+=v*(z-mz);
+    }
+    if(n<3) throw new Error('Too few points to fit a plane.');
+    const frame=axes([[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]]);
+    return {...frame,d:dot(frame.z,[mx,my,mz]),n};
+  }
+  function center(a,{x,y,z,d},ground) {
+    let xl=Infinity,xh=-Infinity,yl=Infinity,yh=-Infinity,zl=Infinity;
+    for(let i=0;i<a.length;i+=3) {
+      const u=a[i],v=a[i+1],w=a[i+2];
+      const X=x[0]*u+x[1]*v+x[2]*w, Y=y[0]*u+y[1]*v+y[2]*w;
+      xl=Math.min(xl,X); xh=Math.max(xh,X); yl=Math.min(yl,Y); yh=Math.max(yh,Y);
+      if(ground) zl=Math.min(zl,z[0]*u+z[1]*v+z[2]*w);
+    }
+    return {R:[...x,...y,...z],t:[-(xl+xh)/2,-(yl+yh)/2,ground?-zl:-d]};
+  }
+  function pca(mesh) {
+    const a=checked(mesh);
+    return center(a,fit(a),true);
+  }
+  function datum(points) {
+    if(!points || points.length<3) throw new Error('Pick the origin, +X and a point on the +Y side.');
+    const a=new Float64Array(3*points.length);
+    for(let i=0;i<points.length;i++) {
+      const p=points[i];
+      if(p?.length!==3 || !p.every(Number.isFinite)) throw new Error('Invalid datum point.');
+      a.set(p,3*i);
+    }
+    let {z,d}=fit(a);
+    const p=points[0], u=sub(points[1],p), v=sub(points[2],p);
+    const xp=sub(u,scale(z,dot(u,z)));
+    if(!(length(xp)>1e-7*length(u))) throw new Error('Use two different points along the desired X direction.');
+    const x=unit(xp);
+    let y=unit(cross(z,x));
+    if(!(Math.abs(dot(y,v))>1e-7*length(v))) throw new Error('Choose a third point farther from the X line.');
+    if(dot(y,v)<0) { y=scale(y,-1); z=scale(z,-1); d=-d; }
+    let error=0;
+    for(const q of points) error+=(dot(z,q)-d)**2;
+    return {R:[...x,...y,...z],t:[-dot(x,p),-dot(y,p),-d],rms:Math.sqrt(error/points.length)};
+  }
+
+  // Deterministic RANSAC. Fit samples first, then refine with all available points.
+  function plane(mesh,tol) {
+    if(!Number.isFinite(tol) || !(tol>0)) throw new Error('Use a positive plane tolerance in millimeters.');
+    const a=checked(mesh), total=a.length/3;
+    let state=0x6ed9eba1;
+    function rand(n) {
+      state^=state<<13; state^=state>>>17; state^=state<<5;
+      return Math.floor((state>>>0)*n/4294967296);
+    }
+    const m=Math.min(4096,total);
+    let sample=a;
+    if(m<total) {
+      sample=new Float64Array(3*m);
+      const ids=new Set();
+      // Floyd sampling without replacement, independent of triangle storage order.
+      for(let j=total-m;j<total;j++) {
+        const i=rand(j+1);
+        ids.add(ids.has(i)?j:i);
+      }
+      let k=0;
+      for(const i of ids) {sample[k++]=a[3*i];sample[k++]=a[3*i+1];sample[k++]=a[3*i+2];}
+    }
+    let best=null, score=-Infinity, runs=2048;
+    for(let it=0;it<runs;it++) {
+      const i=rand(m), j=(i+1+rand(m-1))%m;
+      let l=rand(m-2);
+      if(l>=Math.min(i,j)) l++;
+      if(l>=Math.max(i,j)) l++;
+      const p=pos(sample,i), u=sub(pos(sample,j),p), v=sub(pos(sample,l),p);
+      const h=cross(u,v), mag=length(h);
+      if(!(mag>1e-8*length(u)*length(v))) continue;
+      const z=scale(h,1/mag), d=dot(z,p);
+      let amount=0, loss=0, plus=0, minus=0;
+      for(let k=0;k<sample.length;k+=3) {
+        const r=z[0]*sample[k]+z[1]*sample[k+1]+z[2]*sample[k+2]-d;
+        if(r>tol) {plus++;continue;}
+        if(r< -tol) {minus++;continue;}
+        amount++; loss+=(r/tol)**2;
+      }
+      // Reward support, with a small preference for tight fits on outer faces.
+      const value=amount-0.15*loss-0.002*Math.min(plus,minus);
+      if(value>score) {
+        best={z,d}; score=value;
+        const fraction=amount/m;
+        runs=Math.min(runs,Math.max(100,Math.ceil(Math.log(.001)/Math.log1p(-(fraction**3)))));
+      }
+    }
+    if(!best) throw new Error('Could not identify a plane. Pick three noncollinear datum points.');
+    for(let i=0;i<3;i++) best=fit(sample,best,tol);
+    for(let i=0;i<4;i++) {
+      const result=fit(a,best,tol);
+      const converged=result.n===best.n && length(sub(result.z,best.z))<1e-10 && Math.abs(result.d-best.d)<tol*1e-8;
+      best=result;
+      if(converged) break;
+    }
+    let count=0, error=0, balance=0;
+    const {z,d}=best;
+    for(let i=0;i<a.length;i+=3) {
+      const r=z[0]*a[i]+z[1]*a[i+1]+z[2]*a[i+2]-d;
+      if(Math.abs(r)<=tol) {count++;error+=r*r;}
+      else balance+=Math.sign(r);
+    }
+    if(count<Math.max(3,0.05*total)) throw new Error('No dominant plane found. Adjust tolerance or pick datum points.');
+    if(balance<0) {
+      best.z=scale(z,-1); best.d=-d; best.y=scale(best.y,-1);
+    }
+    return {...center(a,best,false),count,fraction:count/total,rms:Math.sqrt(error/count)};
+  }
+  // Recover mutually perpendicular directions from the surface of machined or
+  // printed parts. Initial PCA fixes the order and signs, not the final angles.
+  // Assign each triangle to the closest unsigned world axis. Use its area to
+  // avoid overweighting dense tessellation. Robust iterations reject fillets.
+  function square(mesh) {
+    const p=checked(mesh),f=mesh.f;
+    if(!f || !f.length) throw Error('Flat-face alignment requires mesh triangles.');
+    let {x,y,z}=fit(p),R=[x,y,z];
+    const count=Math.min(240000,f.length/3),stride=f.length/(3*count);
+    let normals=new Float64Array(count*4),total=0,n=0;
+    for(let i=0;i<count;i++){
+      let j=3*Math.floor(i*stride),a=f[j]*3,b=f[j+1]*3,c=f[j+2]*3;
+      let ax=p[b]-p[a],ay=p[b+1]-p[a+1],az=p[b+2]-p[a+2],bx=p[c]-p[a],by=p[c+1]-p[a+1],bz=p[c+2]-p[a+2];
+      let u=ay*bz-az*by,v=az*bx-ax*bz,w=ax*by-ay*bx,L=Math.hypot(u,v,w);
+      if(!(L>0))continue;
+      normals[n++]=u/L;normals[n++]=v/L;normals[n++]=w/L;normals[n++]=L;total+=L;
+    }
+    if(!total)throw Error('No valid triangle areas.');
+    let support;
+    for(const gate of [38,29,20,14,9,6]){
+      const cs=Math.cos(gate*Math.PI/180);
+      for(let iter=0;iter<9;iter++){
+        let A=[0,0,0,0,0,0,0,0,0],s=0;
+        support=[0,0,0];
+        const [X,Y,Z]=R;
+        for(let i=0;i<n;i+=4){
+          let a=normals[i],b=normals[i+1],c=normals[i+2],area=normals[i+3];
+          let u=X[0]*a+X[1]*b+X[2]*c,v=Y[0]*a+Y[1]*b+Y[2]*c,w=Z[0]*a+Z[1]*b+Z[2]*c;
+          let k=0,d=u;
+          if(Math.abs(v)>Math.abs(d)){k=1;d=v}
+          if(Math.abs(w)>Math.abs(d)){k=2;d=w}
+          if(Math.abs(d)<cs)continue;
+          support[k]+=area;
+          let wt=(Math.abs(d)-cs)**2*area*d;
+          A[3*k]+=wt*u;A[3*k+1]+=wt*v;A[3*k+2]+=wt*w;
+        }
+        // Solve the 3D proper-rotation Procrustes step by coordinate ascent.
+        for(let k=0;k<6;k++)for(let [i,j] of [[0,1],[0,2],[1,2]]){
+          let a=Math.atan2(A[3*i+j]-A[3*j+i],A[3*i+i]+A[3*j+j]);
+          if(Math.abs(a)<1e-12)continue;
+          s+=Math.abs(a);
+          let C=Math.cos(a),S=Math.sin(a);
+          for(let k=0;k<3;k++){
+            let d=A[3*k+i],e=A[3*k+j];
+            A[3*k+i]=C*d+S*e;A[3*k+j]=C*e-S*d;
+            d=R[i][k];e=R[j][k];R[i][k]=C*d+S*e;R[j][k]=C*e-S*d;
+          }
+        }
+        if(s<1e-7)break;
+      }
+    }
+    let share=support.map(v=>v/total),fraction=share[0]+share[1]+share[2];
+    if(fraction<.15||share.filter(x=>x>.025).length<2)throw Error('Too few flat, perpendicular faces. Pick datum points instead.');
+    return {...center(p,{x:R[0],y:R[1],z:R[2]},true),fraction,share};
+  }
+
+  return {pca,plane,datum,square};
+})();
+
+// Rigid point registration, in millimeters. No scale or reflection is fitted.
+// R is row-major; apply R*p + t to the moving scan, leaving the fixed scan alone.
+const Registration = (() => {
+  'use strict';
+  const I = [1,0,0,0,1,0,0,0,1];
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const mul = (R,[x,y,z]) => [
+    R[0]*x+R[1]*y+R[2]*z, R[3]*x+R[4]*y+R[5]*z, R[6]*x+R[7]*y+R[8]*z
+  ];
+  const det = m => m[0]*(m[4]*m[8]-m[5]*m[7])-m[1]*(m[3]*m[8]-m[5]*m[6])+m[2]*(m[3]*m[7]-m[4]*m[6]);
+
+  // Jacobi diagonalization for small symmetric 3x3 and 4x4 matrices.
+  function eigen(a,n) {
+    const v = new Array(n*n).fill(0);
+    for (let i=0;i<n;i++) v[i*n+i]=1;
+    const tolerance = Math.max(...a.map(Math.abs))*1e-15;
+    for (let it=0;it<80;it++) {
+      let m=0,p=0,q=1;
+      for (let i=0;i<n;i++) for (let j=i+1;j<n;j++) {
+        const b = Math.abs(a[i*n+j]);
+        if (b>m) { m=b;p=i;q=j; }
+      }
+      if (m<=tolerance) break;
+      const u=a[p*n+p],w=a[q*n+q],h=a[p*n+q];
+      const theta = Math.atan2(2*h,w-u)/2, c=Math.cos(theta),s=Math.sin(theta);
+      for (let i=0;i<n;i++) {
+        if (i!==p && i!==q) {
+          const x=a[i*n+p],y=a[i*n+q];
+          a[i*n+p]=a[p*n+i]=c*x-s*y;
+          a[i*n+q]=a[q*n+i]=s*x+c*y;
+        }
+        const x=v[i*n+p],y=v[i*n+q];
+        v[i*n+p]=c*x-s*y;
+        v[i*n+q]=s*x+c*y;
+      }
+      a[p*n+p] = c*c*u-2*c*s*h+s*s*w;
+      a[q*n+q] = s*s*u+2*c*s*h+c*c*w;
+      a[p*n+q]=a[q*n+p]=0;
+    }
+    return Array.from({length:n},(_,i)=>({
+      value:a[i*n+i], axis:Array.from({length:n},(_,j)=>v[j*n+i])
+    })).sort((x,y)=>y.value-x.value);
+  }
+
+  // Horn absolute orientation. Exclude matches above the trimming threshold.
+  function fit(a,b,n,d2=null,limit=Infinity) {
+    let ax=0,ay=0,az=0,bx=0,by=0,bz=0,k=0;
+    for (let j=0,i=0;j<n;j++,i+=3) {
+      if (d2 && d2[j]>limit) continue;
+      ax+=a[i];ay+=a[i+1];az+=a[i+2];bx+=b[i];by+=b[i+1];bz+=b[i+2];k++;
+    }
+    if (k<3) return null;
+    ax/=k;ay/=k;az/=k;bx/=k;by/=k;bz/=k;
+    let xx=0,xy=0,xz=0,yx=0,yy=0,yz=0,zx=0,zy=0,zz=0;
+    for (let j=0,i=0;j<n;j++,i+=3) {
+      if (d2 && d2[j]>limit) continue;
+      const x=a[i]-ax,y=a[i+1]-ay,z=a[i+2]-az,u=b[i]-bx,v=b[i+1]-by,w=b[i+2]-bz;
+      xx+=x*u;xy+=x*v;xz+=x*w;yx+=y*u;yy+=y*v;yz+=y*w;zx+=z*u;zy+=z*v;zz+=z*w;
+    }
+    const eig=eigen([
+      xx+yy+zz, yz-zy, zx-xz, xy-yx,
+      yz-zy, xx-yy-zz, xy+yx, xz+zx,
+      zx-xz, xy+yx, yy-xx-zz, yz+zy,
+      xy-yx, xz+zx, yz+zy, zz-xx-yy
+    ],4);
+    // A collinear point set does not determine rotation around its line.
+    if (!(eig[0].value-eig[1].value>1e-10*Math.abs(eig[0].value))) return null;
+    const [w,x,y,z]=eig[0].axis;
+    const R=[
+      1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y),
+      2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x),
+      2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)
+    ];
+    return {R,t:sub([bx,by,bz],mul(R,[ax,ay,az]))};
+  }
+
+  function pairs(movingPts,fixedPts) {
+    if (!Array.isArray(movingPts) || !Array.isArray(fixedPts) ||
+        movingPts.length!==fixedPts.length || movingPts.length<3)
+      throw Error('Pick at least three matching pairs in the same order on both scans.');
+    function flatten(pts) {
+      const flat=new Float64Array(pts.length*3);
+      pts.forEach((v,i)=>{
+        if (!v || v.length!==3 || !Number.isFinite(v[0]) || !Number.isFinite(v[1]) || !Number.isFinite(v[2]))
+          throw Error('Each landmark needs three finite coordinates.');
+        flat.set(v,i*3);
+      });
+      return flat;
+    }
+    const result=fit(flatten(movingPts),flatten(fixedPts),movingPts.length);
+    if (!result) throw Error('Pick distinct landmarks spread across the part, away from a straight line.');
+    let error=0;
+    for (let i=0;i<movingPts.length;i++) {
+      const d=sub(mul(result.R,movingPts[i]),sub(fixedPts[i],result.t));
+      error+=dot(d,d);
+    }
+    return {...result,rms:Math.sqrt(error/movingPts.length)};
+  }
+
+  // Stratify across the whole file. Repeatable, even when scans are ordered by frame.
+  function sample(p,cap) {
+    const n=p.length/3;
+    if (n<=cap) return p;
+    const a=new Float64Array(3*cap);
+    let seed=0x1bd11bda;
+    for (let j=0,i=0;j<cap;j++,i+=3) {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const k=3*Math.floor((j+seed/4294967296)*n/cap);
+      a[i]=p[k];a[i+1]=p[k+1];a[i+2]=p[k+2];
+    }
+    return a;
+  }
+
+  // PCA frame. One additional pass rejects very distant scan debris in the initializer.
+  function frame(p,initial=null) {
+    const q=initial?initial.center:[0,0,0],cut=initial?16*initial.r2:Infinity;
+    let x=0,y=0,z=0,n=0;
+    for (let i=0;i<p.length;i+=3) {
+      const a=p[i],b=p[i+1],c=p[i+2];
+      if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c))
+        throw Error('Remove invalid XYZ values before registration.');
+      if (initial && (a-q[0])**2+(b-q[1])**2+(c-q[2])**2>cut) continue;
+      x+=a;y+=b;z+=c;n++;
+    }
+    if (n<3) throw Error('Each scan needs at least three points.');
+    x/=n;y/=n;z/=n;
+    let xx=0,yy=0,zz=0,xy=0,xz=0,yz=0,maxRadiusSquared=0;
+    for (let i=0;i<p.length;i+=3) {
+      if (initial && (p[i]-q[0])**2+(p[i+1]-q[1])**2+(p[i+2]-q[2])**2>cut) continue;
+      const a=p[i]-x,b=p[i+1]-y,c=p[i+2]-z;
+      xx+=a*a;yy+=b*b;zz+=c*c;xy+=a*b;xz+=a*c;yz+=b*c;
+      maxRadiusSquared=Math.max(maxRadiusSquared,a*a+b*b+c*c);
+    }
+    const r2=(xx+yy+zz)/n,center=[x,y,z];
+    if (!initial && maxRadiusSquared>16*r2) return frame(p,{center,r2});
+    const e=eigen([xx,xy,xz,xy,yy,yz,xz,yz,zz],3);
+    if (!(e[1].value>e[0].value*1e-10)) throw Error('Registration needs points distributed over a surface, not a single line.');
+    return {center,radius:Math.sqrt(r2),axes:e.map(v=>v.axis)};
+  }
+
+  function starts(a,b) {
+    const out=[{R:I,t:[0,0,0]}];
+    function centered(R) { out.push({R,t:sub(b.center,mul(R,a.center))}); }
+    centered(I);
+    // PCA signs are arbitrary. Also test permutations for scans with swapped axes.
+    for (const perm of [[0,1,2],[1,2,0],[2,0,1],[0,2,1],[1,0,2],[2,1,0]]) {
+      for (let mask=0;mask<8;mask++) {
+        const R=new Array(9).fill(0);
+        for (let k=0;k<3;k++) for (let i=0;i<3;i++) for (let j=0;j<3;j++)
+          R[i*3+j]+=((mask>>k)&1?-1:1)*b.axes[perm[k]][i]*a.axes[k][j];
+        if (det(R)>0) centered(R);
+      }
+    }
+    return out;
+  }
+
+  // Balanced kd tree over fixed vertices. Exact nearest neighbor on this sample.
+  function makeSearch(p) {
+    const indices=new Uint32Array(p.length/3);
+    for (let i=0;i<indices.length;i++) indices[i]=3*i;
+    function swap(i,j) { const x=indices[i];indices[i]=indices[j];indices[j]=x; }
+    function select(l,h,k,d) {
+      let steps=0;
+      while (h-l>1) {
+        if (++steps>64) { indices.subarray(l,h).sort((a,b)=>p[a+d]-p[b+d]); return; }
+        const a=p[indices[l]+d],b=p[indices[(l+h)>>1]+d],c=p[indices[h-1]+d];
+        const pivot=Math.max(Math.min(a,b),Math.min(Math.max(a,b),c));
+        let i=l,j=l,end=h;
+        while (j<end) {
+          const v=p[indices[j]+d];
+          if (v<pivot) swap(i++,j++);
+          else if (v>pivot) swap(j,--end);
+          else j++;
+        }
+        if (k<i) h=i;
+        else if (k>=end) l=end;
+        else break;
+      }
+    }
+    function build(lo,hi) {
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+      for (let i=lo;i<hi;i++) {
+        const j=indices[i],x=p[j],y=p[j+1],z=p[j+2];
+        x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z);
+        x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z);
+      }
+      const n={lo,hi,x0,y0,z0,x1,y1,z1,left:null,right:null,axis:0,split:0};
+      const dx=x1-x0,dy=y1-y0,dz=z1-z0,w=Math.max(dx,dy,dz);
+      if (hi-lo>16 && w>0) {
+        const mid=(lo+hi)>>1;
+        n.axis=dx===w?0:dy===w?1:2;
+        select(lo,hi,mid,n.axis);
+        n.split=p[indices[mid]+n.axis];
+        n.left=build(lo,mid);n.right=build(mid,hi);
+      }
+      return n;
+    }
+    const root=build(0,indices.length);
+    let best,id;
+    function visit(n,x,y,z) {
+      const dx=Math.max(n.x0-x,0,x-n.x1),dy=Math.max(n.y0-y,0,y-n.y1),dz=Math.max(n.z0-z,0,z-n.z1);
+      if (dx*dx+dy*dy+dz*dz>best || best===0) return;
+      if (n.left) {
+        const leftFirst=(n.axis===0?x:n.axis===1?y:z)<n.split;
+        visit(leftFirst?n.left:n.right,x,y,z);
+        visit(leftFirst?n.right:n.left,x,y,z);
+      } else {
+        for (let i=n.lo;i<n.hi;i++) {
+          const k=indices[i],a=p[k]-x,b=p[k+1]-y,c=p[k+2]-z,d=a*a+b*b+c*c;
+          if (d<=best) { best=d;id=k; }
+        }
+      }
+    }
+    return function nearest(x,y,z,boundSquared) {
+      id=-1;best=boundSquared;
+      visit(root,x,y,z);
+      return id;
+    };
+  }
+
+  function icp(movingMesh,fixedMesh,{distance=3,iterations=30,auto=false}={}) {
+    if (!Number.isFinite(distance) || distance<=0) throw Error('Enter a positive matching distance in millimeters.');
+    if (!Number.isInteger(iterations) || iterations<1 || iterations>500) throw Error('Use between 1 and 500 ICP iterations.');
+    for (const mesh of [movingMesh,fixedMesh])
+      if (!mesh || !mesh.p || mesh.p.length<9 || mesh.p.length%3!==0)
+        throw Error('Each scan needs at least three XYZ vertices.');
+    const a=frame(movingMesh.p), b=frame(fixedMesh.p);
+    const p=sample(movingMesh.p,12000), q=sample(fixedMesh.p,750000);
+    const nearest=makeSearch(q),scale=Math.min(a.radius,b.radius);
+    const matchA=new Float64Array(p.length),matchB=new Float64Array(p.length);
+    const d2=new Float64Array(p.length/3),sorted=new Float64Array(d2.length);
+    const eps2=(1e-8*scale)**2;
+
+    // Score missing matches as full losses and saturate large residuals, so a small
+    // accidental contact cannot win on RMS alone. Keep the best pose at each scale.
+    function refine(start,src,gate,steps) {
+      const n=src.length/3, gate2=gate*gate;
+      const minCount=Math.min(n,Math.max(3,Math.ceil(n*0.05)));
+      const sigma2=Math.min(0.18*scale,Math.max(0.02*scale,0.35*distance))**2;
+      let pose=start,best=null,it=0;
+      for (;it<=steps;it++) {
+        const {R,t}=pose;
+        let count=0,error=0,quality=0;
+        for (let i=0;i<src.length;i+=3) {
+          const u=src[i],v=src[i+1],w=src[i+2];
+          const x=R[0]*u+R[1]*v+R[2]*w+t[0];
+          const y=R[3]*u+R[4]*v+R[5]*w+t[1];
+          const z=R[6]*u+R[7]*v+R[8]*w+t[2];
+          const h=nearest(x,y,z,gate2);
+          if (h<0) continue;
+          const j=3*count;
+          matchA[j]=u;matchA[j+1]=v;matchA[j+2]=w;
+          matchB[j]=q[h];matchB[j+1]=q[h+1];matchB[j+2]=q[h+2];
+          const r=(x-q[h])**2+(y-q[h+1])**2+(z-q[h+2])**2;
+          error+=r;quality+=sigma2/(r+sigma2);
+          sorted[count]=d2[count]=r;count++;
+        }
+        if (count<minCount) break;
+        const residuals=sorted.subarray(0,count).sort();
+        // Trim the longest 15% of accepted correspondences and extreme outliers.
+        const limit=Math.max(residuals[Math.min(count-1,2)], Math.min(
+          residuals[Math.ceil(0.85*count)-1], 9*residuals[count>>1]+eps2
+        ));
+        const next=fit(matchA,matchB,count,d2,limit);
+        if (!next) break;
+        if (!best || quality>best.quality) best={R,t,quality,count,fraction:count/n,rms:Math.sqrt(error/count)};
+        if (it===steps) break;
+        const shift=sub(sub(mul(next.R,a.center),mul(R,a.center)),sub(t,next.t));
+        let movement=dot(shift,shift);
+        for (let i=0;i<9;i++) movement+=((R[i]-next.R[i])*scale)**2;
+        if (movement<=eps2) break;
+        pose=next;
+      }
+      if (best) best.iterations=it;
+      return best;
+    }
+    const identity={R:I,t:[0,0,0]};
+    let candidates=[identity];
+    if (auto) {
+      const coarse=sample(p,540),medium=sample(p,2100);
+      const rank=(list,src,gate,steps)=>list.map(s=>refine(s,src,gate,steps))
+        .filter(Boolean).sort((x,y)=>y.quality-x.quality);
+      const rough=rank(starts(a,b),coarse,Math.max(distance,0.65*scale),7);
+      const fine=rank([identity,...rough.slice(0,5)],medium,Math.max(distance,0.22*scale),12);
+      candidates=[identity,...fine.slice(0,3)];
+    }
+    let winner=null;
+    for (const candidate of candidates) {
+      const result=refine(candidate,p,distance,iterations);
+      if (result && (!winner || result.quality>winner.quality)) winner=result;
+      if (winner && winner.rms<scale*1e-8 && winner.fraction===1) break;
+    }
+    if (!winner) throw Error('Too few usable matches. Pick landmarks first, check scan overlap or increase the matching distance.');
+    const {R,t,rms,count,fraction,iterations:used}=winner;
+    return {R,t,rms,count,fraction,iterations:used};
+  }
+  return {pairs,icp};
+})();
+
+// Mesh operations in model coordinates. No input buffers are mutated.
+const Surgery = (() => {
+  "use strict";
+
+  function validate({p, f}) {
+    const n = p.length / 3;
+    if (!n || p.length % 3 || f.length % 3) throw Error("Invalid scan buffers.");
+    for (let i=0; i<p.length; i++)
+      if (!Number.isFinite(p[i])) throw Error("Nonfinite scan coordinate.");
+    for (let i=0; i<f.length; i++)
+      if (!(f[i] >= 0 && f[i] < n && Number.isInteger(f[i])))
+        throw Error("Invalid triangle index.");
+    return n;
+  }
+
+  function flat(p, a, b, c) {
+    a*=3; b*=3; c*=3;
+    const x=p[b]-p[a], y=p[b+1]-p[a+1], z=p[b+2]-p[a+2];
+    const u=p[c]-p[a], v=p[c+1]-p[a+1], w=p[c+2]-p[a+2];
+    return x*v===y*u && y*w===z*v && z*u===x*w;
+  }
+
+  function grow(array, needed) {
+    if (array.length >= needed) return array;
+    const next = new array.constructor(Math.max(needed, Math.ceil(array.length * 1.5)));
+    next.set(array);
+    return next;
+  }
+
+  // Only referenced vertices survive a face edit. Use separate source and output
+  // for user buffers. After clipping, the temporary vertex buffer can be reused.
+  function pack(p, f, vertexCount, indexCount, reuse) {
+    if (!indexCount) throw Error("The edit would leave no triangles.");
+    const map = new Uint32Array(vertexCount);
+    let count=0;
+    for (let i=0; i<indexCount; i++)
+      if (!map[f[i]]) { map[f[i]]=1; count++; }
+    const out = reuse ? p : new Float32Array(count*3);
+    let j=0;
+    for (let i=0; i<vertexCount; i++) {
+      if (!map[i]) continue;
+      map[i]=j;
+      out[3*j]=p[3*i]; out[3*j+1]=p[3*i+1]; out[3*j+2]=p[3*i+2];
+      j++;
+    }
+    for (let i=0; i<indexCount; i++) f[i]=map[f[i]];
+    return {p:out.length===3*count ? out : out.slice(0,3*count),
+            f:f.length===indexCount ? f : f.slice(0,indexCount)};
+  }
+
+  function filterFaces({p,f}, keep) {
+    const result = new Uint32Array(f.length);
+    let j=0;
+    for (let i=0; i<f.length; i+=3) {
+      if (!keep(i/3,f[i],f[i+1],f[i+2])) continue;
+      result[j++]=f[i]; result[j++]=f[i+1]; result[j++]=f[i+2];
+    }
+    return pack(p,result,p.length/3,j,false);
+  }
+
+  function mirror(mesh, axis, offsetMm, side) {
+    const n=validate(mesh), {p,f}=mesh;
+    if (![0,1,2].includes(axis) || ![1,-1].includes(side))
+      throw Error("Choose an axis and the side to keep.");
+    // Quantize the plane once to the same precision as the scan and exported seam.
+    const plane=Math.fround(offsetMm);
+    if (!Number.isFinite(plane)) throw Error("Enter a finite plane position.");
+    let low=Infinity, high=-Infinity;
+    for(let i=axis; i<p.length; i+=3) {
+      if(p[i]<low) low=p[i];
+      if(p[i]>high) high=p[i];
+    }
+    if (f.length && (plane<low || plane>high))
+      throw Error("Place the mirror plane within the scan bounds.");
+    const u=(axis+1)%3, v=(axis+2)%3;
+    let positions = new Float32Array(p.length), indices = new Uint32Array(f.length);
+    let nv=0, ni=0;
+    const seam=new Map(), original=new Int32Array(n).fill(-1);
+    function append(a,b,c) {
+      positions=grow(positions,3*nv+3);
+      positions[3*nv+axis]=a; positions[3*nv+u]=b; positions[3*nv+v]=c;
+      return nv++;
+    }
+    // Shared endpoints are keyed by the exact exported float coordinates. This
+    // also joins seam vertices when a file has separate indices per patch.
+    function shared(b,c) {
+      b=Math.fround(b); c=Math.fround(c);
+      const key=b+"|"+c;
+      let j=seam.get(key);
+      if (j===undefined) { j=append(plane,b,c); seam.set(key,j); }
+      return j;
+    }
+    function retain(i) {
+      if (original[i]!==-1) return original[i];
+      const a=p[3*i+axis], b=p[3*i+u], c=p[3*i+v];
+      const reflected=Math.fround(plane+(plane-a));
+      if (!Number.isFinite(reflected)) throw Error("Reflected coordinate exceeds the supported range.");
+      if (a===plane || reflected===plane) return original[i]=shared(b,c);
+      // Every retained off-plane vertex is immediately followed by its mirror.
+      const j=append(a,b,c);
+      append(reflected,b,c);
+      return original[i]=j;
+    }
+    if (!f.length) {
+      for(let i=0; i<n; i++) if (side*(p[3*i+axis]-plane)>=0) retain(i);
+      if (!nv) throw Error("No points remain on the selected side.");
+      return {p:positions.slice(0,3*nv), f:indices};
+    }
+    function crossing(i,j) {
+      // Stable interpolation order for a shared edge traversed in either direction.
+      if (i>j) { const tmp=i; i=j; j=tmp; }
+      const a=3*i, b=3*j;
+      const t=(plane-p[a+axis])/(p[b+axis]-p[a+axis]);
+      return shared(p[a+u]+t*(p[b+u]-p[a+u]), p[a+v]+t*(p[b+v]-p[a+v]));
+    }
+    function mate(j) { return positions[3*j+axis]===plane ? j : j+1; }
+    const poly=new Uint32Array(4);
+    for (let k=0; k<f.length; k+=3) {
+      const a=f[k], b=f[k+1], c=f[k+2];
+      // Skip whole faces in the plane, including preexisting cut caps.
+      if (side*(p[3*a+axis]-plane)<=0 && side*(p[3*b+axis]-plane)<=0 &&
+          side*(p[3*c+axis]-plane)<=0) continue;
+      if (flat(p,a,b,c)) continue;
+      let len=0, prev=c, before=side*(p[3*c+axis]-plane);
+      for (let h=k; h<k+3; h++) {
+        const cur=f[h], here=side*(p[3*cur+axis]-plane);
+        if ((here<0 && before>0) || (here>0 && before<0))
+          poly[len++]=crossing(prev,cur);
+        if (here>=0) poly[len++]=retain(cur);
+        prev=cur; before=here;
+      }
+      for (let j=2; j<len; j++) {
+        const x=poly[0], y=poly[j-1], z=poly[j];
+        const xx=mate(x), yy=mate(y), zz=mate(z);
+        if ((x===xx && y===yy && z===zz) ||
+            flat(positions,x,y,z) || flat(positions,xx,yy,zz)) continue;
+        indices=grow(indices,ni+6);
+        indices[ni++]=x; indices[ni++]=y; indices[ni++]=z;
+        indices[ni++]=xx; indices[ni++]=zz; indices[ni++]=yy;
+      }
+    }
+    return pack(positions,indices,nv,ni,true);
+  }
+
+  // Negative root values encode component size. Nonroots hold parent+1 and
+  // zero marks a zero-area face, which does not participate in topology.
+  function find(parent,x) {
+    let root=x;
+    while (parent[root]>0) root=parent[root]-1;
+    while (root!==x) {
+      const next=parent[x]-1;
+      parent[x]=root+1;
+      x=next;
+    }
+    return root;
+  }
+
+  function topology(mesh, keepLargest) {
+    validate(mesh);
+    const {p,f}=mesh, report={boundary:0, nonmanifold:0, degenerate:0, components:0, inconsistent:0};
+    if (!f.length) {
+      if (keepLargest) throw Error("Keeping the largest shell requires a triangle mesh.");
+      return report;
+    }
+    const parent=new Int32Array(f.length/3);
+    // Open-address table. The first incidence points back into the index buffer,
+    // so no per-edge objects or long string keys are required for large scans.
+    const size=2**Math.ceil(Math.log2(f.length*4/3)), mask=size-1;
+    if (size>0x40000000) throw Error("Too many triangles for a topology check.");
+    const first=new Uint32Array(size), state=new Uint8Array(size);
+    for(let i=0; i<f.length; i+=3) {
+      const face=i/3;
+      if (flat(p,f[i],f[i+1],f[i+2])) {report.degenerate++; continue;}
+      parent[face]=-1;
+      report.components++;
+      for (let e=i; e<i+3; e++) {
+        const a=f[e], b=f[e===i+2 ? i : e+1];
+        const lo=Math.min(a,b), hi=Math.max(a,b);
+        let hash=Math.imul(lo,0x9e3779b1)^Math.imul(hi,0x85ebca77);
+        hash=Math.imul(hash^(hash>>>16),0x7feb352d);
+        let slot=(hash^(hash>>>15)) & mask;
+        for(;;slot=(slot+1)&mask) {
+          const prev=first[slot]-1;
+          if (prev<0) {
+            first[slot]=e+1;
+            state[slot]=1;
+            report.boundary++;
+            break;
+          }
+          const u=f[prev], v=f[prev%3===2 ? prev-2 : prev+1];
+          if (!((a===u && b===v) || (a===v && b===u))) continue;
+          // States 1,2,3 hold saturated incidence counts, 4 is two faces
+          // traversing the edge in the same direction (a winding conflict).
+          if (state[slot]===1) {
+            report.boundary--;
+            state[slot]=a===u ? 4 : 2;
+            if (a===u) report.inconsistent++;
+          } else if (state[slot]!==3) {
+            report.nonmanifold++;
+            if (state[slot]===4) report.inconsistent--;
+            state[slot]=3;
+          }
+          let r=find(parent,face), s=find(parent,Math.floor(prev/3));
+          if (r!==s) {
+            if (parent[r]>parent[s]) { const tmp=r; r=s; s=tmp; }
+            parent[r]+=parent[s]; parent[s]=r+1;
+            report.components--;
+          }
+          break;
+        }
+      }
+    }
+    if (!keepLargest) return report;
+    let root=-1, best=0;
+    for(let i=0; i<parent.length; i++) {
+      if (-parent[i]>best) { best=-parent[i]; root=i; }
+    }
+    if (root<0) throw Error("No nondegenerate triangles were found.");
+    return filterFaces(mesh, i => parent[i]!==0 && find(parent,i)===root);
+  }
+
+  // Statistical outlier removal using the global mean and standard deviation
+  // of each vertex's mean distance to its eight nearest other samples.
+  function clean(mesh, k=2) {
+    const n=validate(mesh), {p,f}=mesh;
+    if (!Number.isFinite(k) || k<0) throw Error("Enter a nonnegative outlier threshold.");
+    if (n<=3) return {p:p.slice(), f:f.slice()};
+    const ids=new Uint32Array(n), split=new Float32Array(n), axis=new Uint8Array(n);
+    for (let i=0; i<n; i++) ids[i]=i;
+    const leaf=12;
+    // A median split on the longest side keeps flat scans and lines efficient.
+    function build(l,h) {
+      if (h-l<=leaf) return;
+      let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity, minZ=Infinity, maxZ=-Infinity;
+      for(let i=l; i<h; i++) {
+        const j=ids[i]*3, x=p[j], y=p[j+1], z=p[j+2];
+        if (x<minX) minX=x; if(x>maxX) maxX=x;
+        if (y<minY) minY=y; if(y>maxY) maxY=y;
+        if (z<minZ) minZ=z; if(z>maxZ) maxZ=z;
+      }
+      const dx=maxX-minX, dy=maxY-minY, dz=maxZ-minZ;
+      const a=dx>=dy && dx>=dz ? 0 : dy>=dz ? 1 : 2;
+      const m=(l+h)>>>1;
+      let left=l, right=h-1;
+      while(left<right) {
+        const pivot=p[3*ids[(left+right)>>>1]+a];
+        let i=left, j=right;
+        while (i<=j) {
+          while (p[3*ids[i]+a]<pivot) i++;
+          while (p[3*ids[j]+a]>pivot) j--;
+          if (i<=j) { const tmp=ids[i]; ids[i++]=ids[j]; ids[j--]=tmp; }
+        }
+        if (m<=j) right=j;
+        else if (m>=i) left=i;
+        else break;
+      }
+      split[m]=p[3*ids[m]+a]; axis[m]=a;
+      build(l,m); build(m,h);
+    }
+    build(0,n);
+    const count=Math.min(8,(n-1)>>>1);
+    const near=new Float64Array(count), distances=new Float64Array(n);
+    function visit(l,h,q) {
+      if (h-l<=leaf) {
+        const x=p[q], y=p[q+1], z=p[q+2];
+        for (let i=l; i<h; i++) {
+          const j=3*ids[i];
+          if (j===q) continue;
+          const dx=x-p[j], dy=y-p[j+1], dz=z-p[j+2];
+          const ds=dx*dx+dy*dy+dz*dz;
+          if (ds>=near[count-1]) continue;
+          let pos=count-1;
+          while (pos>0 && ds<near[pos-1]) {
+            near[pos]=near[pos-1]; pos--;
+          }
+          near[pos]=ds;
+        }
+        return;
+      }
+      const m=(l+h)>>>1, d=p[q+axis[m]]-split[m];
+      if (d<0) {
+        visit(l,m,q);
+        if (d*d<near[count-1]) visit(m,h,q);
+      } else {
+        visit(m,h,q);
+        if (d*d<near[count-1]) visit(l,m,q);
+      }
+    }
+    let mean=0, m2=0;
+    for (let i=0; i<n; i++) {
+      // Query in leaf order to reuse cache lines.
+      const j=ids[i];
+      near.fill(Infinity);
+      visit(0,n,3*j);
+      let sum=0;
+      for(let b=0; b<count; b++) sum+=Math.sqrt(near[b]);
+      const dist=distances[j]=sum/count, delta=dist-mean;
+      mean+=delta/(i+1);
+      m2+=delta*(dist-mean);
+    }
+    const cutoff=mean + k*Math.sqrt(Math.max(0,m2)/(n-1));
+    if (f.length)
+      return filterFaces(mesh, (_,a,b,c) => distances[a]<=cutoff && distances[b]<=cutoff && distances[c]<=cutoff);
+    let kept=0;
+    for(let i=0; i<n; i++) if (distances[i]<=cutoff) kept++;
+    if (!kept) throw Error("No points would remain after cleaning.");
+    const out=new Float32Array(kept*3);
+    let j=0;
+    for(let i=0; i<n; i++) {
+      if (distances[i]>cutoff) continue;
+      out[j++]=p[3*i]; out[j++]=p[3*i+1]; out[j++]=p[3*i+2];
+    }
+    return {p:out, f:new Uint32Array(0)};
+  }
+
+  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:mesh=>topology(mesh,false)};
+})();
+
+// Screen for pairs of triangles whose interiors cross. Does not test shared
+// indices, coplanar overlap, mere contact or agreement with the physical part.
+const Crossings = (() => {
+  "use strict";
+  // Project a triangle's intersection with a plane on one axis of the
+  // intersection line. The triangle must strictly straddle the plane.
+  function interval(a,b,c,da,db,dc,out,i) {
+    // Start with the isolated vertex on one side, zeros on either side.
+    if ((da>=0 && db<=0 && dc<=0) || (da<=0 && db>=0 && dc>=0)) {
+      out[i]=a+(b-a)*(da/(da-db)); out[i+1]=a+(c-a)*(da/(da-dc));
+    } else if ((db>=0 && da<=0 && dc<=0) || (db<=0 && da>=0 && dc>=0)) {
+      out[i]=b+(a-b)*(db/(db-da)); out[i+1]=b+(c-b)*(db/(db-dc));
+    } else {
+      out[i]=c+(a-c)*(dc/(dc-da)); out[i+1]=c+(b-c)*(dc/(dc-db));
+    }
+  }
+  function straddles(a,b,c,u,v,w,p,out,i) {
+    const x=p[a],y=p[a+1],z=p[a+2];
+    const X=p[b]-x,Y=p[b+1]-y,Z=p[b+2]-z;
+    const U=p[c]-x,V=p[c+1]-y,W=p[c+2]-z;
+    const nx=Y*W-Z*V,ny=Z*U-X*W,nz=X*V-Y*U;
+    const da=nx*(p[u]-x)+ny*(p[u+1]-y)+nz*(p[u+2]-z);
+    const db=nx*(p[v]-x)+ny*(p[v+1]-y)+nz*(p[v+2]-z);
+    const dc=nx*(p[w]-x)+ny*(p[w+1]-y)+nz*(p[w+2]-z);
+    const eps=(Math.abs(nx)+Math.abs(ny)+Math.abs(nz))*1e-9;
+    if (!(Math.min(da,db,dc)<-eps && Math.max(da,db,dc)>eps)) return false;
+    out[i]=nx; out[i+1]=ny; out[i+2]=nz;
+    out[i+3]=da; out[i+4]=db; out[i+5]=dc;
+    return true;
+  }
+  function proper(a,b,c,u,v,w,p,t) {
+    if (!straddles(a,b,c,u,v,w,p,t,0)||!straddles(u,v,w,a,b,c,p,t,6)) return false;
+    const nx=Math.abs(t[1]*t[8]-t[2]*t[7]), ny=Math.abs(t[2]*t[6]-t[0]*t[8]), nz=Math.abs(t[0]*t[7]-t[1]*t[6]);
+    const k=nx>=ny && nx>=nz?0:ny>=nz?1:2;
+    interval(p[a+k],p[b+k],p[c+k],t[9],t[10],t[11],t,12);
+    interval(p[u+k],p[v+k],p[w+k],t[3],t[4],t[5],t,14);
+    return Math.min(Math.max(t[12],t[13]),Math.max(t[14],t[15])) -
+           Math.max(Math.min(t[12],t[13]),Math.min(t[14],t[15])) > 1e-9;
+  }
+  function check({p,f},marked) {
+    if(!p || !f || p.length%3 || f.length%3) throw Error('Expected indexed triangle geometry.');
+    if(marked && marked.length!==p.length/3) throw Error('Expected one mark per vertex.');
+    const n=f.length/3;
+    if(n<2) return {crossings:0,tests:0};
+    const leaf=8, ArrayType=p instanceof Float32Array ? Float32Array : Float64Array;
+    const ids=new Uint32Array(n), box=new ArrayType(n*6);
+    const levels=Math.ceil(Math.log2(Math.ceil(n/leaf)));
+    const nodes=new ArrayType(6*2**(1+levels));
+    for(let i=0;i<n;i++){
+      const a=3*f[i*3],b=3*f[i*3+1],c=3*f[i*3+2];
+      ids[i]=i;
+      for(let k=0;k<3;k++){
+        box[6*i+k]=Math.min(p[a+k],p[b+k],p[c+k]);
+        box[6*i+k+3]=Math.max(p[a+k],p[b+k],p[c+k]);
+        if(!Number.isFinite(box[6*i+k]+box[6*i+k+3])) throw Error('Invalid geometry for crossing test.');
+      }
+    }
+    // In-place median partition on the triangle box centers.
+    function center(i,k) { const j=ids[i]*6+k; return box[j]+box[j+3]; }
+    function partition(lo,hi,k,m) {
+      for(let step=0;step<45 && hi-lo>1;step++){
+        const a=center(lo,k),b=center((lo+hi)>>1,k),c=center(hi-1,k);
+        const pivot=Math.max(Math.min(a,b),Math.min(c,Math.max(a,b)));
+        let left=lo,right=hi,i=lo;
+        while(i<right){
+          const x=center(i,k),id=ids[i];
+          if(x<pivot){ids[i++]=ids[left];ids[left++]=id}
+          else if(x>pivot){ids[i]=ids[--right];ids[right]=id}
+          else i++;
+        }
+        if(m<left)hi=left;
+        else if(m>=right)lo=right;
+        else break;
+      }
+    }
+    function build(node,lo,hi) {
+      const h=6*node;
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+      for(let i=lo;i<hi;i++){
+        const j=ids[i]*6;
+        x0=Math.min(x0,box[j]);y0=Math.min(y0,box[j+1]);z0=Math.min(z0,box[j+2]);
+        x1=Math.max(x1,box[j+3]);y1=Math.max(y1,box[j+4]);z1=Math.max(z1,box[j+5]);
+      }
+      nodes[h]=x0;nodes[h+1]=y0;nodes[h+2]=z0;nodes[h+3]=x1;nodes[h+4]=y1;nodes[h+5]=z1;
+      if(hi-lo<=leaf)return;
+      const x=x1-x0,y=y1-y0,z=z1-z0,mid=(lo+hi)>>1;
+      partition(lo,hi,x>=y&&x>=z?0:y>=z?1:2,mid);
+      build(node*2,lo,mid); build(node*2+1,mid,hi);
+    }
+    function overlap(arr,i,j){
+      return arr[i]<=arr[j+3] && arr[j]<=arr[i+3] &&
+        arr[i+1]<=arr[j+4] && arr[j+1]<=arr[i+4] &&
+        arr[i+2]<=arr[j+5] && arr[j+2]<=arr[i+5];
+    }
+    let crossings=0,tests=0;
+    const t=new Float64Array(16);
+    function visit(A,i0,i1,B,j0,j1){
+      if(A!==B && !overlap(nodes,6*A,6*B))return;
+      if(A===B && i1-i0>leaf){
+        const m=(i0+i1)>>1,L=A*2,R=L+1;
+        visit(L,i0,m,L,i0,m);visit(L,i0,m,R,m,i1);visit(R,m,i1,R,m,i1);return;
+      }
+      if(i1-i0>leaf && i1-i0>=j1-j0){
+        const m=(i0+i1)>>1;
+        visit(2*A,i0,m,B,j0,j1);visit(2*A+1,m,i1,B,j0,j1);return;
+      }
+      if(j1-j0>leaf){
+        const m=(j0+j1)>>1;
+        visit(A,i0,i1,2*B,j0,m);visit(A,i0,i1,2*B+1,m,j1);return;
+      }
+      for(let i=i0;i<i1;i++){
+        const k=ids[i]*3,a=f[k],b=f[k+1],c=f[k+2];
+        for(let j=A===B ? i+1:j0;j<j1;j++){
+          const h=ids[j]*3;
+          if(!overlap(box,k*2,h*2))continue;
+          const u=f[h],v=f[h+1],w=f[h+2];
+          if(a===u||a===v||a===w||b===u||b===v||b===w||c===u||c===v||c===w)continue;
+          tests++;
+          if(proper(3*a,3*b,3*c,3*u,3*v,3*w,p,t)){
+            crossings++;
+            if(marked)marked[a]=marked[b]=marked[c]=marked[u]=marked[v]=marked[w]=1;
+          }
+        }
+      }
+    }
+    build(1,0,n); visit(1,0,n,1,0,n);
+    return {crossings,tests};
+  }
+  return {check};
+})();
+
+// Local relaxation of small folds in one continuous closed shell.
+// Operates only on vertices of crossing triangles and their one-ring neighbors.
+// An edit is returned only if the final screen and edge audit pass.
+function relaxFolds(mesh) {
+  const audit=Surgery.audit(mesh);
+  if(!mesh.f.length || audit.components!==1 || audit.degenerate || audit.inconsistent || audit.nonmanifold || audit.boundary)
+    throw Error('Local relaxation requires one closed, consistently indexed shell. Repair open edges first.');
+  const p=mesh.p.slice(),f=mesh.f,n=p.length/3,m={p,f:f.slice()};
+  const marks=new Uint8Array(n),alpha=new Float64Array(n),next=new Float64Array(p.length),degree=new Uint32Array(n);
+  const steps=[];
+  for(let i=0;i<f.length;i++)degree[f[i]]++;
+  for(let cycle=0;cycle<=5;cycle++){
+    marks.fill(0);let hits=Crossings.check(m,marks).crossings;
+    steps.push(hits);
+    if(hits===0)break;
+    if(cycle===5)throw Error('Crossings remain after five rounds. No geometry was changed.');
+    if(hits>f.length/60)throw Error('Crossings are too extensive for local relaxation. No changes applied.');
+    for(let i=0;i<n;i++)alpha[i]=marks[i];
+    // Consistent winding gives one occurrence of each directed edge.
+    for(let i=0;i<f.length;i+=3){
+      let a=f[i],b=f[i+1],c=f[i+2];
+      if(marks[b]&&!marks[a])alpha[a]=.65;
+      if(marks[c]&&!marks[b])alpha[b]=.65;
+      if(marks[a]&&!marks[c])alpha[c]=.65;
+    }
+    for(let pass=0;pass<4;pass++){
+      next.fill(0);
+      for(let i=0;i<f.length;i+=3){
+        const a=f[i],b=f[i+1],c=f[i+2];
+        if(alpha[a])for(let j=0;j<3;j++)next[3*a+j]+=p[3*b+j];
+        if(alpha[b])for(let j=0;j<3;j++)next[3*b+j]+=p[3*c+j];
+        if(alpha[c])for(let j=0;j<3;j++)next[3*c+j]+=p[3*a+j];
+      }
+      for(let i=0;i<n;i++)if(alpha[i]>0)for(let j=3*i;j<3*i+3;j++)
+        p[j]+=.6*alpha[i]*(next[j]/degree[i]-p[j]);
+    }
+  }
+  const final=Surgery.audit(m);
+  if(final.components!==1 || final.degenerate || final.inconsistent || final.nonmanifold || final.boundary)
+    throw Error('Mesh checks failed after smoothing. No changes applied.');
+  let changed=0,maximum=0;
+  for(let i=0;i<p.length;i+=3){
+    const delta=Math.hypot(p[i]-mesh.p[i],p[i+1]-mesh.p[i+1],p[i+2]-mesh.p[i+2]);
+    if(delta>0){changed++;maximum=Math.max(delta,maximum)}
+  }
+  return {m,info:{steps,changed,maximum,audit:{...final,crossings:0}}};
+}
+
+"use strict";
+function bounds(m) {
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  const p=m.p;
+  for(let i=0;i<p.length;i+=3)for(let j=0;j<3;j++){
+    const x=p[i+j]; if(x<lo[j])lo[j]=x;if(x>hi[j])hi[j]=x;
+  }
+  if(!lo.concat(hi).every(Number.isFinite)) throw Error("No finite points found.");
+  const size=hi.map((x,i)=>x-lo[i]),c=lo.map((x,i)=>(x+hi[i])/2);
+  return {lo,hi,c,size,d:Math.max(...size,0.001)};
+}
+function transform(m,{R=[1,0,0,0,1,0,0,0,1],t=[0,0,0],flip=false}){
+  const p=new Float32Array(m.p.length),f=m.f.slice();
+  for(let i=0;i<p.length;i+=3){
+    let x=m.p[i],y=m.p[i+1],z=m.p[i+2];
+    for(let k=0;k<3;k++){
+      p[i+k]=R[3*k]*x+R[3*k+1]*y+R[3*k+2]*z+t[k];
+      if(!Number.isFinite(p[i+k])) throw Error("Transform outside numeric limits.");
+    }
+  }
+  if(flip) for(let i=0;i<f.length;i+=3){let a=f[i]; f[i]=f[i+1];f[i+1]=a}
+  return {p,f};
+}
+function crop(m,{u,v,c,rect,inside}){
+  const p=m.p, f=m.f,n=p.length/3, index=new Int32Array(n).fill(-1),dest=new Float32Array(p.length),F=new Uint32Array(f.length);
+  const [x0,y0,x1,y1]=rect;
+  for(let i=0;i<n;i++){
+    let x=p[i*3]-c[0],y=p[i*3+1]-c[1],z=p[i*3+2]-c[2];
+    let a=x*u[0]+y*u[1]+z*u[2], b=x*v[0]+y*v[1]+z*v[2];
+    if((a>=x0&&a<=x1&&b>=y0&&b<=y1)===inside)index[i]=-2;
+  }
+  let j=0,q=0;
+  function use(i){if(index[i]===-2){index[i]=q/3;dest[q++]=p[i*3];dest[q++]=p[i*3+1];dest[q++]=p[i*3+2]}return index[i]}
+  for(let i=0;i<f.length;i+=3)if(index[f[i]]!==-1&&index[f[i+1]]!==-1&&index[f[i+2]]!==-1){
+    F[j++]=use(f[i]);F[j++]=use(f[i+1]);F[j++]=use(f[i+2]);
+  }
+  if(!f.length)for(let i=0;i<n;i++)use(i);
+  if(!q)throw Error("No geometry would remain. Try another selection.");
+  if(q===p.length)throw Error("Selection did not change this scan.");
+  return {p:dest.slice(0,q),f:F.slice(0,j)};
+}
+function join(a,b,voxel){
+  const na=a.p.length,nb=b.p.length,p=new Float32Array(na+nb);
+  p.set(a.p);p.set(b.p,na);
+  if(!voxel){
+    if(!a.f.length || !b.f.length)throw Error("Joining surfaces requires two meshes. Merge as points instead.");
+    const f=new Uint32Array(a.f.length+b.f.length); f.set(a.f);
+    for(let i=0;i<b.f.length;i++)f[i+a.f.length]=b.f[i]+na/3;
+    return {p,f};
+  }
+  if(!(voxel>0))throw Error("Enter a positive cell size.");
+  const {lo,size}=bounds({p}),[nx,ny,nz]=size.map(x=>Math.floor(x/voxel)+1), numeric=nx*ny*nz<2**52;
+  const cells=new Map(),sums=new Float64Array(p.length),counts=new Uint32Array(p.length/3);
+  let n=0;
+  for(let i=0;i<p.length;i+=3){
+    const x=Math.floor((p[i]-lo[0])/voxel),y=Math.floor((p[i+1]-lo[1])/voxel),z=Math.floor((p[i+2]-lo[2])/voxel);
+    let key=numeric?x+nx*(y+ny*z):[x,y,z].join("/");
+    let j=cells.get(key); if(j===undefined){j=n++;cells.set(key,j)}
+    counts[j]++; for(let k=0;k<3;k++) sums[3*j+k]+=p[i+k];
+  }
+  for(let j=0;j<n;j++)for(let k=0;k<3;k++)p[3*j+k]=sums[3*j+k]/counts[j];
+  return {p:p.slice(0,3*n),f:new Uint32Array(0)};
+}
+function work({op,a,b,opt}){
+  let m,info;
+  switch(op){
+    case 'load':m=Formats.parse(opt.buf,opt.name);break;
+    case 'save':return {blob:Formats.exportFile(a,opt.type)};
+    case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
+    case 'audit':return {info:{...Surgery.audit(a),crossings:Crossings.check(a).crossings}};
+    case 'relax':({m,info}=relaxFolds(a));break;
+    case 'clean':m=Surgery.clean(a,opt.k);break;
+    case 'largest':m=Surgery.largest(a);break;
+    case 'crop':m=crop(a,opt);break;
+    case 'combine':m=join(a,b,opt.voxel);break;
+    case 'transform':m=transform(a,opt);break;
+    case 'datum':info=Orient.datum(opt.points);m=transform(a,info);break;
+    case 'plane':info=Orient.plane(a,opt.tol);m=transform(a,info);break;
+    case 'square':info=Orient.square(a);m=transform(a,info);break;
+    case 'pca':info=Orient.pca(a);m=transform(a,info);break;
+    case 'pairs':info=Registration.pairs(opt.from,opt.to);m=transform(a,info);break;
+    case 'icp':info=Registration.icp(a,b,opt);m=transform(a,info);break;
+    default:throw Error("Unknown operation.");
+  }
+  m.box=bounds(m);
+  return {m,info};
+}
+if(typeof document==="undefined" && typeof self!=="undefined"){
+ self.onmessage=async e=>{
+  try{
+   let out;
+   if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
+     const m=await ThreeMF.parse(e.data.opt.buf);
+     m.box=bounds(m);out={m};
+   }else out=work(e.data);
+   self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
+  catch(err){self.postMessage({error:err.message||String(err)})}
+ };
+}
+
+</script>
+<script>
+(()=>{
+"use strict";
+function bounds(m) {
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  const p=m.p;
+  for(let i=0;i<p.length;i+=3)for(let j=0;j<3;j++){
+    const x=p[i+j]; if(x<lo[j])lo[j]=x;if(x>hi[j])hi[j]=x;
+  }
+  if(!lo.concat(hi).every(Number.isFinite)) throw Error("No finite points found.");
+  const size=hi.map((x,i)=>x-lo[i]),c=lo.map((x,i)=>(x+hi[i])/2);
+  return {lo,hi,c,size,d:Math.max(...size,0.001)};
+}
+
+// A machined test coupon, symmetric at X=0. This is synthetic geometry in mm.
+// The indexed half-caps below keep the section watertight at exactly X=0.
+function demoMesh(broken=true) {
+  const p=[], f=[], seam=new Map(), pi=Math.PI;
+  function vertex(x,y,z) {
+    if(Math.abs(x)<1e-9) {
+      x=0;
+      const key=y.toFixed(7)+'/'+z;
+      if(seam.has(key))return seam.get(key);
+      seam.set(key,p.length/3);
+    }
+    return p.push(x,y,z)/3-1;
+  }
+  function arc(a,x,y,r,start,end,segments,skip=0){
+    for(let i=skip;i<=segments;i++){
+      let t=(start+(end-start)*i/segments)*pi/180;
+      a.push([x+r*Math.cos(t),y+r*Math.sin(t)]);
+    }
+  }
+  function outline(inset,chipped,z) {
+    let a=[[0,29-inset]];
+    if(!chipped){
+      arc(a,-47,14,15-inset,90,270,30);
+      arc(a,-47,-9,8+inset,90,0,13,1);
+      arc(a,-26,-16,13-inset,180,360,30);
+    } else {
+      let ridge=[[36.5,29-inset],[35.2,25.4],[37,23.2],[34.5,19.6],
+                 [36.6,15.8],[33.1,13.3],[35.6,10.7],[32.0,8.5],
+                 [32.8,4.9],[28.1,5.4],[29.7,1.5],[24.9,-0.8],
+                 [26.2,-5.2],[21,-4.6],[19.3,-9.8],[16.7,-8.5],
+                 [13+inset,-12]];
+      let w=Math.sin(pi*z/14);
+      ridge.forEach(([x,y],i)=>{
+        if(i===0)x+=w;
+        else if(i===ridge.length-1)y-=w;
+        else {x+=1.4*w*Math.sin(i*39+z*.2);y+=w*Math.cos(i*17-z*.1);}
+        a.push([-x,y]);
+      });
+    }
+    arc(a,0,-8,13+inset,180,90,17);
+    return a;
+  }
+  function slot(r) {
+    const a=[[0,17.5-r]];
+    arc(a,-14.5,17.5,r,270,90,24);
+    a.push([0,17.5+r]);
+    return a;
+  }
+  function bore(x,y,r) {
+    let a=[]; arc(a,x,y,r,0,-360,48); a.pop(); return a;
+  }
+  function half(sign,chipped) {
+    const lower=[],upper=[];
+    function tri(a,b,c){if(sign===1) f.push(a,b,c);else f.push(a,c,b);}
+    function loft(loops,closed=false){
+      let prev;
+      for(const [z,path] of loops){
+        const ids=path.map(([x,y])=>vertex(sign*x,y,z));
+        if(!prev) lower.push(...ids);
+        else for(let i=0;i<ids.length-(closed?0:1);i++){
+          let j=(i+1)%ids.length;
+          if(chipped && (i%2)){
+            tri(prev[i],prev[j],ids[i]); tri(ids[i],prev[j],ids[j]);
+          } else {
+            tri(prev[i],prev[j],ids[j]); tri(prev[i],ids[j],ids[i]);
+          }
+        }
+        prev=ids;
+      }
+      upper.push(...prev);
+    }
+    const edge=[[0,1.5],[.3,.65],[.8,.15],[1.2,0],[7,0],[12.8,0],[13.2,.15],[13.7,.65],[14,1.5]];
+    loft(edge.map(([z,d])=>[z,outline(d,chipped,z)]));
+    loft([[0,slot(5.15)],[1.15,slot(4)],[12.85,slot(4)],[14,slot(5.15)]]);
+    function drill(x,y,steps){loft(steps.map(([z,r])=>[z,bore(x,y,r)]),true);}
+    drill(-28,17.5,[[0,3.1],[.55,2.55],[13.45,2.55],[14,3.1]]);
+    if(!chipped) {
+      drill(-47,14,[[0,6.15],[.75,5.4],[9,5.4],[9,8.5],[13.2,8.5],[14,9.3]]);
+      drill(-26,-16,[[0,5.25],[.75,4.5],[9,4.5],[9,7.3],[13.2,7.3],[14,8.1]]);
+    }
+    // Local triangles of the planar end faces, generated by constrained
+    // sampling of the bore circles and outer profile.
+    const lowerFaces=chipped?[
+      1,60,0,59,60,1,10,12,40,4,2,3,60,61,0,10,11,12,18,16,17,14,16,20,14,15,16,13,14,12,85,5,6,61,62,0,
+      37,29,30,29,37,28,37,27,28,41,10,40,41,42,10,42,43,10,16,19,20,18,19,16,21,14,20,14,21,22,23,14,22,23,24,12,
+      14,23,12,80,81,6,10,8,9,7,8,6,8,78,6,85,86,5,4,86,87,5,86,4,83,84,6,84,85,6,32,33,36,31,37,30,
+      37,31,36,31,32,36,37,26,27,39,24,25,12,39,40,24,39,12,45,69,44,108,51,52,53,106,52,70,43,44,69,70,44,82,83,6,
+      81,82,6,73,10,72,73,74,10,8,75,76,74,75,10,75,8,10,79,80,6,78,79,6,77,8,76,77,78,8,36,34,35,33,34,36,
+      26,38,25,38,39,25,38,26,37,45,68,69,68,45,46,68,46,67,64,48,49,63,64,49,107,108,52,106,107,52,10,71,72,43,71,10,
+      70,71,43,58,59,1,57,58,1,65,47,48,64,65,48,50,110,49,110,63,49,57,101,56,101,57,1,65,66,47,47,66,46,46,66,67,
+      109,110,50,109,50,51,109,51,108,54,55,104,105,54,104,54,105,53,105,106,53,103,55,56,55,103,104,2,100,1,100,101,1,101,102,56,
+      102,103,56,99,100,2,98,99,2,97,98,2,95,96,2,96,97,2,88,4,87,88,89,4,90,91,4,89,90,4,91,92,4,92,93,4,
+      94,2,4,93,94,4,94,95,2
+    ]:[
+      156,157,1,119,120,0,188,23,187,12,197,11,11,197,10,232,56,57,82,83,97,253,80,132,95,89,94,89,95,88,95,87,88,87,95,86,
+      85,95,84,95,85,86,95,96,84,96,83,84,83,96,97,94,92,93,91,92,94,157,116,1,153,154,1,151,152,1,152,153,1,45,46,241,
+      238,48,49,46,240,241,240,46,47,63,227,62,227,228,62,228,61,62,229,59,60,61,229,60,229,61,228,24,186,187,23,24,187,196,12,13,
+      196,197,12,185,27,184,27,185,26,58,231,57,231,232,57,98,82,97,98,99,82,99,81,82,90,91,94,89,90,94,116,117,1,168,107,108,
+      155,156,1,154,155,1,215,216,144,149,211,212,148,149,212,213,148,212,171,140,170,139,140,171,172,138,171,138,139,171,244,44,45,52,53,235,
+      233,54,55,56,233,55,232,233,56,48,239,47,239,48,238,239,240,47,237,238,49,50,237,49,51,237,50,70,71,221,75,217,74,24,25,186,
+      25,185,186,185,25,26,22,23,188,14,195,13,195,196,13,9,199,8,197,198,10,198,9,10,9,198,199,8,200,7,199,200,8,36,176,35,
+      27,28,184,230,58,59,230,231,58,229,230,59,158,116,157,158,115,116,115,158,159,1,118,0,117,118,1,118,119,0,162,112,113,149,150,211,
+      137,172,173,137,138,172,242,45,241,244,245,44,250,41,42,249,250,42,43,249,42,233,234,54,53,234,235,234,53,54,51,236,237,236,52,235,
+      236,51,52,226,227,63,64,226,63,69,70,221,222,69,221,69,222,68,224,66,67,73,219,72,254,255,79,80,254,79,254,80,253,255,78,79,
+      194,14,15,194,195,14,201,6,7,200,201,7,6,201,5,174,36,37,174,37,173,177,34,35,176,177,35,182,183,29,183,28,29,28,183,184,
+      179,32,33,30,182,29,30,181,182,181,30,31,101,129,100,114,115,159,122,106,107,121,107,168,121,122,107,124,104,105,103,104,126,110,111,164,
+      163,112,162,163,111,112,111,163,164,165,110,164,165,166,110,166,109,110,167,168,108,109,167,108,167,109,166,213,147,148,146,147,213,214,146,213,
+      145,215,144,145,214,215,214,145,146,169,142,216,140,141,170,141,169,170,169,141,142,216,143,144,142,143,216,37,136,173,136,137,173,136,37,38,
+      243,244,45,242,243,45,246,247,44,245,246,44,250,251,41,41,251,40,251,252,40,43,248,249,248,43,44,247,248,44,225,64,65,225,226,64,
+      66,225,65,225,66,224,68,223,67,223,224,67,222,223,68,71,220,221,220,71,72,219,220,72,217,218,74,218,73,74,218,219,73,262,263,75,
+      262,76,261,76,262,75,75,264,217,263,264,75,256,78,255,77,256,257,256,77,78,76,260,261,259,260,76,258,259,76,77,258,76,258,77,257,
+      193,15,16,193,194,15,17,193,16,202,4,5,201,202,5,36,175,176,174,175,36,34,178,33,177,178,34,178,179,33,180,32,179,32,180,31,
+      180,181,31,129,130,100,128,101,102,128,129,101,160,114,159,104,125,126,124,125,104,106,123,105,123,124,105,123,106,122,39,135,38,135,136,38,
+      18,192,17,192,193,17,4,203,3,202,203,4,100,131,99,130,131,100,131,81,99,81,131,80,80,131,132,127,128,102,103,127,102,127,103,126,
+      114,161,113,160,161,114,161,162,113,133,39,40,252,133,40,133,252,253,133,253,132,191,18,19,191,192,18,204,2,3,203,204,3,134,135,39,
+      133,134,39,20,190,19,190,191,19,2,205,1,204,205,2,189,22,188,22,189,21,189,20,21,189,190,20,210,151,1,210,150,151,150,210,211,
+      205,206,1,208,209,1,209,210,1,207,208,1,206,207,1
+    ];
+    const upperFaces=chipped?lowerFaces:[
+      196,12,13,227,63,226,14,195,13,195,196,13,197,11,12,196,197,12,11,197,10,171,138,170,119,120,0,251,252,173,39,251,173,251,39,40,
+      185,26,27,15,194,14,194,195,14,2,205,1,8,200,7,172,136,171,214,148,213,216,144,215,227,62,63,75,217,74,95,89,94,89,95,88,
+      95,96,84,96,83,84,83,96,97,94,92,93,91,92,94,73,219,72,174,39,173,230,58,59,185,25,26,193,15,16,193,194,15,201,6,7,
+      200,201,7,6,201,5,197,198,10,198,9,10,169,140,141,140,169,170,138,139,170,139,140,170,137,138,171,136,137,171,135,172,173,135,136,172,
+      169,142,216,142,169,141,146,214,215,149,212,213,148,149,213,156,157,1,155,156,1,82,83,97,79,80,255,80,254,255,254,80,81,90,91,94,
+      89,90,94,95,87,88,86,87,95,85,95,84,85,86,95,63,64,226,64,225,226,225,64,65,224,66,67,225,66,224,66,225,65,68,69,222,
+      223,224,67,223,68,222,68,223,67,220,71,72,219,220,72,217,218,74,218,73,74,218,219,73,176,37,175,178,179,34,58,231,57,230,231,58,
+      229,59,60,229,230,59,61,229,60,205,206,1,206,207,1,202,4,5,201,202,5,9,199,8,199,200,8,198,199,9,252,134,173,134,135,173,
+      143,144,216,142,143,216,144,145,215,145,146,215,214,147,148,146,147,214,211,153,210,153,211,152,149,150,212,98,82,97,257,258,77,78,257,77,
+      256,79,255,256,78,79,78,256,257,75,264,217,76,262,75,221,69,70,69,221,222,71,221,70,220,221,71,44,246,247,250,251,40,38,174,175,
+      37,38,175,174,38,39,36,176,177,36,37,176,32,180,181,179,33,34,180,33,179,33,180,32,30,31,181,31,32,181,51,52,236,47,48,239,
+      48,238,239,238,48,49,50,237,49,237,238,49,237,51,236,237,50,51,241,242,45,46,241,45,232,56,57,231,232,57,228,229,61,228,62,227,
+      62,228,61,24,187,23,186,25,185,186,24,25,24,186,187,187,188,23,191,18,19,17,193,16,207,208,1,208,209,1,4,203,3,202,203,4,
+      133,134,252,253,133,252,133,253,132,153,154,210,154,209,210,154,155,1,209,154,1,150,151,212,151,211,212,211,151,152,129,130,100,82,99,81,
+      98,99,82,99,254,81,262,263,75,263,264,75,261,76,260,76,261,262,76,259,260,259,76,77,258,259,77,245,44,244,245,246,44,41,42,249,
+      250,41,249,41,250,40,42,248,249,43,44,247,248,43,247,43,248,42,35,36,177,178,35,177,35,178,34,29,183,28,242,243,45,44,243,244,
+      243,44,45,46,240,241,240,47,239,240,46,47,233,55,56,232,233,56,55,233,54,188,22,23,190,191,19,17,192,193,191,192,18,192,17,18,
+      204,2,3,203,204,3,204,205,2,254,131,253,253,131,132,99,131,254,131,99,100,130,131,100,101,129,100,128,101,102,101,128,129,121,107,168,
+      121,122,107,124,105,123,104,125,126,104,126,103,104,124,125,124,104,105,106,122,123,105,106,123,122,106,107,164,111,163,110,165,166,109,110,166,
+      110,164,165,164,110,111,167,109,166,159,160,114,111,112,163,161,113,114,160,161,114,1,118,0,117,118,1,118,119,0,184,185,27,28,184,27,
+      183,184,28,182,30,181,182,29,30,182,183,29,234,53,54,233,234,54,20,190,19,22,189,21,189,22,188,189,20,21,20,189,190,127,128,102,
+      127,102,103,126,127,103,108,167,168,167,108,109,107,108,168,115,159,114,162,112,113,161,162,113,112,162,163,52,235,236,235,52,53,234,235,53,
+      115,158,159,116,158,115,158,116,157,157,116,1,116,117,1
+    ];
+    for(let i=0;i<lowerFaces.length;i+=3){
+      tri(lower[lowerFaces[i]],lower[lowerFaces[i+2]],lower[lowerFaces[i+1]]);
+      tri(upper[upperFaces[i]],upper[upperFaces[i+1]],upper[upperFaces[i+2]]);
+    }
+  }
+  half(1,false);
+  half(-1,broken);
+  return {p:new Float32Array(p),f:new Uint32Array(f)};
+}
+
+"use strict";
+const add=(a,b,s=1)=>a.map((x,i)=>x+s*b[i]), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function extent(meshes){
+ const lo=[0,1,2].map(i=>Math.min(...meshes.map(m=>m.box.lo[i]))),hi=[0,1,2].map(i=>Math.max(...meshes.map(m=>m.box.hi[i])));
+ return {lo,hi,c:lo.map((x,i)=>(x+hi[i])/2),size:hi.map((x,i)=>x-lo[i]),d:Math.max(...hi.map((x,i)=>x-lo[i]),.001)};
+}
+function corners(box){
+ return Array.from({length:8},(_,j)=>box.lo.map((x,i)=>(1<<i)&j?box.hi[i]:x));
+}
+const axes=['X','Y','Z'], axcolors=['#ce494f','#16835d','#2873da'];
+class Viewer {
+ constructor(canvas){
+   this.el=canvas;this.ctx=canvas.getContext('2d');this.off=document.createElement('canvas');this.grid=true;this.box=false;
+   this.cx=[0,0,0];this.w=0;this.h=0;this.scale=1;this.name='Iso';this.cam('Iso');
+ }
+ cam(name){
+  this.name=name;
+  [this.az,this.alt]=({Top:[0,Math.PI/2],Front:[0,0],Right:[Math.PI/2,0],Iso:[.48,.78]})[name];
+ }
+ basis(){
+   let a=this.az,b=this.alt,X=Math.cos(a),Y=Math.sin(a),c=Math.cos(b),s=Math.sin(b);
+   this.u=[X,Y,0];this.v=[-Y*s,X*s,c];this.n=[Y*c,-X*c,s];
+ }
+ resize(){
+   const w=Math.max(2,this.el.clientWidth),h=Math.max(2,this.el.clientHeight);
+   if(this.w!==w||this.h!==h){
+     if(this.w)this.scale*=Math.min(w/this.w,h/this.h);
+     this.w=w;this.h=h;
+     this.dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+     this.el.width=Math.round(w*this.dpr);this.el.height=Math.round(h*this.dpr);
+     this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
+   }
+ }
+ fit(models){
+   this.resize();this.basis();
+   const b=extent(models);this.cx=b.c;
+   let x=0,y=0;
+   for(let pt of corners(b)){let p=add(pt,b.c,-1);x=Math.max(x,Math.abs(dot(p,this.u)));y=Math.max(y,Math.abs(dot(p,this.v)))}
+   this.scale=Math.min(this.w*.355/Math.max(x,.001),this.h*.32/Math.max(y,.001));
+ }
+ project(pt){
+   let v=add(pt,this.cx,-1);return [this.w*.5+this.scale*dot(v,this.u),this.h*.5-this.scale*dot(v,this.v),this.scale*dot(v,this.n)]
+ }
+ unproject(x,y,d=0){
+   let q=add(this.cx,this.u,(x-this.w/2)/this.scale);q=add(q,this.v,(this.h/2-y)/this.scale);
+   return add(q,this.n,d/this.scale);
+ }
+ pick(x,y){
+   if(!this.zbuf)return null;
+   const s=this.ss,w=this.off.width,h=this.off.height;
+   for(let r=0;r<=Math.ceil(5*s);r++){
+     let best=-Infinity,k;
+     for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+       if(r&&Math.abs(i)<r&&Math.abs(j)<r) continue;
+       let a=Math.floor(x*s)+i,b=Math.floor(y*s)+j;
+       if(a<0||a>=w||b<0||b>=h)continue;
+       const id=a+b*w;
+       if(this.zbuf[id]>best){best=this.zbuf[id];k=id;}
+     }
+     if(k!==undefined){
+       if(this.cloudIds && this.cloudIds[k]>=0){
+         const m=this.cloudMeshes[this.layers[k]],offset=this.cloudIds[k];
+         return Array.from(m.p.subarray(offset,offset+3));
+       }
+       return this.unproject((k%w+.5)/s,(Math.floor(k/w)+.5)/s,best/s);
+     }
+   }
+   return null;
+ }
+ pan(dx,dy){this.cx=add(add(this.cx,this.u,-dx/this.scale),this.v,dy/this.scale)}
+ zoom(x,y,f){
+   const anchor=this.unproject(x,y);this.scale=Math.min(1e6,Math.max(.00001,this.scale*f));
+   this.cx=add(this.cx,add(anchor,this.unproject(x,y),-1));
+ }
+ draw(state,fast=false){
+   this.resize();this.basis();
+   const c=this.ctx,w=this.w,h=this.h,models=state.items.map(o=>o.mesh),b=extent(models);
+   c.clearRect(0,0,w,h);
+   const path=(points,col,width=1,dash=[],fill=false)=>{
+     c.beginPath();c.moveTo(...points[0].slice(0,2));for(let p of points.slice(1))c.lineTo(...p.slice(0,2));
+     if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+     c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=width;c.stroke();c.setLineDash([]);
+   };
+   const line=(a,d,...args)=>path([this.project(a),this.project(d)],...args);
+   const tag=(x,y,label,bg='#243547',fg='#fff')=>{
+     c.font='600 11px "Segoe UI",sans-serif';let tw=c.measureText(label).width+16;
+     x=Math.max(tw/2+5,Math.min(w-tw/2-5,x));y=Math.max(16,Math.min(h-16,y));
+     c.fillStyle=bg;c.beginPath();c.roundRect(x-tw/2,y-11,tw,22,5);c.fill();c.textAlign='center';c.textBaseline='middle';c.fillStyle=fg;c.fillText(label,x,y+.5);
+   };
+   let g=Math.pow(10,Math.floor(Math.log10(45/this.scale)));
+   if(g*this.scale<10)g*=5;else if(g*this.scale<23)g*=2;
+   if(this.grid){
+     let s=2,base=b.lo[2]-b.d*.026;
+     if(Math.abs(this.n[2])<.08){s=Math.abs(this.n[1])>.5?1:0;base=b.c[s]}
+     const i=(s+1)%3,j=(s+2)%3;
+     const mid=add(this.cx,this.n,(base-this.cx[s])/this.n[s]), l=Math.min(180,Math.ceil(Math.hypot(w,h)/this.scale/g/Math.max(.1,Math.abs(this.n[s]))));
+     for(let dir of [i,j]){
+       let other=dir===i?j:i;
+       for(let k=-l;k<=l;k++){
+         let a=mid.slice(),v=k+Math.round(mid[dir]/g);a[dir]=v*g;a[other]-=g*l;
+         let q=a.slice();q[other]+=g*l*2;
+         line(a,q,v%5?'#68819818':'#6881982b',1);
+       }
+     }
+   }
+   this.render(state,b,fast);
+   if(this.box){
+     const pts=corners(b);
+     for(let i=0;i<8;i++)for(let k=0;k<3;k++)if(!(i&(1<<k)))line(pts[i],pts[i|(1<<k)],'#344d66a8',1,[4,3]);
+   }
+   if(state.plane){
+     const {axis:i,offset,side}=state.plane,j=(i+1)%3,k=(i+2)%3;
+     let pts=[0,1,3,2].map(v=>{
+       let a=b.c.slice();a[i]=offset;a[j]+=(v&1?1:-1)*(b.size[j]/2+b.d*.104);a[k]+=(v&2?1:-1)*(b.size[k]/2+b.d*.104);
+       return this.project(a);
+     });
+     path([...pts,pts[0]],'#bb5816',1.4,[],'rgba(241,145,50,0.135)');
+     let top=pts.reduce((a,d)=>a[1]<d[1]?a:d);
+     tag(top[0],Math.max(65,top[1]-15),axes[i]+'  '+(+offset.toFixed(3))+' mm','#a34913');
+   }
+   const markers=state.markers||[];
+   let pp=markers.map(p=>this.project(p));
+   if(state.connect&&pp.length>1)path(pp,'#ed9638',2);
+   for(let i=0;i<pp.length;i++){
+     let [x,y]=pp[i];c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle='#f29931';c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke();tag(x+15,y-16,''+(i+1));
+   }
+   if(state.measure&&pp.length===2)tag((pp[0][0]+pp[1][0])/2,(pp[0][1]+pp[1][1])/2-26,state.measure);
+   const center=[58,h-62];
+   for(let i of [0,1,2].sort((a,b)=>this.n[a]-this.n[b])){
+     let x=center[0]+this.u[i]*34,y=center[1]-this.v[i]*34;
+     path([center,[x,y]],axcolors[i],2);c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.fillStyle=axcolors[i];c.fill();
+     c.fillStyle='white';c.font='bold 10px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(axes[i],x,y+.5);
+   }
+   let sw=g*this.scale;
+   path([[w-24-sw,h-30],[w-24-sw,h-25],[w-24,h-25],[w-24,h-30]],'#526479',1.5);
+   c.fillStyle='#526479';c.font='11px "Segoe UI",sans-serif';c.fillText(Number(g.toPrecision(3))+' mm',w-24-sw/2,h-40);
+ }
+ render(state,b,fast){
+   const c=this.ctx,s=fast?.76:Math.min(2,Math.max(1,Math.sqrt(2500000/(this.w*this.h))));
+   this.ss=s;
+   const W=Math.ceil(this.w*s),H=Math.ceil(this.h*s),len=W*H;
+   if(this.off.width!==W||this.off.height!==H){
+      this.off.width=W;this.off.height=H;
+      this.image=this.off.getContext('2d').createImageData(W,H);
+      this.zbuf=new Float32Array(len);this.layers=new Uint8Array(len);
+      this.cloudIds=null;
+   }
+   const z=this.zbuf,rgba=this.image.data,layer=this.layers;
+   z.fill(-Infinity);rgba.fill(0);
+   this.cloudMeshes=state.items.map(v=>v.mesh);
+   if(this.cloudMeshes.some(m=>!m.f.length)){this.cloudIds??=new Int32Array(len);this.cloudIds.fill(-1)}
+   else this.cloudIds=null;
+   let {u,v,n,cx}=this,scale=this.scale*s;
+   for(let l=0;l<state.items.length;l++){
+     let {mesh:m,moving}=state.items[l],p=m.p,f=m.f;
+     let P=new Float32Array(p.length), usePoints=!f.length||(fast&&f.length>375000);
+     let inc=usePoints&&fast?3*Math.max(1,Math.floor(p.length/540000)):3;
+     let radius=Math.round(s*(fast?1.1:1.45));
+     let color=moving?[226,123,44]:[82,139,182],mint=[32,176,151];
+     const cut=state.tint;
+     for(let i=0;i<p.length;i+=inc){
+       let x=p[i]-cx[0],y=p[i+1]-cx[1],d=p[i+2]-cx[2];
+       const X=(x*u[0]+y*u[1]+d*u[2])*scale+this.w*s*.5,Y=-(x*v[0]+y*v[1]+d*v[2])*scale+this.h*s*.5,Z=(x*n[0]+y*n[1]+d*n[2])*scale;
+       if(!usePoints){P[i]=X;P[i+1]=Y;P[i+2]=Z;continue}
+       let col=cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
+       const j=Math.floor(X),k=Math.floor(Y);
+       for(let yy=Math.max(0,k-radius);yy<=Math.min(H-1,k+radius);yy++)for(let xx=Math.max(0,j-radius);xx<=Math.min(W-1,j+radius);xx++){
+         if((xx-j)**2+(yy-k)**2>radius*radius)continue;
+         let t=yy*W+xx;if(Z<=z[t])continue;
+         z[t]=Z;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=i;
+         const shade=.86+.25*Math.tanh(Z/(b.d*scale*.4));
+         rgba[4*t]=col[0]*shade;rgba[4*t+1]=col[1]*shade;rgba[4*t+2]=col[2]*shade;rgba[4*t+3]=255;
+       }
+     }
+     if(usePoints)continue;
+     for(let i=0;i<f.length;i+=3){
+       let a=3*f[i],d=3*f[i+1],e=3*f[i+2];
+       let A=P[a],B=P[a+1],C=P[a+2],D=P[d],E=P[d+1],F=P[d+2],G=P[e],I=P[e+1],J=P[e+2];
+       let x0=Math.max(0,Math.ceil(Math.min(A,D,G)-.5)),x1=Math.min(W-1,Math.floor(Math.max(A,D,G)-.5));
+       let y0=Math.max(0,Math.ceil(Math.min(B,E,I)-.5)),y1=Math.min(H-1,Math.floor(Math.max(B,E,I)-.5));
+       if(x1<x0||y1<y0)continue;
+       let U=D-A,V=E-B,Q=F-C,L=G-A,M=I-B,N=J-C;
+       let nz=U*M-V*L;if(Math.abs(nz)<1e-11)continue;
+       let nx=V*N-Q*M,ny=Q*L-U*N;
+       const norm=(nz>0?1:-1)/Math.sqrt(nx*nx+ny*ny+nz*nz),sx=nx*norm,sy=ny*norm,sz=nz*norm;
+       const lambert=Math.min(1,Math.max(0,-.38*sx-.72*sy+.58*sz)),spec=Math.pow(Math.max(0,-.22*sx-.40*sy+.888*sz),28);
+       let tone=.35+.64*lambert+.08*sz,gloss=30*spec+8*sz+9*(1-sz)**3;
+       const col=cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
+       let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
+       let inv=1/nz;
+       for(let y=y0;y<=y1;y++){
+         let h=y+.5-B;
+         for(let x=x0;x<=x1;x++){
+            let w=x+.5-A,j=(w*M-h*L)*inv,k=(h*U-w*V)*inv;
+            if(j< -1e-7||k< -1e-7||j+k>1.0000001)continue;
+            let t=y*W+x,depth=C+j*Q+k*N;
+            if(depth<=z[t])continue;
+            z[t]=depth;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=-1;
+            let o=4*t;rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;rgba[o+3]=255;
+         }
+       }
+     }
+   }
+   if(!fast){
+     const samples=[-W,W,-1,1,-3*W-3,-3*W+3,3*W-3,3*W+3,-9*W,9*W,-9,9];
+     const maxGap=Math.max(24,b.d*scale*.12);
+     for(let i=0;i<len;i++)if(z[i]!==-Infinity){
+       let occlusion=0;
+       for(let k=0;k<12;k++){let gap=z[i+samples[k]]-z[i];if(gap>(k<4?1.7:k<8?6:11)&&gap<maxGap)occlusion++}
+       if(occlusion){let d=1-occlusion*.065;for(let j=0;j<3;j++)rgba[4*i+j]*=d}
+     }
+   }
+   this.off.getContext('2d').putImageData(this.image,0,0);
+   c.save();
+   if(!fast){c.shadowColor='#13263c34';c.shadowOffsetY=10*this.dpr;c.shadowBlur=21*this.dpr}
+   c.drawImage(this.off,0,0,W/s,H/s);c.restore();
+ }
+}
+
+"use strict";
+const $=id=>document.getElementById(id);
+const icons={
+ undo:'M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-2',redo:'M16 4l5 5-5 5M21 9H10a6 6 0 1 0 0 12h2',
+ open:'M3 18V5h6l2 3h10v3M3 19l2-8h17l-3 8H3Z',save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ close:'M6 6l12 12M6 18 18 6',box:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10',
+ grid:'M3 8h18M3 16h18M8 3v18M16 3v18',fit:'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M9 9h6v6H9Z',
+ Prepare:'M6 2v15a1 1 0 0 0 1 1h15M2 6h15a1 1 0 0 1 1 1v15M10 14l4-4',Register:'M3 6h11v11H3zM10 3h11v11H10zM7 21h12',
+ Align:'M5 3v16h16M5 19 18 6m-6 0h6v6M2 6l3-3 3 3m10 10 3 3-3 3',
+ Mirror:'M12 2v2m0 3v3m0 4v3m0 3v2M9 5 2 18h7ZM15 5l7 13h-7Z',
+ Inspect:'M3 16 16 3l5 5L8 21Zm6-6 3 3m0-6 2 2m-8 4 2 2',
+ Guide:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3c-1 .3-1 1-1 2m0 3h.01',
+ pick:'M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0Z',
+ eye:'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+ check:'M4 11l5 5L20 5',add:'M4 12h16M12 4v16',clear:'M4 6h16m-13 1 1 13h8l1-13m-7-4h4'
+};
+const ico=k=>k?`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`:'';
+const act=(id,label,ic='',cls='',disabled=false)=>`<button data-action="${id}" class="${cls}" ${disabled?'disabled':''}>${ico(ic)}${label}</button>`;
+const seg=(id,labels,sel)=>`<div class="segments">${labels.map((l,i)=>act(id+'-'+i,l,'',i===sel?'active':'')).join('')}</div>`;
+const field=(id,v,unit='mm',step='any')=>`<div class="unit"><input aria-label="${id} in ${unit}" id="${id}" type="number" value="${v}" step="${step}"><span>${unit}</span></div>`;
+const num=(id,min=-Infinity)=>{const x=$(id).valueAsNumber;if(!Number.isFinite(x)||x<=min)throw Error("Enter a valid "+id+(min===0?" greater than zero.":"."));return x};
+const fmt=(x,d=2)=>Number(x).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+const count=x=>x.toLocaleString('en-US'), pct=x=>fmt(x*100,1)+'%';
+const note=(s,cl='')=>`<div class="note ${cl}">${s}</div>`;
+const initDemo=()=>{const m=demoMesh();m.box=bounds(m);return {a:m,b:null,name:'Broken bracket',other:'',demo:true,history:'Demo opened'}};
+const view=new Viewer($('world'));
+let doc=initDemo(),tab='Mirror',which=0,show=2,undo=[],redo=[],pending=false,preview=null,audit=null,regResult='',metrics='',points=[],pairList=[[],[]],mode='',distance=2,tol=.3,voxel=.25,kStd=2,axis=0,side=-1,offset=0,rot=0,angle=90,sceneFrame=0,noticeTimer,drag=null,actionFile='base';
+const fixed=()=>which&&doc.b?doc.b:doc.a, shown=()=>preview||fixed();
+function tell(s,err=false){
+ clearTimeout(noticeTimer);$('notice').hidden=false;$('notice').textContent=s;$('notice').className=err?'error':'';
+ noticeTimer=setTimeout(()=>$('notice').hidden=true,err?7000:3400);
+}
+const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(e.message!=='Canceled')tell(e.message||String(e),true)}};
+function execute(job,op,a,b,opt={}){
+ if(pending)throw Error("A task is still running.");
+ pending=true;$('busy').hidden=false;$('job').textContent=job;
+ let url,w;
+ return new Promise((resolve,reject)=>{
+  url=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
+  w=new Worker(url);
+  $('cancel').onclick=()=>reject(Error("Canceled"));
+  w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+  w.onerror=e=>reject(Error(e.message||'Worker unavailable. Open the downloaded HTML in a current desktop browser.'));
+  w.postMessage({op,a,b,opt},op==='load'?[opt.buf]:[]);
+ }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false});
+}
+function clearTools(){
+ mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+}
+function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
+function commit(obj,history){
+ undo.push(doc);if(undo.length>10)undo.shift();redo=[];doc={...doc,...obj,history};
+ if(!doc.b)which=0;
+ clearTools();resetPlane();
+}
+function historyStep(back){
+ if(preview){preview=null;refresh(true);return}
+ let from=back?undo:redo,to=back?redo:undo;
+ if(!from.length)return;
+ to.push(doc);doc=from.pop();clearTools();which=0;show=2;resetPlane();refresh(true);
+}
+function scene(){
+ const items=tab==='Register'&&doc.b?
+ [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
+ [{mesh:shown(),moving:!!(doc.b&&which)}];
+ const plane=tab==='Mirror'?{axis,offset,side}:null;
+ return {items,plane,tint:preview?plane:null,markers:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+}
+function fitView(){view.fit(scene().items.map(o=>o.mesh))}
+function paint(fast=false){
+ cancelAnimationFrame(sceneFrame);sceneFrame=requestAnimationFrame(()=>view.draw(scene(),fast));
+}
+function measured(){return Math.hypot(...add(points[1],points[0],-1))}
+function updateStatus(){
+ const both=tab==='Register'&&doc.b&&show===2;
+ $('title').textContent=doc.name;$('title').title=doc.name;$('badge').hidden=!doc.demo;
+ $('undo').disabled=!undo.length&&!preview;$('redo').disabled=!redo.length||!!preview;
+ const items=scene().items,box=extent(items.map(o=>o.mesh));
+ const tot=key=>items.reduce((s,i)=>s+i.mesh[key].length/3,0);
+ $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+' triangles':'Point cloud';
+ $('stat').textContent=preview?'Preview only':doc.history;
+ $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
+ const tips={mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
+ $('tip').className=mode?'guided':'';
+ $('tip').textContent=tips[mode]||(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom');
+ $('world').classList.toggle('pick',!!mode);
+ for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
+ for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
+ for(let name of ['grid','box'])$(name).classList.toggle('active',view[name]);
+}
+function refresh(fit=false,scroll=false){
+ if(fit)fitView();panel();updateStatus();paint();if(scroll)$('panel').scrollTop=0;
+}
+const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
+function panel(){
+ let m=fixed(),b=m.box,pts=points.length,content='';
+ const titles={Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
+ const help={Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ if(tab==='Mirror'){
+   const a=axes[axis],planes=['YZ','XZ','XY'];
+   content=`<section><div class="row end"><h3>Mirror axis</h3><span class="label" style="color:#9b4f1b">${planes[axis]} plane</span></div>
+     ${seg('axis',axes,axis)}
+     <div class="row end"><label for="offset" class="label">Plane position</label><div style="width:136px">${field('offset',+offset.toPrecision(9),'mm',.1)}</div></div>
+     <input aria-label="Move mirror plane" id="slider" type="range" min="${b.lo[axis]}" max="${b.hi[axis]}" step="any" value="${offset}">
+     <div class="row fill">${act('center','Box center','','mini') }${act('mid','Pick midpoint','pick','mini'+(mode==='mid'?' active':''))}</div>
+     ${mode==='mid'?note('Click one matched feature per side. Only their '+a+' coordinates set the midpoint. '+pts+' of 2.')+pickButtons():''}
+   </section>
+   <section><h3>Keep side</h3>${seg('keep',['−'+a+' side','+'+a+' side'],side<0?0:1)}
+    <p>Keep <b>${a} ${side<0?'≤':'≥'} <span id="keepValue">${fmt(offset,3)}</span> mm</b> and replace the opposite side.</p>
+   </section><section>
+   ${preview?note('Preview only. Check the seam and the dimensions below. The teal side is new.','good')+act('commitMirror','Apply repair','check','primary wide')+act('stop','Discard preview','','wide'):
+     act('preview','Preview repair','eye','primary wide')+act('flip','Reflect entire part','Mirror','wide')}
+   ${doc.demo&&!preview&&!undo.length?note('<b>Practice part</b> &nbsp; The break shifts the box center. Keep −X at 0 mm to restore both mounting ears.'):''}
+   </section>`;
+ }
+ if(tab==='Prepare'){
+   const crop=mode==='inside'||mode==='outside';
+   content=`<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
+     <div class="row fill">${act('inside','Keep inside','','mini'+(mode==='inside'?' active':''))}${act('outside','Erase inside','','mini'+(mode==='outside'?' active':''))}</div>
+     ${crop?act('stop','Cancel selection','close','mini'):''}
+   </section><section><h3>Trim the scan bed</h3>
+     <p>First fit the table to XY in Align. Check in Front view that the part sits above it. Keep only geometry above the chosen Z height.</p>
+     <div class="row">${field('height',0.3,'mm',.05)}${act('trim','Keep above Z')}</div>
+     <p>This can remove contact surfaces and leave holes. Use Undo if the trim cuts into the part.</p>
+   </section><section><h3>Remove noise</h3><p>Filter isolated vertices by local spacing. Lower values remove more. Check thin tabs for damage.</p>
+     <div class="row end"><label class="label" for="cutoff">Cutoff</label><div style="width:130px">${field('cutoff',kStd,'σ',.1)}</div></div>
+     ${act('clean','Filter outliers','','wide')}
+     ${act('largest','Keep largest surface','','wide',!m.f.length)}
+     <p>Largest uses connected triangle count. Crop away the table first.</p>
+   </section><section><h3>Set scale</h3><div class="row">${field('scale',1,'×') }${act('scale','Scale XYZ')}</div><p>Coordinates are read as mm. Use 25.4 for source inches or 1,000 for meters.</p></section>`;
+ }
+ if(tab==='Align'){
+   content=`<section><h3>Automatic orientation</h3>
+   ${act('square','Align flat faces to XYZ','box','primary wide',!m.f.length)}
+   <p>For parts with perpendicular faces. Confirm the result in Top and Front. Curved parts may need datum points.</p><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
+   ${act('pca','Align principal axes','Align','wide')}
+   <div class="row end"><label class="label" for="tolerance">Plane tolerance</label><div style="width:122px">${field('tolerance',tol,'mm',.05)}</div></div>
+   ${act('plane','Fit dominant face to XY','','wide')}
+   ${metrics?note(metrics,'good'):''}</section>
+   <section><h3>Reference face & edge</h3><p>Pick three points on one flat face in order. Choose an origin, a point along +X, then one toward +Y. Add more points to refine the plane.</p>
+   ${mode!=='datum'?act('datum','Pick datum points','pick','wide'):act('applyDatum','Align using '+pts+' points','check','primary wide',pts<3)+pickButtons()}
+   </section><section><h3>Fine adjustment</h3>${seg('rot',axes,rot)}
+   <div class="row">${field('angle',angle,'°',1)}${act('rotate','Rotate')}</div>
+   <p>Rotates about the selected world axis through the origin.</p>
+   ${act('ground','Center XY & ground Z','box','wide')}
+   </section>`;
+ }
+ if(tab==='Inspect'){
+    content=`<section><h3>Point to point</h3>
+     ${mode!=='measure'?act('measure','Measure distance','pick','wide'):pts===2?note('<b>'+fmt(measured(),3)+' mm</b><br>'+add(points[1],points[0],-1).map((n,i)=>'Δ'+axes[i]+' '+fmt(n)).join(' &nbsp; '),'good')+pickButtons()+`<label class="label" for="known">Known length for scale calibration</label><div class="row">${field('known',+measured().toFixed(3))}${act('calibrate','Rescale')}</div>`:note('Select two visible surface points. '+pts+' of 2.')+pickButtons()}
+     <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
+    </section><section><h3>Mesh checks</h3>
+      ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
+      ${audit?auditHTML(audit):''}
+      ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
+        '<p>For small scan folds only. Local smoothing moves nearby points. Check the dimensions after using it.</p>'+act('relax','Relax local crossings','','wide'):''}
+      ${metrics?note(metrics):''}</section>
+    <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
+ }
+ if(tab==='Register') content=registrationHTML();
+ $('panel').innerHTML=top+content;
+ if($('otherName'))$('otherName').textContent=doc.other;
+}
+function auditHTML(q){
+ const labels={components:'Connected surfaces',boundary:'Open edges',nonmanifold:'Nonmanifold edges',inconsistent:'Winding conflicts',degenerate:'Degenerate faces',crossings:'Crossing triangle pairs'};
+ let bad=q.components!==1||q.boundary||q.nonmanifold||q.inconsistent||q.degenerate||q.crossings;
+ return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Edge and crossing checks passed. Shared vertices, coplanar overlap, wall thickness and fit still need inspection.',bad?'warn':'good');
+}
+function registrationHTML(){
+ if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open scan</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
+ ${act('addFile','Add moving scan','add','primary wide',doc.demo)}
+ ${doc.demo?act('testPair','Try demo alignment','Register','wide')+note('The demo adds a rotated and shifted copy. Use Auto align to match the two.'):''}</section>`;
+ return `<section>
+  <p style="overflow-wrap:anywhere"><span class="dot" style="background:#dc802a"></span> &nbsp; <span id="otherName"></span></p>
+  ${seg('show',['Fixed','Moving','Both'],show)}
+  <div class="row fill">${act('removeB','Remove moving','clear','mini') }${act('saveB','Save moving','save','mini')}</div></section>
+  <section><h3>Matching landmarks</h3>
+  <p>Pick at least three widely spaced points on Fixed. Switch to Moving and repeat in the same order.</p>
+  ${mode==='pairs'?note('Fixed '+pairList[0].length+' &nbsp; · &nbsp; Moving '+pairList[1].length)+act('solve','Fit pairs','check','primary wide',pairList[0].length<3||pairList[0].length!==pairList[1].length)+pickButtons():act('pairs','Pick matching points','pick','wide')}
+  </section><section><h3>ICP registration</h3>
+  <div class="row end"><label for="distance" class="label">Match distance</label><div style="width:121px">${field('distance',distance,'mm',.1)}</div></div>
+  <div class="row fill">${act('auto','Auto align','','mini') }${act('icp','Refine in place','','primary mini')}</div>
+  ${regResult?note(regResult,'good'):''}
+  <p>Auto tries different orientations. Refine uses the current pose. Inspect from several angles before merging.</p>
+  </section><section><h3>Combine geometry</h3>
+   <div class="row end"><label for="voxel" class="label">Voxel size</label><div style="width:121px">${field('voxel',voxel,'mm',.05)}</div></div>
+   ${act('merge','Merge as point cloud','','wide')}
+   <p>Averages points within each cell and discards triangles. Export PLY for meshing.</p>
+   ${act('join','Join triangle sets','','wide',!doc.a.f.length||!doc.b.f.length)}
+   <p>Preserves separate surfaces and overlap. This operation does not create a solid union.</p>
+  </section>`;
+}
+function dialog(title,html){
+ $('modalTitle').textContent=title;$('dialogContent').innerHTML=html;$('modal').showModal();
+}
+function guide(){
+ dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open scan. Save results before closing the tab. Each export creates a new file.</p>
+ <h3>1 &nbsp; Prepare the scan</h3>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. Assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
+ <h3>2 &nbsp; Register additional passes if needed</h3>
+ <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
+ <h3>3 &nbsp; Establish the datums</h3>
+ <p>On parts with flat perpendicular faces, try Align flat faces to XYZ. For manual alignment, click Pick datum points, then select three points on a known face, starting at the intended origin. Use the second point to set X and the third to set the positive side of Y. Z follows the right-hand rule. Use Top and Front to check the result.</p>
+ <h3>4 &nbsp; Replace the damaged half</h3>
+ <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
+ <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
+ <h3>5 &nbsp; Verify</h3>
+ <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
+ <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
+ ${act('demo','Reload practice bracket','Mirror','wide')}`);
+}
+function chooseFile(what){actionFile=what;$('files').value='';$('files').click()}
+async function loadScan(file,whichFile){
+ if(!file||pending)return;
+ if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
+ if(file.size>1024**3)throw Error('File exceeds 1 GiB. Crop the scan first.');
+ if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
+ const buf=await file.arrayBuffer();
+ const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
+ if(whichFile==='base'){
+  undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
+  side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
+ }else{addOther(m,file.name)}
+ refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
+}
+function addOther(m,name){
+ if(!doc.demo && m.p.length===doc.a.p.length && m.f.length===doc.a.f.length){
+  let same=true;
+  for(let i=0;i<m.f.length&&same;i++)if(m.f[i]!==doc.a.f[i])same=false;
+  for(let i=0;i<m.p.length&&same;i+=3){
+    let u=m.p[i]-doc.a.p[i],v=m.p[i+1]-doc.a.p[i+1],w=m.p[i+2]-doc.a.p[i+2];
+    if(u*u+v*v+w*w>0.000004)same=false;
+  }
+  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return;
+ }
+ commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
+}
+function chooseExport(m,label){
+ if(preview)throw Error('Apply the repair or discard its preview before exporting.');
+ const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
+ dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
+ ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
+ ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
+ <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
+ ${m.f.length?act('download-stl','STL  ·  Triangle mesh','save','primary wide'):''}
+ ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
+ ${act('download-obj','OBJ  ·  '+(m.f.length?'Mesh':'Vertices'),'save','wide')}
+ ${!m.f.length?note('STL requires faces. Reconstruct the point cloud in a separate meshing tool first.'):''}`);
+ $('dialogContent').querySelectorAll('[data-action^="download-"]').forEach(btn=>btn.onclick=guard(async()=>{
+   const type=btn.dataset.action.split('-')[1];$('modal').close();
+   const {blob}=await execute('Encoding '+type.toUpperCase()+'…','save',m,null,{type});
+   let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=source+'-scanbench.'+type;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   tell('Requested download of '+a.download);
+ }));
+}
+function rotate(a,deg){
+ const R=[1,0,0,0,1,0,0,0,1],k=(a+1)%3,l=(a+2)%3,z=deg*Math.PI/180;
+ R[3*k+k]=R[3*l+l]=Math.cos(z);R[3*k+l]=-Math.sin(z);R[3*l+k]=Math.sin(z);return R;
+}
+async function edit(op,opt,label,fit=true){
+ let m=fixed();
+ let {m:result,info}=await execute(label+'…',op,m,null,opt);
+ commit(which?{b:result}:{a:result},label);
+ if(op==='square')metrics= 'About '+pct(info.fraction)+' of sampled surface area is within 6° of the world axes. Verify the mirror plane independently.';
+ if(op==='plane')metrics='Plane support '+pct(info.fraction)+' · RMS '+fmt(info.rms,3)+' mm';
+ if(op==='datum')metrics='Plane RMS '+fmt(info.rms,3)+' mm';
+ if(op==='clean'||op==='largest')tell(count((m.p.length-result.p.length)/3)+' vertices removed.');
+ refresh(fit);
+}
+function updateOffset(v){
+ if(!Number.isFinite(v))throw Error('Enter a valid plane coordinate.');
+ offset=v;preview=null;mode='';points=[];refresh();
+}
+function applyScale(v){
+ if(!(v>0)||!Number.isFinite(v))throw Error('Enter a positive scale.');
+ return edit('transform',{R:[v,0,0,0,v,0,0,0,v]},'Scaled uniformly');
+}
+async function doAction(id){
+ if(pending||!id||id.startsWith('download-'))return;
+ if(id==='preview'||id==='flip')offset=num('offset');
+ const [key,token]=id.split('-'),i=+token,m=fixed(),b=m.box;
+ switch(key){
+  case 'demo':
+   if((!doc.demo||undo.length)&&!confirm('Clear this session and load the practice bracket?'))return;
+   $('modal').close();doc=initDemo();undo=[];redo=[];clearTools();which=0;axis=0;offset=0;side=-1;tab='Mirror';view.cam('Iso');refresh(true,true);return;
+  case 'addFile':chooseFile('moving');return;
+  case 'testPair':{
+    const r=await execute('Preparing demo pair…','transform',doc.a,null,{R:rotate(2,65),t:[31,12,8]});
+    addOther(r.m,'Rotated bracket');refresh(true);return;
+  }
+  case 'removeB':commit({b:null,other:''},'Removed second scan');which=0;show=2;refresh(true);return;
+  case 'saveB':chooseExport(doc.b,'moving');return;
+  case 'layer':which=i;clearTools();resetPlane();refresh(true);return;
+  case 'axis':axis=i;clearTools();resetPlane();break;
+  case 'keep':side=i?1:-1;clearTools();break;
+  case 'rot':rot=i;break;
+  case 'center':updateOffset(b.c[axis]);return;
+  case 'measure':case 'mid':case 'inside':case 'outside':case 'datum':
+    points=[];mode=mode===key?'':key;preview=null;break;
+  case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
+  case 'stop':{
+   const prev=!!preview;preview=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
+  }
+  case 'preview':{
+    const result=await execute('Clipping and reflecting…','mirror',m,null,{axis,offset,side});
+    preview=result.m;mode='';points=[];refresh(true);return;
+  }
+  case 'commitMirror':{
+    if(!preview)return;
+    const mesh=preview,saved=offset;commit(which?{b:mesh}:{a:mesh},'Mirror repair applied');offset=saved;
+    tab='Inspect';refresh(true,true);
+    if(mesh.f.length){audit=(await execute('Checking edges…','audit',mesh)).info;refresh()}
+    return;
+  }
+  case 'flip':{
+   const R=rotate(0,0),t=[0,0,0];R[axis*4]=-1;t[axis]=offset*2;
+   const old=offset;
+   await edit('transform',{R,t,flip:true},'Reflected entire part');
+   offset=old;refresh();return;
+  }
+  case 'trim':{
+    let h=num('height');
+    return edit('crop',{u:[0,0,1],v:[1,0,0],c:[0,0,0],rect:[-Infinity,-Infinity,h,Infinity],inside:false},'Trimmed scan bed');
+  }
+  case 'square':return edit('square',{},'Aligned flat faces');
+  case 'pca':return edit('pca',{},'Aligned principal axes');
+  case 'plane':tol=num('tolerance',0);return edit('plane',{tol},'Fitted dominant plane');
+  case 'applyDatum':return edit('datum',{points},'Aligned datum');
+  case 'rotate':angle=num('angle');return edit('transform',{R:rotate(rot,angle)},'Rotated about '+axes[rot]);
+  case 'ground':return edit('transform',{t:[-b.c[0],-b.c[1],-b.lo[2]]},'Centered XY and grounded Z');
+  case 'scale':return applyScale(num('scale',0));
+  case 'calibrate':return applyScale(num('known',0)/measured());
+  case 'clean':kStd=num('cutoff',0);return edit('clean',{k:kStd},'Filtered outliers');
+  case 'largest':return edit('largest',{},'Kept largest surface');
+  case 'relax':{
+    const {m:r,info}=await execute('Relaxing local folds…','relax',m);
+    commit(which?{b:r}:{a:r},'Relaxed local crossings');audit=info.audit;
+    metrics='Moved '+count(info.changed)+' vertices, up to '+fmt(info.maximum,3)+' mm. Check contact surfaces. Undo to restore.';
+    refresh();return;
+  }
+  case 'audit':audit=(await execute('Checking topology…','audit',m)).info;break;
+  case 'show':
+   show=i;if(i===2&&mode==='pairs'){mode='';points=[]}
+   if(i!==2&&mode!=='pairs'&&(pairList[0].length||pairList[1].length))mode='pairs';
+   refresh(true);return;
+  case 'pairs':
+   mode='pairs';show=0;points=[];refresh(true);return;
+  case 'solve':case 'auto':case 'icp':{
+    const manual=key==='solve';
+    distance=num('distance',0);
+    const opt=manual?{from:pairList[1],to:pairList[0]}:{auto:key==='auto',distance,iterations:30};
+    const {m:r,info}=await execute('Registering moving scan…',manual?'pairs':'icp',doc.b,doc.a,opt);
+    commit({b:r},manual?'Landmark fit':'ICP alignment');show=2;
+    regResult=(manual?'Pair RMS ':'In-range RMS ')+fmt(info.rms,3)+' mm'+(manual?'':'<br>'+pct(info.fraction)+' of samples matched within '+fmt(distance)+' mm.');
+    refresh(true);return;
+  }
+  case 'merge':case 'join':{
+    if(key==='merge')voxel=num('voxel',0);
+    const {m:r}=await execute('Combining passes…','combine',doc.a,doc.b,{voxel:key==='join'?0:voxel});
+    commit({a:r,b:null,other:''},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
+  }
+ }
+ refresh();
+}
+function pick(x,y){
+ if(!mode||['inside','outside'].includes(mode))return;
+ const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
+ const list=mode==='pairs'?pairList[show]:points;
+ if(mode==='measure'&&list.length===2)list.length=0;
+ list.push(hit);
+ if(mode==='mid'&&points.length===2){updateOffset((points[0][axis]+points[1][axis])/2);return}
+ refresh();
+}
+function setup(){
+ document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
+ $('nav').innerHTML=['Prepare','Register','Align','Mirror','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
+ $('nav').onclick=e=>{
+   const next=e.target.closest('button')?.dataset.tab;if(!next||tab===next)return;
+   if(next==='Guide'){guide();return}
+   if(preview){tell('Apply the repair or discard its preview before switching tools.');return}
+   const fit=!!doc.b&&(tab==='Register'||next==='Register');
+   if(tab==='Register'&&doc.b)which=show===1?1:0;
+   tab=next;show=2;clearTools();if(tab==='Mirror')resetPlane();refresh(fit,true);
+ };
+ $('cams').onclick=e=>{let cam=e.target.closest('button')?.dataset.cam;if(!cam)return;view.cam(cam);fitView();paint();updateStatus()};
+ $('fit').onclick=()=>{fitView();paint()};
+ for(let n of ['grid','box'])$(n).onclick=()=>{view[n]=!view[n];updateStatus();paint()};
+ $('undo').onclick=()=>historyStep(true);$('redo').onclick=()=>historyStep(false);
+ $('close').onclick=()=>$('modal').close();
+ $('open').onclick=()=>chooseFile('base');
+ $('files').onchange=guard(e=>loadScan(e.target.files[0],actionFile));
+ $('export').onclick=guard(()=>{const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
+ for(let id of ['panel','dialogContent'])$(id).onclick=guard(e=>doAction(e.target.closest('[data-action]')?.dataset.action));
+ $('panel').oninput=e=>{
+    let el=e.target,x=el.valueAsNumber;if(!Number.isFinite(x))return;
+    if(el.id==='slider'||el.id==='offset'){
+      offset=x;
+      if(el.id==='slider')$('offset').value=+x.toPrecision(9);else $('slider').value=x;
+      $('keepValue').textContent=fmt(x,3);if(preview){preview=null;updateStatus()}
+      paint(true);
+    }
+    if(el.id==='distance')distance=x;if(el.id==='voxel')voxel=x;if(el.id==='angle')angle=x;
+    if(el.id==='tolerance')tol=x;if(el.id==='cutoff')kStd=x;
+ };
+ $('panel').onchange=guard(e=>{
+    const el=e.target;
+    if(el.id==='offset'||el.id==='slider'){
+      if(!Number.isFinite(el.valueAsNumber)){el.value=offset;throw Error('Invalid plane coordinate.')}
+      paint();if(!$('panel').querySelector('[data-action="preview"]'))refresh();
+    }
+ });
+ document.onkeydown=guard(async e=>{
+  if(pending){if(e.key==='Escape')$('cancel').click();return}
+  if($('modal').open||e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='y')){e.preventDefault();historyStep(k==='z'&&!e.shiftKey)}
+  else if(k==='f'&&!e.metaKey&&!e.ctrlKey)$('fit').click();
+  else if(k==='escape')await doAction('stop');
+ });
+ window.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+ window.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+ window.addEventListener('drop',guard(e=>{
+   e.preventDefault();document.body.classList.remove('drop');if($('modal').open)return;
+   return loadScan(e.dataTransfer.files[0],tab==='Register'&&!doc.b&&!doc.demo?'moving':'base');
+ }));
+ const el=$('world'),sel=$('selectbox');
+ const xy=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+ el.oncontextmenu=e=>e.preventDefault();
+ el.onpointerdown=e=>{
+    if(pending||drag)return;
+    el.setPointerCapture(e.pointerId);let [x,y]=xy(e);
+    drag={id:e.pointerId,x,y,X:x,Y:y,pan:e.shiftKey||e.button!==0,crop:(mode==='inside'||mode==='outside')&&!e.shiftKey&&!e.button,moved:false};
+ };
+ el.onpointermove=e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   let [x,y]=xy(e),dx=x-drag.X,dy=y-drag.Y;
+   if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<3)return;
+   drag.moved=true;drag.X=x;drag.Y=y;
+   if(drag.crop){
+    sel.hidden=false;Object.assign(sel.style,{left:Math.min(x,drag.x)+'px',top:Math.min(y,drag.y)+'px',width:Math.abs(x-drag.x)+'px',height:Math.abs(y-drag.y)+'px'});return;
+   }
+   if(drag.pan)view.pan(dx,dy);
+   else{view.az-=dx*.008;view.alt=Math.max(-Math.PI/2,Math.min(Math.PI/2,view.alt+dy*.008));view.name='Orbit'}
+   paint(true);
+ };
+ el.onpointerup=guard(async e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const d=drag;drag=null;sel.hidden=true;
+   if(d.crop&&d.moved){
+     if(Math.abs(d.X-d.x)<4||Math.abs(d.Y-d.y)<4)throw Error('Drag a larger rectangle.');
+     const a=(d.x-view.w/2)/view.scale,b=(d.X-view.w/2)/view.scale,g=(view.h/2-d.y)/view.scale,h=(view.h/2-d.Y)/view.scale;
+     await edit('crop',{u:view.u,v:view.v,c:view.cx,inside:mode==='inside',rect:[Math.min(a,b),Math.min(g,h),Math.max(a,b),Math.max(g,h)]},'Cropped scan');
+   }else if(!d.moved&&!d.pan)pick(...xy(e));
+   else{paint();updateStatus()}
+ });
+ el.onpointercancel=()=>{drag=null;sel.hidden=true;paint()};
+ let timer;
+ el.addEventListener('wheel',e=>{
+   e.preventDefault();if(drag)return;view.zoom(...xy(e),Math.exp(-Math.max(-200,Math.min(200,e.deltaY*(e.deltaMode?14:1)))*.0012));
+   paint(true);clearTimeout(timer);timer=setTimeout(()=>paint(),115);
+ },{passive:false});
+ new ResizeObserver(()=>paint()).observe($('viewport'));
+ refresh(true);
+}
+setup();
+
+})();
+</script>
+</body></html>

@@ -40,7 +40,7 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
  await go('commitMirror');
  assert.equal(get().tab,'Inspect');
  const expected={boundary:0, nonmanifold:0, degenerate:0, components:1, inconsistent:0};
- assert.deepEqual(get().audit,expected);
+ assert.deepEqual(get().audit,{...expected,crossings:0});
  await go('measure');
  view.cam('Top');api.refresh(true);
  select(-26,-25);select(26,-25);
@@ -69,7 +69,7 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
    assert.equal(get().tab,'Prepare');assert.deepEqual(get().doc.a.box.size,[124,58,14]);
    await go('largest');await go('clean');
    setTab('Inspect');await go('audit');api.historyStep(true);await go('audit');
-   assert.deepEqual(get().audit,expected);
+   assert.deepEqual(get().audit,{...expected,crossings:0});
  }
  setTab('Prepare');await go('trim');assert.ok(get().doc.a.box.lo[2]>.3);api.historyStep(true);view.cam('Top');api.refresh(true);await go('inside');
  world.onpointerdown({pointerId:0,button:0,clientX:0,clientY:0});world.onpointermove({pointerId:0,clientX:600,clientY:680});
