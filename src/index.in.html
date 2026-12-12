@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.2 • Surface workshop</title>
+<title>Scanbench 1.3 • Mesh repair</title>
 <style>
 *{box-sizing:border-box}
 :root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
@@ -105,11 +105,30 @@ aside{overflow:hidden}
 @media(max-width:790px){nav{justify-content:flex-start}nav button.flat{padding:4px 8px;font-size:11px;flex:1}#legend{right:8px;top:50px;width:162px;font-size:10px;padding:5px 9px}#legend .spectrum{margin:3px 0}#title{display:none}nav .grow{display:none}.segments button{font-size:12px}}
 @media(max-width:470px){nav button.flat{font-size:10px;padding:3px 6px}.bar .frame button.flat{padding:3px 4px}.frame button svg{width:16px;height:16px}.frame{padding:2px}header{padding:0 6px}#export,#open{font-size:12px;gap:3px}#tip.guided{bottom:5px;font-size:10px}.logo svg{width:28px;height:28px}}
 
+/* Repair tools */
+.rimRows{display:grid;gap:6px}
+.rimRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.rimRow p{grid-column:1/-1;font-size:12px;color:#80502d}
+.rimRow > .mini{padding:5px}
+.rimRow.focused .mini{color:#007769;background:#e8f5f3}
+.rimChoice{display:grid;grid-template-columns:16px auto 1fr auto;gap:7px;padding:7px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.rimChoice b{color:#aa4a0d}
+.rimChoice small{font-size:11px;color:var(--text)}
+.rimChoice.chosen,.rimChoice.chosen:hover{background:#e2f4f0;color:#006c60;border-color:#55af9d}
+.rimChoice.chosen b{color:#006c60}
+.rimChoice:disabled{opacity:.8;background:var(--paper);border-style:dashed}
+.rimCheck{border:1px solid #9eadb9;width:16px;height:16px;display:grid;place-content:center;border-radius:4px}
+.chosen .rimCheck{border-color:var(--accent);background:var(--accent);color:white}
+.rimCheck svg{width:14px;height:14px;stroke-width:2.4}
+.patchSummary{display:flex;flex-direction:column;background:#edf3f8;border-radius:8px;gap:4px;padding:12px 14px;font-variant-numeric:tabular-nums}
+.patchSummary span{font-weight:600;font-size:17px;color:#213c58}
+@media(max-height:805px) and (min-width:791px){nav button.flat{min-height:48px;gap:2px;padding:4px}}
+@media(max-width:1030px){.rimChoice{font-size:11px;gap:4px}.rimChoice small{font-size:10px}}
 </style>
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.2</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.3</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>

@@ -24,12 +24,74 @@ class Worker{
  terminate(){}
 }
 const requestAnimationFrame=f=>{f();return 0},cancelAnimationFrame=()=>{},ResizeObserver=class{observe(){}};
-const api=eval('(()=>{'+ui+'\nreturn {view,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
+const api=eval('(()=>{'+ui+'\nreturn {view,chooseExport,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({repair,repairResult,doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
 const {view,setTab,get,doAction:go}=api;
 const shot=file=>{if(process.argv.includes('--renders'))fs.writeFileSync('tmp/'+file+'.png',api.shot())};
+// Optional documentation renders, using the same viewport and preview as the app.
+function showExample(file){
+ if(!process.argv.includes('--renders'))return;
+ const el=createCanvas(880,480);
+ Object.assign(el,{clientWidth:880,clientHeight:480});
+ const v=new view.constructor(el);
+ v.az=.23;v.alt=1.02;v.cx=[0,0,7];v.scale=5.85;
+ v.draw(api.scene());
+ const ctx=el.getContext('2d');
+ ctx.globalCompositeOperation='destination-over';
+ ctx.fillStyle='#f2f6f9';ctx.fillRect(0,0,el.width,el.height);
+ fs.writeFileSync('tmp/'+file+'.png',el.toBuffer('image/png'));
+}
 const fit=(m,n,e=1e-4)=>assert.ok(Math.abs(m-n)<e,m+' vs '+n);
 const select=(x,y)=>api.pick(...view.project([x,y,14]));
 (async()=>{
+ const expected={boundary:0, nonmanifold:0, degenerate:0, components:1, inconsistent:0};
+ // Interactive repair on the real embedded example, plus both layers of a pair.
+ setTab('Repair');assert.match(h,/Fill holes \/ Close mesh/);
+ await go('findHoles');assert.match(h,/No open edges/);
+ await go('holeDemo');
+ const initial=get().doc.a, rims=get().repair.loops;
+ assert.deepEqual(rims.map(l=>l.ids.length),[12,18]);
+ assert.equal(get().repair.selected.size,0);
+ assert.match(h,/Preview fill \(0\)/);
+ showExample('rims');
+ const id=rims[0].ids[0];
+ api.pick(...view.project(Array.from(initial.p.slice(3*id,3*id+3))));
+ assert.deepEqual([...get().repair.selected],[0]);
+ await go('rim-0');assert.equal(get().repair.selected.size,0);
+ await go('rimZoom-1');assert.deepEqual(view.cx,rims[1].center);api.refresh(true);
+ els.rimLimit.valueAsNumber=5;
+ await go('rimSmall');assert.deepEqual([...get().repair.selected],[0]);
+ await go('previewFill');assert.equal(get().repairResult.after.boundary,18);
+ assert.equal(get().doc.a,initial);
+ await go('rimView-0');assert.equal(api.scene().items[0].mesh,initial);
+ await go('rimView-1');assert.equal(api.scene().items[0].mesh,get().preview);
+ api.historyStep(true);assert.equal(get().preview,null);assert.equal(get().repairResult,null);
+ await go('rimAll');assert.match(h,/Preview close mesh/);
+ await go('previewFill');await go('stop');assert.equal(get().preview,null);
+ await go('previewFill');await go('discardFill');assert.equal(get().repair.selected.size,2);
+ await go('previewFill');showExample('caps');
+ assert.throws(()=>api.chooseExport(initial,'scan'),/discard/);
+ setTab('Align');assert.equal(get().tab,'Repair');
+ const proposed=get().preview;
+ assert.equal(api.scene().patchStart,initial.f.length);
+ assert.deepEqual(get().repairResult.after,{...expected,crossings:0});
+ assert.equal(get().repairResult.added,26);
+ await go('applyFill');
+ assert.equal(get().doc.a,proposed);assert.equal(get().doc.pinA,initial);
+ assert.equal(get().preview,null);assert.equal(get().repair,null);
+ assert.match(h,/Fill applied/);
+ api.historyStep(true);assert.equal(get().doc.a,initial);
+ assert.equal(get().repairResult,null);api.historyStep(false);
+ assert.equal(get().doc.a,proposed);
+ setTab('Inspect');assert.match(h,/Fill holes \/ Close mesh/);
+ await go('findHoles');assert.match(h,/No open edges/);
+ await go('inspectFill');assert.equal(get().tab,'Inspect');assert.equal(get().audit.boundary,0);
+ const moving=run.Formats.exportFile(initial,'stl');moving.name='gaps.stl';
+ await api.loadScan(moving,'moving');setTab('Repair');await go('layer-1');
+ await go('findHoles');await go('rimAll');await go('previewFill');await go('applyFill');
+ assert.equal(get().doc.a,proposed);assert.equal(get().doc.b.f.length,proposed.f.length);
+ assert.deepEqual(run.Surgery.audit(get().doc.b),expected);
+ console.log('PASS • Repair panel, rim picking, size filter, before/after, cancel, undo, redo, reference, second layer, Inspect and export guard.');
+ await go('demo');
  shot('before');
  assert.equal(get().doc.a.box.size[0],99.5);
  assert.equal(get().offset,0);
@@ -39,7 +101,6 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
  assert.deepEqual(full.box.size,[124,58,14]);
  await go('commitMirror');
  assert.equal(get().tab,'Inspect');
- const expected={boundary:0, nonmanifold:0, degenerate:0, components:1, inconsistent:0};
  assert.deepEqual(get().audit,{...expected,crossings:0});
  await go('measure');
  view.cam('Top');api.refresh(true);

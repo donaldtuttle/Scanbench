@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.2 • Surface workshop</title>
+<title>Scanbench 1.3 • Mesh repair</title>
 <style>
 *{box-sizing:border-box}
 :root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
@@ -105,11 +105,30 @@ aside{overflow:hidden}
 @media(max-width:790px){nav{justify-content:flex-start}nav button.flat{padding:4px 8px;font-size:11px;flex:1}#legend{right:8px;top:50px;width:162px;font-size:10px;padding:5px 9px}#legend .spectrum{margin:3px 0}#title{display:none}nav .grow{display:none}.segments button{font-size:12px}}
 @media(max-width:470px){nav button.flat{font-size:10px;padding:3px 6px}.bar .frame button.flat{padding:3px 4px}.frame button svg{width:16px;height:16px}.frame{padding:2px}header{padding:0 6px}#export,#open{font-size:12px;gap:3px}#tip.guided{bottom:5px;font-size:10px}.logo svg{width:28px;height:28px}}
 
+/* Repair tools */
+.rimRows{display:grid;gap:6px}
+.rimRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.rimRow p{grid-column:1/-1;font-size:12px;color:#80502d}
+.rimRow > .mini{padding:5px}
+.rimRow.focused .mini{color:#007769;background:#e8f5f3}
+.rimChoice{display:grid;grid-template-columns:16px auto 1fr auto;gap:7px;padding:7px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.rimChoice b{color:#aa4a0d}
+.rimChoice small{font-size:11px;color:var(--text)}
+.rimChoice.chosen,.rimChoice.chosen:hover{background:#e2f4f0;color:#006c60;border-color:#55af9d}
+.rimChoice.chosen b{color:#006c60}
+.rimChoice:disabled{opacity:.8;background:var(--paper);border-style:dashed}
+.rimCheck{border:1px solid #9eadb9;width:16px;height:16px;display:grid;place-content:center;border-radius:4px}
+.chosen .rimCheck{border-color:var(--accent);background:var(--accent);color:white}
+.rimCheck svg{width:14px;height:14px;stroke-width:2.4}
+.patchSummary{display:flex;flex-direction:column;background:#edf3f8;border-radius:8px;gap:4px;padding:12px 14px;font-variant-numeric:tabular-nums}
+.patchSummary span{font-weight:600;font-size:17px;color:#213c58}
+@media(max-height:805px) and (min-width:791px){nav button.flat{min-height:48px;gap:2px;padding:4px}}
+@media(max-width:1030px){.rimChoice{font-size:11px;gap:4px}.rimChoice small{font-size:10px}}
 </style>
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.2</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.3</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -1301,7 +1320,7 @@ const Surgery = (() => {
     return root;
   }
 
-  function topology(mesh, keepLargest) {
+  function topology(mesh, keepLargest, onEdge) {
     validate(mesh);
     const {p,f}=mesh, report={boundary:0, nonmanifold:0, degenerate:0, components:0, inconsistent:0};
     if (!f.length) {
@@ -1316,7 +1335,11 @@ const Surgery = (() => {
     const first=new Uint32Array(size), state=new Uint8Array(size);
     for(let i=0; i<f.length; i+=3) {
       const face=i/3;
-      if (flat(p,f[i],f[i+1],f[i+2])) {report.degenerate++; continue;}
+      if (flat(p,f[i],f[i+1],f[i+2])) {
+        report.degenerate++;
+        if(onEdge) onEdge(i,0);
+        continue;
+      }
       parent[face]=-1;
       report.components++;
       for (let e=i; e<i+3; e++) {
@@ -1356,6 +1379,10 @@ const Surgery = (() => {
         }
       }
     }
+    // Optional boundary tool hook. Send the first directed edge index for
+    // each unusual edge. State 0 above denotes a whole ignored triangle.
+    if(onEdge) for(let i=0;i<size;i++)
+      if(state[i] && state[i]!==2) onEdge(first[i]-1,state[i]);
     if (!keepLargest) return report;
     let root=-1, best=0;
     for(let i=0; i<parent.length; i++) {
@@ -1459,7 +1486,7 @@ const Surgery = (() => {
     return {p:out, f:new Uint32Array(0)};
   }
 
-  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:mesh=>topology(mesh,false)};
+  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null)};
 })();
 
 // Screen for pairs of triangles whose interiors cross. Does not test shared
@@ -2943,6 +2970,332 @@ const Quality=(()=>{
  return {check,audit,csv};
 })();
 
+// Triangulate one oriented, simple rim using the original vertices.
+// Topology and collisions against the rest of the shell are checked in holes.js.
+const Cap = (() => {
+  'use strict';
+  const limit=1024, eps=1e-13, minCos=.35;
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const unit=v=>{
+    const len=Math.hypot(...v);
+    if (!(len>eps)) throw Error('The rim is flat along a line or crosses itself.');
+    return v.map(t=>t/len);
+  };
+
+  function project(p,ids){
+    const n=ids.length, lo=[Infinity,Infinity,Infinity], hi=lo.map(v=>-v);
+    if(new Set(ids).size!==n) throw Error('The rim passes through a vertex twice.');
+    for(const i of ids){
+      if(!Number.isInteger(i) || i<0 || 3*i+2>=p.length) throw Error('Invalid rim vertex.');
+      for(let d=0;d<3;d++){
+        const t=p[3*i+d];
+        if(!Number.isFinite(t)) throw Error('Invalid rim coordinate.');
+        lo[d]=Math.min(lo[d],t); hi[d]=Math.max(hi[d],t);
+      }
+    }
+    // Use dimensionless tolerances, even for a very small gap far from the origin.
+    const size=hi.map((v,d)=>v-lo[d]), span=Math.hypot(...size);
+    if(!Number.isFinite(span)||span===0) throw Error('The rim has no usable span.');
+    const q=Array.from(ids,i=>lo.map((v,d)=>(p[3*i+d]-v-.5*size[d])/span));
+    // Oriented area normal makes the rim counterclockwise in this local frame.
+    const sum=[0,0,0];
+    for(let i=0;i<n;i++){
+      const a=cross(q[i],q[(i+1)%n]);
+      for(let d=0;d<3;d++) sum[d]+=a[d];
+    }
+    const w=unit(sum), u=unit(cross(Math.abs(w[0])<.8?[1,0,0]:[0,1,0],w)), v=cross(w,u);
+    const x=q.map(t=>dot(u,t)), y=q.map(t=>dot(v,t)), z=q.map(t=>dot(w,t));
+    if(Math.max(...z)-Math.min(...z)>.12) throw Error('The rim bends too far out of plane.');
+    return {x,y,z};
+  }
+
+  function triangulate(p,ids){
+    const n=ids?.length;
+    if(!p || p.length%3 || !Number.isInteger(n) || n<3) throw Error('A rim needs at least three vertices.');
+    if(n>limit) throw Error('More than 1,024 rim vertices. Split or simplify this gap first.');
+    const {x,y,z}=project(p,ids);
+    const turn=(a,b,c)=>(x[b]-x[a])*(y[c]-y[a])-(y[b]-y[a])*(x[c]-x[a]);
+    const len2=(a,b)=>(x[b]-x[a])**2+(y[b]-y[a])**2+(z[b]-z[a])**2;
+    const apart=(a,b)=>a>eps && b>eps || a< -eps && b< -eps;
+    // Reject self-crossings, coincident segments and nonadjacent point contacts.
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n, xy=(x[j]-x[i])**2+(y[j]-y[i])**2;
+      if(xy<1e-18 || xy<minCos**2*len2(i,j)) throw Error('The rim folds back or has coincident points.');
+      for(let k=i+2;k<n;k++){
+        const l=(k+1)%n;
+        if(l===i || Math.max(x[k],x[l])<Math.min(x[i],x[j])-eps ||
+           Math.max(x[i],x[j])<Math.min(x[k],x[l])-eps ||
+           Math.max(y[k],y[l])<Math.min(y[i],y[j])-eps ||
+           Math.max(y[i],y[j])<Math.min(y[k],y[l])-eps) continue;
+        if(!apart(turn(i,j,k),turn(i,j,l)) && !apart(turn(k,l,i),turn(k,l,j)))
+          throw Error('The projected rim crosses or touches itself.');
+      }
+    }
+
+    // Larger projected area per squared edge length favors compact triangles.
+    // A positive projected area also keeps every face in the requested winding.
+    function quality(a,b,c){
+      const area=turn(a,b,c);
+      if(area<=eps) return 0;
+      const nx=(y[b]-y[a])*(z[c]-z[a])-(z[b]-z[a])*(y[c]-y[a]);
+      const ny=(z[b]-z[a])*(x[c]-x[a])-(x[b]-x[a])*(z[c]-z[a]);
+      if(area**2<minCos**2*(area**2+nx**2+ny**2)) return 0;
+      return area/(len2(a,b)+len2(b,c)+len2(c,a));
+    }
+    const prev=Array.from(ids,(_,i)=>(i+n-1)%n), next=prev.map((_,i)=>(i+1)%n);
+    function ear(b){
+      const a=prev[b], c=next[b], score=quality(a,b,c);
+      if(!score) return 0;
+      // Include points ON the proposed diagonal. Skipping these would leave
+      // T-junctions at collinear samples, which show up as leaks after export.
+      for(let d=next[c];d!==a;d=next[d])
+        if(turn(a,b,d)>=-eps && turn(b,c,d)>=-eps && turn(c,a,d)>=-eps) return 0;
+      return score;
+    }
+    const scores=next.map((_,i)=>ear(i)), result=[];
+    let head=0;
+    for(let left=n;left>3;left--){
+      let best=-1, score=0;
+      for(let i=0;i<n;i++){
+        if(!scores[i]) continue;
+        // For a quadrilateral consider both faces of each possible split.
+        const s=left===4?Math.min(scores[i],quality(prev[i],next[i],next[next[i]])):scores[i];
+        if(s>score){score=s;best=i;}
+      }
+      if(best<0) throw Error('Cannot cap this rim without folds or flat triangles.');
+      const a=prev[best], c=next[best];
+      result.push(ids[a],ids[best],ids[c]);
+      next[a]=c; prev[c]=a; head=c;
+      scores[best]=0;
+      scores[a]=ear(a); scores[c]=ear(c);
+    }
+    const a=prev[head],c=next[head];
+    if(!quality(a,head,c)) throw Error('The last cap triangle would be too steep or flat.');
+    result.push(ids[a],ids[head],ids[c]);
+    return result;
+  }
+  return {triangulate};
+})();
+
+// Conservative boundary repair for indexed surfaces. Preserve both positions
+// and face order so the viewport can distinguish the newly appended faces.
+const Holes = (() => {
+  "use strict";
+
+  function trace({p,f}) {
+    if (!f.length) throw Error("Hole repair needs a triangle mesh.");
+    const n=p.length/3, next=new Int32Array(n), prev=new Int32Array(n), dirty=new Uint8Array(n);
+    // Store successor+1 in the direction required by the cap, so that the
+    // original and new triangles traverse every rim edge in opposite directions.
+    const report=Surgery.audit({p,f}, (i,state)=>{
+      if(!state){dirty[f[i]]=dirty[f[i+1]]=dirty[f[i+2]]=1;return;}
+      const u=f[i%3===2?i-2:i+1], v=f[i];
+      if(state!==1){dirty[u]=dirty[v]=1;return;}
+      next[u]=next[u] ? -1 : v+1;
+      prev[v]=prev[v] ? -1 : u+1;
+    });
+    const loops=[], caps=[], visited=new Uint8Array(n);
+    let blocked=report.boundary;
+    if(blocked>100000) throw Error("More than 100,000 open edges. Isolate a welded surface first.");
+    for(let start=0;start<n;start++) {
+      if(visited[start] || next[start]<=0) continue;
+      let v=start, perimeter=0, reason="";
+      const ids=[], lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+      do {
+        if(visited[v] || next[v]<=0 || prev[v]<=0) break;
+        visited[v]=1;
+        if(dirty[v]) reason="Rim touches invalid faces or edges.";
+        ids.push(v);
+        const u=next[v]-1;
+        for(let k=0;k<3;k++) {
+          const x=p[3*v+k];
+          if(x<lo[k])lo[k]=x;
+          if(x>hi[k])hi[k]=x;
+        }
+        perimeter+=Math.hypot(p[3*v]-p[3*u],p[3*v+1]-p[3*u+1],p[3*v+2]-p[3*u+2]);
+        v=u;
+      } while(v!==start);
+      if(v!==start || ids.length<3) continue;
+      blocked-=ids.length;
+      const span=Math.hypot(...hi.map((x,k)=>x-lo[k]));
+      const center=hi.map((x,k)=>(x+lo[k])/2);
+      const loop={id:loops.length,ids,center,span,perimeter,reason};
+      loops.push(loop);
+      if(loops.length>4096) throw Error("Over 4,096 loops. Isolate a connected surface first.");
+      if(!reason) {
+        try { caps.push(Cap.triangulate(p,ids)); }
+        catch(e) { loop.reason=e.message;caps.push(null); }
+      } else caps.push(null);
+    }
+    return {report,loops,caps,next,prev,blocked};
+  }
+
+  // Test cap faces against the original scan. The general crossing audit
+  // excludes connected pairs and coplanar overlaps, both important here.
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const norm=a=>{const d=Math.hypot(...a);return d?a.map(x=>x/d):null;};
+  function triangle(p,ids){
+    const q=ids.map(i=>[p[3*i],p[3*i+1],p[3*i+2]]);
+    const n=norm(cross(sub(q[1],q[0]),sub(q[2],q[0])));
+    if(!n) return null;
+    const sides=q.map((a,i)=>norm(cross(n,sub(q[(i+1)%3],a))));
+    return {ids,q,n,sides};
+  }
+
+  // Clip segment ab to a thin triangular prism. Includes coplanar contacts,
+  // even when a complete triangle lies inside another without crossing edges.
+  function hits(a,b,t){
+    let lo=0, hi=1;
+    for(let j=0;j<5;j++){
+      const axis=j<3?t.sides[j]:t.n;
+      const origin=j<3?t.q[j]:t.q[0], sign=j===4?-1:1;
+      const x=sign*dot(axis,sub(a,origin))+1e-9, y=sign*dot(axis,sub(b,origin))+1e-9;
+      if(x<0 && y<0)return false;
+      if(x<0)lo=Math.max(lo,x/(x-y));
+      if(y<0)hi=Math.min(hi,x/(x-y));
+      if(lo>hi)return false;
+    }
+    return true;
+  }
+  function contact(a,b,next){
+    const shared=a.ids.filter(i=>b.ids.includes(i));
+    if(shared.length===3)return true;
+    if(shared.length===2){
+      // A pre-existing diagonal would become non-manifold. Across a genuine
+      // rim, a fold within ~2.6 degrees of 180 can double a noisy flat sheet.
+      const [u,v]=shared;
+      return (next[u]!==v+1 && next[v]!==u+1) || dot(a.n,b.n)<-0.999;
+    }
+    for(let j=0;j<3;j++) {
+      const k=(j+1)%3;
+      // With one shared corner, only the opposite edges can distinguish
+      // additional overlap from ordinary contact at that vertex.
+      if(!shared.length || a.ids[(j+2)%3]===shared[0])
+        if(hits(a.q[j],a.q[k],b))return true;
+      if(!shared.length || b.ids[(j+2)%3]===shared[0])
+        if(hits(b.q[j],b.q[k],a))return true;
+    }
+    return false;
+  }
+
+  // Index only proposed triangles. Stream the existing scan once, even for a
+  // large batch of holes. The tree is temporary and never crosses the worker.
+  function box(p,i,j,k){
+    const x=3*i,y=3*j,z=3*k;
+    return [Math.min(p[x],p[y],p[z]),Math.min(p[x+1],p[y+1],p[z+1]),Math.min(p[x+2],p[y+2],p[z+2]),
+            Math.max(p[x],p[y],p[z]),Math.max(p[x+1],p[y+1],p[z+1]),Math.max(p[x+2],p[y+2],p[z+2])];
+  }
+  function tree(items) {
+    if(items.length===1)return items[0];
+    const b=items[0].box.slice();
+    for(const t of items)for(let k=0;k<3;k++){
+      b[k]=Math.min(b[k],t.box[k]); b[k+3]=Math.max(b[k+3],t.box[k+3]);
+    }
+    let axis=0;
+    for(let k=1;k<3;k++)if(b[k+3]-b[k]>b[axis+3]-b[axis])axis=k;
+    const mid=items.length>>1;
+    items.sort((a,b)=>(a.box[axis]+a.box[axis+3])-(b.box[axis]+b.box[axis+3]));
+    return {box:b,left:tree(items.slice(0,mid)),right:tree(items.slice(mid))};
+  }
+  function visit(node,b,test){
+    const a=node.box;
+    if(a[0]>b[3]||a[1]>b[4]||a[2]>b[5]||b[0]>a[3]||b[1]>a[4]||b[2]>a[5])return;
+    if(node.left){visit(node.left,b,test);visit(node.right,b,test);}
+    else test(node);
+  }
+
+  function screen({p,f},{loops,caps,next,prev},selected) {
+    const faces=[], fans=new Map();
+    for(const loop of loops) {
+      if(loop.reason || (selected && !selected.has(loop.id)))continue;
+      for(const v of loop.ids)fans.set(v,new Map());
+      const tris=caps[loop.id];
+      for(let i=0;i<tris.length;i+=3) {
+        const a=tris[i],b=tris[i+1],c=tris[i+2];
+        const tri=triangle(p,[a,b,c]);
+        if(!tri)throw Error("Cap contains a flat triangle.");
+        faces.push({box:box(p,a,b,c),tri,loop});
+      }
+    }
+    if(!faces.length)return;
+    const root=tree(faces);
+    let a,b,c,source;
+    function compare(t){
+      if(t.loop.reason)return;
+      if(source===undefined)source=triangle(p,[a,b,c]);
+      if(source && contact(source,t.tri,next))t.loop.reason="Cap overlaps or folds back onto the surface.";
+    }
+    for(let i=0;i<f.length;i+=3){
+      a=f[i];b=f[i+1];c=f[i+2];
+      fans.get(a)?.set(b,c);fans.get(b)?.set(c,a);fans.get(c)?.set(a,b);
+      source=undefined;
+      visit(root,box(p,a,b,c),compare);
+    }
+    for(const loop of loops){
+      if(loop.reason || (selected && !selected.has(loop.id)))continue;
+      // Each rim vertex must have one connected fan, without a second shell
+      // touching the same vertex. An edge-count test alone would miss this.
+      for(const v of loop.ids){
+        const fan=fans.get(v);
+        let a=prev[v]-1,steps=0;
+        while(fan.has(a) && steps<fan.size){a=fan.get(a);steps++;}
+        if(steps!==fan.size || a!==next[v]-1){
+          loop.reason="Rim touches a split surface.";
+          break;
+        }
+      }
+    }
+    if(!selected || selected.size<2 || loops.some(l=>selected.has(l.id) && l.reason))return;
+    for(const face of faces)visit(root,face.box,t=>{
+      if(t.loop.id>face.loop.id && contact(face.tri,t.tri,next))
+        throw Error("Selected caps intersect. Preview each separately.");
+    });
+  }
+
+  function scan(m) {
+    const data=trace(m);
+    screen(m,data);
+    return {loops:data.loops,boundary:data.report.boundary,blocked:data.blocked};
+  }
+
+  function fill(mesh,{ids}={}) {
+    if(!Array.isArray(ids) || !ids.length) throw Error("Select at least one opening.");
+    const selected=new Set(ids);
+    if(selected.size!==ids.length)throw Error("Select each opening only once.");
+    const data=trace(mesh);
+    const chosen=ids.map(id=>{
+      if(!Number.isInteger(id)||id<0||id>=data.loops.length)throw Error("Invalid selection. Find holes again.");
+      return data.loops[id];
+    });
+    screen(mesh,data,selected);
+    let edges=0,added=0;
+    for(const loop of chosen) {
+      if(loop.reason)throw Error("Opening "+(loop.id+1)+". "+loop.reason);
+      edges+=loop.ids.length;
+      added+=data.caps[loop.id].length/3;
+    }
+    const before={...data.report,crossings:Crossings.check(mesh).crossings};
+    const m={p:mesh.p.slice(),f:new Uint32Array(mesh.f.length+3*added)};
+    m.f.set(mesh.f);
+    let offset=mesh.f.length;
+    for(const loop of chosen) {
+      const tris=data.caps[loop.id];
+      m.f.set(tris,offset);
+      offset+=tris.length;
+    }
+    const after={...Surgery.audit(m),crossings:Crossings.check(m).crossings};
+    if(after.boundary!==before.boundary-edges || after.degenerate!==before.degenerate ||
+       after.components!==before.components || after.nonmanifold!==before.nonmanifold ||
+       after.inconsistent!==before.inconsistent || after.crossings!==before.crossings)
+      throw Error("The proposed fill failed the mesh checks. Try a smaller selection.");
+    return {m,info:{before,after,filled:chosen.length,added}};
+  }
+  return {scan,fill};
+})();
+
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -3023,6 +3376,8 @@ function work({op,a,b,opt}){
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
+    case 'holes':return {info:Holes.scan(a)};
+    case 'fillHoles':({m,info}=Holes.fill(a,opt));break;
     case 'audit':return {info:{...Surgery.audit(a),crossings:Crossings.check(a).crossings}};
     case 'relax':({m,info}=relaxFolds(a));break;
     case 'clean':m=Surgery.clean(a,opt.k);break;
@@ -3238,6 +3593,49 @@ function demoMesh(broken=true) {
   return {p:new Float32Array(p),f:new Uint32Array(f)};
 }
 
+// Two missing patches of the top skin. All machined bores keep their sidewalls.
+// The bounding diagonals straddle 5 mm to exercise selective filling.
+function repairDemo() {
+  const mesh=demoMesh(false), p=Array.from(mesh.p), f=Array.from(mesh.f);
+  function gap(rim) {
+    const ids=rim.map(([x,y])=>p.push(x,y,14)/3-1);
+    const side=(a,b,v)=>(p[3*b]-p[3*a])*(p[3*v+1]-p[3*a+1])
+                       -(p[3*b+1]-p[3*a+1])*(p[3*v]-p[3*a]);
+    // Replace just the triangle containing this outline. Join each edge to
+    // its nearest rim vertex and fan the intervening arcs back to the corners.
+    for(let i=0;i<f.length;i+=3) {
+      const outer=f.slice(i,i+3);
+      if(!outer.every((a,k)=>p[3*a+2]===14 &&
+        ids.every(v=>side(a,outer[(k+1)%3],v)>0)))continue;
+      const links=outer.map((a,k)=>{
+        const b=outer[(k+1)%3];
+        return ids.reduce((best,v,j)=>side(a,b,v)<side(a,b,ids[best])?j:best,0);
+      });
+      const patch=[];
+      for(let k=0;k<3;k++) {
+        const next=(k+1)%3,b=outer[next];
+        patch.push(outer[k],b,ids[links[k]]);
+        for(let j=links[k];j!==links[next];j=(j+1)%ids.length)
+          patch.push(b,ids[(j+1)%ids.length],ids[j]);
+      }
+      f.splice(i,3,...patch);
+      return;
+    }
+    throw Error("The example opening falls outside its top face.");
+  }
+  gap([
+    [-19.41,1.10],[-19.15,.15],[-18.80,-.72],[-17.81,-1.18],
+    [-16.73,-.93],[-16.48,-.41],[-16.30,-.06],[-15.64,.39],
+    [-15.69,.98],[-16.50,1.74],[-17.53,1.98],[-18.63,1.88]
+  ]);
+  gap([
+    [35.11,5.34],[35.66,6.37],[36.37,7.47],[36.25,8.80],[35.52,9.82],[34.78,10.66],
+    [33.97,11.40],[32.82,11.55],[31.75,11.24],[30.57,11.24],[29.24,10.79],[28.76,9.33],
+    [29.14,7.83],[29.29,6.18],[29.87,4.52],[31.23,3.61],[32.81,2.97],[34.23,4.01]
+  ]);
+  return {p:new Float32Array(p),f:new Uint32Array(f)};
+}
+
 "use strict";
 const add=(a,b,s=1)=>a.map((x,i)=>x+s*b[i]), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function extent(meshes){
@@ -3372,6 +3770,7 @@ class Viewer {
      let top=pts.reduce((a,d)=>a[1]<d[1]?a:d);
      tag(top[0],Math.max(65,top[1]-15),axes[i]+'  '+(+offset.toFixed(3))+' mm','#a34913');
    }
+   if(state.rims)state.rims(this,models[0],tag);
    if(state.section){
      const {axis,at,hits,idx}=state.section;
      const coord=x=>{let a=at.slice();a[axis]=x;return a};
@@ -3462,7 +3861,7 @@ class Viewer {
        const norm=(nz>0?1:-1)/Math.sqrt(nx*nx+ny*ny+nz*nz),sx=nx*norm,sy=ny*norm,sz=nz*norm;
        const lambert=Math.min(1,Math.max(0,-.38*sx-.72*sy+.58*sz)),spec=Math.pow(Math.max(0,-.22*sx-.40*sy+.888*sz),28);
        let tone=.35+.64*lambert+.08*sz,gloss=30*spec+8*sz+9*(1-sz)**3;
-       const col=cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
+       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        let q0=0,q1=0,q2=0,correction=0;
@@ -3784,9 +4183,212 @@ function extraGuide(){
  <p>In Inspect, choose Section gauge. Locate the line on the surface or enter the two coordinates in mm. Choose an interval between consecutive intersections to highlight it. Check that the endpoints are on the intended faces. Recheck any flagged or grazing section at a small offset.</p>`;
 }
 
+// Geometry and validation run in the worker. Selection belongs to one unmodified layer.
+let repair=null,repairResult=null,repairBefore=false;
+const rimPageSize=5;
+function clearRepair(){repair=null;repairResult=null;repairBefore=false}
+function repairTip(){
+ if(preview)return repairBefore?'Original surface · Gaps outlined in orange':'Teal = new triangles    ·    Drag to orbit';
+ return repair?.loops.length?'Click a rim to select    ·    Outlines show through the part':'';
+}
+function repairHTML(){
+ const demo=act('holeDemo','Try the two-hole example','Repair','wide');
+ if(!fixed().f.length)return `<section>${note('Point clouds have no triangle edges. Open a meshed STL, PLY, OBJ or supported 3MF to fill gaps.','warn')}${demo}</section>`;
+ if(repairResult){
+   const {before,after,filled,added}=repairResult;
+   const clean=!after.boundary&&!after.degenerate&&!after.nonmanifold&&!after.inconsistent&&!after.crossings&&after.components===1;
+   const comparison=(label,key)=>dat(label,count(before[key])+' → '+count(after[key]));
+   return `<section>
+    <div class="row end"><h3>${preview?'Review fill':'Fill applied'}</h3><span class="label">+${count(added)} triangles</span></div>
+    ${preview?seg('rimView',['Before','After'],repairBefore?0:1):''}
+    <div class="patchSummary">
+    <b>${count(filled)} ${filled===1?'hole':'holes'} ${preview?'in preview':'filled'}</b>
+    <span>Open edges &nbsp; ${count(before.boundary)} → ${count(after.boundary)}</span>
+    </div>
+    ${clean?note('Edge and crossing checks passed. Check the cap shape and fit before printing.','good'):
+      note(after.boundary?'Open edges remain. Review the unfilled regions.':'No open edges remain. Other mesh checks still need attention.','warn')}
+    ${preview?act('applyFill','Apply fill','check','wide primary')+act('discardFill','Back to selection','undo','wide'):
+        (after.boundary?act('findHoles','Review remaining holes','Repair','wide primary'):'')+act('inspectFill','Inspect mesh','Inspect','wide')}
+   </section>
+   <section><h3>Mesh checks</h3>
+    ${comparison('Connected surfaces','components')}${comparison('Nonmanifold edges','nonmanifold')}${comparison('Winding conflicts','inconsistent')}${comparison('Degenerate faces','degenerate')}${comparison('Crossing pairs','crossings')}
+    <p>Only triangles are added. All original vertex positions stay fixed. Very thin walls and overlapping faces need visual inspection.</p>
+   </section>`;
+ }
+ if(!repair)return `<section>
+   ${act('findHoles','Find holes','Repair','primary wide')}
+   <p>Inspect each open rim before you fill it. An intact screw hole with an inner wall already has a continuous surface.</p>
+   </section><section><h3>Practice on a bracket</h3><p>Patch two missing areas and leave the machined holes open.</p>${demo}</section>`;
+ const {loops,boundary,blocked,selected,page,limit,focus,eligible}=repair;
+ if(!boundary)return `<section>${note('<b>No open edges found.</b><br>This mesh has no boundary to fill. Run the other mesh checks before export.','good')}
+   ${act('inspectFill','Inspect mesh','Inspect','wide')}${demo}</section>`;
+ const first=page*rimPageSize,last=Math.min(loops.length,first+rimPageSize);
+ const all=selected.size&&selected.size===loops.length&&!blocked;
+ const rows=repair.order.slice(first,last).map(l=>{
+   const on=selected.has(l.id);
+   return `<div class="rimRow${focus===l.id?' focused':''}">
+    <button data-action="rim-${l.id}" aria-pressed="${on}" class="rimChoice${on?' chosen':''}" ${l.reason?'disabled':''}>
+    <span class="rimCheck">${on?ico('check'):l.reason?'–':''}</span><b>#${l.id+1}</b>
+    <span>${fmt(l.span)} mm</span><small>${count(l.ids.length)} edges</small></button>
+    <button data-action="rimZoom-${l.id}" class="mini" title="Focus on rim ${l.id+1}" aria-label="Focus on rim ${l.id+1}">${ico('fit')}</button>
+    ${l.reason?`<p>${l.reason}</p>`:''}
+   </div>`;
+ }).join('');
+ return `<section>
+    <div class="row end"><h3>${count(loops.length)} ${loops.length===1?'rim':'rims'}</h3><span class="label">${count(boundary)} open edges</span></div>
+    ${blocked?note(count(blocked)+' edges do not form isolated rims. These edges will stay open.','warn'):''}
+    ${eligible?act('previewFill',all?'Preview close mesh':'Preview fill ('+count(selected.size)+')','Repair','primary wide',!selected.size):note('No suitable rims. Re-scan missing surfaces or clean up the mesh before trying again.','warn')}
+    ${eligible?`<div class="row fill">${act('rimAll','Select eligible ('+count(eligible)+')','','mini')}${act('rimNone','Clear','','mini',!selected.size)}</div>`:''}
+    ${loops.length?`<div class="rimRows">${rows}</div>`:''}
+    ${loops.length>rimPageSize?`<div class="row end">${act('rimPage-'+(page-1),'Previous','','mini',!page)}<span class="label">${first+1}–${last} of ${count(loops.length)}</span>${act('rimPage-'+(page+1),'Next','','mini',last>=loops.length)}</div>`:''}
+    <p>Orange outlines mark open rims. Teal marks your selection. Dashed rims are excluded. Outlines show through the part.${loops.length>250?' Page through the list to see each group.':''}</p>
+   </section>
+   ${eligible?`<section><h3>Select small gaps</h3>
+    ${ctl('Maximum span','rimLimit',limit,'mm',.1)}
+    ${act('rimSmall','Select within limit','','wide')}
+    <p>Span is the diagonal of each rim’s XYZ bounding box. This replaces your selection. Leave intentional openings unchecked.</p>
+   </section>`:''}`;
+}
+async function findHoles(){
+ const {info}=await execute('Tracing open boundaries…','holes',fixed());
+ const eligible=info.loops.reduce((n,l)=>n+!l.reason,0);
+ clearTools();tab='Repair';
+ // Present actionable rims first, retaining the worker IDs across previews.
+ const order=info.loops.slice().sort((a,b)=>Number(!!a.reason)-Number(!!b.reason));
+ repair={...info,order,selected:new Set(),page:0,limit:5,focus:-1,eligible};
+ refresh(false,true);
+}
+function selectRim(i,zoom=false){
+ if(!repair||preview||!repair.loops[i])return;
+ const l=repair.loops[i];
+ repair.focus=i;repair.page=Math.floor(repair.order.indexOf(l)/rimPageSize);
+ if(zoom){
+   view.cx=Array.from(l.center);
+   view.scale=Math.min(1e6,Math.min(view.w,view.h)*.52/Math.max(.001,l.span));
+ }else if(l.reason)tell(l.reason,true);
+ else if(repair.selected.has(i))repair.selected.delete(i);
+ else repair.selected.add(i);
+ refresh();
+}
+function cancelFill(){
+ preview=null;repairResult=null;repairBefore=false;
+ refresh(false,true);
+}
+async function repairAction(key,i){
+ switch(key){
+  case 'holeDemo':{
+   if((!doc.demo||undo.length)&&!confirm('Open the two-hole example and clear this session? Export unsaved work first.'))return;
+   $('modal').close();newProject();clearTools();undo=[];redo=[];which=0;show=2;axis=0;side=-1;offset=0;
+   const a=repairDemo();a.box=bounds(a);
+   doc={a,b:null,name:'Bracket with two gaps',other:'',demo:true,history:'Repair example'};
+   tab='Repair';view.cam('Iso');refresh(true,true);return findHoles();
+  }
+  case 'findHoles':return findHoles();
+  case 'inspectFill':{
+   const q=repairResult?.after||(await execute('Checking topology…','audit',fixed())).info;
+   clearTools();tab='Inspect';audit=q;refresh(false,true);return;
+  }
+  case 'rim':return selectRim(i);
+  case 'rimZoom':return selectRim(i,true);
+  case 'rimPage':repair.page=Math.max(0,i);break;
+  case 'rimAll':case 'rimSmall':case 'rimNone':{
+   let limit=key==='rimAll'?Infinity:0;
+   if(key==='rimSmall')limit=repair.limit=num('rimLimit',0);
+   repair.selected=new Set(repair.loops.filter(l=>!l.reason&&l.span<=limit).map(l=>l.id));
+   repair.focus=-1;
+   if(key==='rimSmall'){
+     if(!repair.selected.size)tell('No eligible rims within this limit.');
+     else{
+       const index=repair.order.findIndex(l=>repair.selected.has(l.id));
+       repair.page=Math.floor(index/rimPageSize);
+       refresh(false,true);return;
+     }
+   }
+   break;
+  }
+  case 'previewFill':{
+   if(!repair?.selected.size||preview)return;
+   const ids=Array.from(repair.selected).sort((a,b)=>a-b);
+   const result=await execute('Filling rims and checking the mesh…','fillHoles',fixed(),null,{ids});
+   preview=result.m;repairResult=result.info;repairBefore=false;
+   refresh(false,true);return;
+  }
+  case 'rimView':repairBefore=i===0;break;
+  case 'discardFill':return cancelFill();
+  case 'applyFill':{
+    if(!preview||!repairResult)return;
+    const report=repairResult;
+    commit(editShape(preview),'Filled '+count(report.filled)+(report.filled===1?' hole':' holes'));
+    repairResult=report;audit=report.after;
+    refresh(false,true);return;
+  }
+  default:return studioAction(key,i);
+ }
+ refresh();
+}
+
+
+// Rims are drawn through the model, so the same gap stays visible while orbiting.
+// Limit the number of outlines per frame on badly fragmented scans.
+function visibleRims(){
+ if(!repair||!repair.loops.length)return [];
+ const {loops,page,focus}=repair;
+ if(loops.length<=250)return loops;
+ const ids=new Set([focus,...repair.order.slice(page*rimPageSize,(page+1)*rimPageSize).map(l=>l.id)]);
+ for(const id of repair.selected){if(ids.size>=250)break;ids.add(id)}
+ return Array.from(ids,id=>loops[id]).filter(Boolean);
+}
+function drawRims(viewer,model,tag){
+ const c=viewer.ctx, {p}=model;
+ const rims=visibleRims();
+ const labels=[];
+ c.save();c.lineJoin='round';
+ for(const l of rims){
+   const selected=repair.selected.has(l.id),focus=repair.focus===l.id;
+   if(preview&&selected&&!repairBefore)continue;
+   const color=l.reason?'#6c405a':(selected&&!preview)?'#00856f':'#ea640b';
+   const w=focus?3.6:selected?2.8:2.2;
+   c.beginPath();
+   let top=null;
+   for(const id of l.ids){
+     const j=3*id,pt=viewer.project([p[j],p[j+1],p[j+2]]);
+     if(!top){c.moveTo(pt[0],pt[1]);top=pt}
+     else c.lineTo(pt[0],pt[1]);
+     if(pt[1]<top[1])top=pt;
+   }
+   c.closePath();
+   c.setLineDash(l.reason?[4,4]:[]);
+   c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=w+2;c.stroke();
+   c.strokeStyle=color;c.lineWidth=w;c.stroke();
+   if(top&&(focus||rims.length<=6)&&top[0]>0&&top[0]<viewer.w&&top[1]>=0&&top[1]<viewer.h)
+      labels.push({top,l,color});
+ }
+ c.restore();
+ for(const {top:[x,y],l,color} of labels)
+   tag(x,y-18,'#'+(l.id+1)+(repair.focus===l.id?'   '+fmt(l.span)+' mm':''),color==='#ea640b'?'#a44509':color);
+}
+function pickRim(x,y){
+ const {p}=fixed();
+ let hit=-1,best=12**2,depth=-Infinity;
+ for(const rim of visibleRims()){
+   let last=rim.ids[rim.ids.length-1]*3;
+   let a=view.project([p[last],p[last+1],p[last+2]]);
+   for(const id of rim.ids){
+     const i=id*3,b=view.project([p[i],p[i+1],p[i+2]]);
+     const dx=b[0]-a[0],dy=b[1]-a[1];
+     const t=Math.min(1,Math.max(0,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+     const d=(x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2,z=a[2]+t*(b[2]-a[2]);
+     if(d<best-1e-6||(Math.abs(d-best)<1e-6&&z>depth)){hit=rim.id;best=d;depth=z}
+     a=b;
+   }
+ }
+ if(hit>=0)selectRim(hit);else tell('Click a rim outline or select a row in Repair.');
+}
+
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ Repair:'M8 4 3 9l2 9 9 3 7-7-3-9Z M8 4l6 17M3 9l18 5M5 18 18 5',
  Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
  Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
  undo:'M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-2',redo:'M16 4l5 5-5 5M21 9H10a6 6 0 1 0 0 12h2',
@@ -3835,7 +4437,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -3845,6 +4447,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
+ if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
@@ -3854,10 +4457,13 @@ function scene(){
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
+ if(tab==='Repair'&&preview&&repairBefore)items[0].mesh=fixed();
  if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
  if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
  const plane=tab==='Mirror'?{axis,offset,side}:null;
- return {items,plane,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ const rims=tab==='Repair'&&repair?drawRims:null;
+ const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
+ return {items,plane,rims,patchStart,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
@@ -3879,8 +4485,8 @@ function updateStatus(){
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
- $('world').classList.toggle('pick',!!mode);
+ $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
  for(let name of ['grid','box'])$(name).classList.toggle('active',view[name]);
@@ -3891,8 +4497,8 @@ function refresh(fit=false,scroll=false){
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
- const titles={Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
+ const help={Repair:'Cap missing patches without moving the scan.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
@@ -3951,12 +4557,14 @@ function panel(){
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section>${sectionHTML()}<section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
+      ${m.f.length?act('findHoles','Fill holes / Close mesh','Repair','wide'):''}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
         '<p>For small scan folds only. Local smoothing moves nearby points. Check the dimensions after using it.</p>'+act('relax','Relax local crossings','','wide'):''}
       ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
+ if(tab==='Repair')content=repairHTML();
  if(tab==='Refine')content=refHTML();
  if(tab==='Compare')content=compareHTML();
  if(tab==='Register') content=registrationHTML();
@@ -4009,6 +4617,10 @@ function guide(){
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
+ <h3>5 &nbsp; Fill holes or close a mesh</h3>
+ <p>Choose Repair → Find holes. Click an orange rim or its row, or select small gaps by the diagonal of their bounding boxes. The focus button zooms to one rim. Outlines are visible through the part. On scans with many openings, page through the list to draw different groups of rims.</p>
+ <p>Use Select eligible to try every suitable rim together. Preview the result and check both sides. Teal shows the new triangles. Each cap spans a simple rim using the original vertices. Inspect slots, vents and mounting faces before applying. A cap cannot recover the original contour of a missing curved surface. Re-scan complex gaps.</p>
+ ${act('holeDemo','Try the two-hole example','Repair','wide')}
  ${extraGuide()}<h3>Verify the mesh</h3>
  <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
@@ -4136,6 +4748,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
+   if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }
   case 'preview':{
@@ -4196,11 +4809,12 @@ async function doAction(id){
     const {m:r}=await execute('Combining passes…','combine',doc.a,doc.b,{voxel:key==='join'?0:voxel});
     commit({a:r,b:null,other:'',pinA:null,pinB:null},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
   }
-  default:return studioAction(key,i);
+  default:return repairAction(key,i);
  }
  refresh();
 }
 function pick(x,y){
+ if(tab==='Repair'&&repair?.loops.length&&!preview)return pickRim(x,y);
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
  if(mode==='linePick'){lineAt=hit.slice();return guard(readLine)()}
@@ -4213,7 +4827,7 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
    if(pending)return;
@@ -4239,6 +4853,7 @@ function setup(){
       if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
       return;
     }
+    if(el.id==='rimLimit'&&repair&&x>0)repair.limit=x;
     studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
       suggestion=null;offset=x;

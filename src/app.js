@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ Repair:'M8 4 3 9l2 9 9 3 7-7-3-9Z M8 4l6 17M3 9l18 5M5 18 18 5',
  Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
  Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
  undo:'M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-2',redo:'M16 4l5 5-5 5M21 9H10a6 6 0 1 0 0 12h2',
@@ -49,7 +50,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -59,6 +60,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
+ if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
@@ -68,10 +70,13 @@ function scene(){
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
+ if(tab==='Repair'&&preview&&repairBefore)items[0].mesh=fixed();
  if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
  if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
  const plane=tab==='Mirror'?{axis,offset,side}:null;
- return {items,plane,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ const rims=tab==='Repair'&&repair?drawRims:null;
+ const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
+ return {items,plane,rims,patchStart,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
@@ -93,8 +98,8 @@ function updateStatus(){
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
- $('world').classList.toggle('pick',!!mode);
+ $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
  for(let name of ['grid','box'])$(name).classList.toggle('active',view[name]);
@@ -105,8 +110,8 @@ function refresh(fit=false,scroll=false){
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
- const titles={Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
+ const help={Repair:'Cap missing patches without moving the scan.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
@@ -165,12 +170,14 @@ function panel(){
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section>${sectionHTML()}<section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
+      ${m.f.length?act('findHoles','Fill holes / Close mesh','Repair','wide'):''}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
         '<p>For small scan folds only. Local smoothing moves nearby points. Check the dimensions after using it.</p>'+act('relax','Relax local crossings','','wide'):''}
       ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
+ if(tab==='Repair')content=repairHTML();
  if(tab==='Refine')content=refHTML();
  if(tab==='Compare')content=compareHTML();
  if(tab==='Register') content=registrationHTML();
@@ -223,6 +230,10 @@ function guide(){
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
+ <h3>5 &nbsp; Fill holes or close a mesh</h3>
+ <p>Choose Repair → Find holes. Click an orange rim or its row, or select small gaps by the diagonal of their bounding boxes. The focus button zooms to one rim. Outlines are visible through the part. On scans with many openings, page through the list to draw different groups of rims.</p>
+ <p>Use Select eligible to try every suitable rim together. Preview the result and check both sides. Teal shows the new triangles. Each cap spans a simple rim using the original vertices. Inspect slots, vents and mounting faces before applying. A cap cannot recover the original contour of a missing curved surface. Re-scan complex gaps.</p>
+ ${act('holeDemo','Try the two-hole example','Repair','wide')}
  ${extraGuide()}<h3>Verify the mesh</h3>
  <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
@@ -350,6 +361,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
+   if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }
   case 'preview':{
@@ -410,11 +422,12 @@ async function doAction(id){
     const {m:r}=await execute('Combining passes…','combine',doc.a,doc.b,{voxel:key==='join'?0:voxel});
     commit({a:r,b:null,other:'',pinA:null,pinB:null},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
   }
-  default:return studioAction(key,i);
+  default:return repairAction(key,i);
  }
  refresh();
 }
 function pick(x,y){
+ if(tab==='Repair'&&repair?.loops.length&&!preview)return pickRim(x,y);
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
  if(mode==='linePick'){lineAt=hit.slice();return guard(readLine)()}
@@ -427,7 +440,7 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
    if(pending)return;
@@ -453,6 +466,7 @@ function setup(){
       if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
       return;
     }
+    if(el.id==='rimLimit'&&repair&&x>0)repair.limit=x;
     studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
       suggestion=null;offset=x;

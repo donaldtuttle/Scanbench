@@ -132,6 +132,7 @@ class Viewer {
      let top=pts.reduce((a,d)=>a[1]<d[1]?a:d);
      tag(top[0],Math.max(65,top[1]-15),axes[i]+'  '+(+offset.toFixed(3))+' mm','#a34913');
    }
+   if(state.rims)state.rims(this,models[0],tag);
    if(state.section){
      const {axis,at,hits,idx}=state.section;
      const coord=x=>{let a=at.slice();a[axis]=x;return a};
@@ -222,7 +223,7 @@ class Viewer {
        const norm=(nz>0?1:-1)/Math.sqrt(nx*nx+ny*ny+nz*nz),sx=nx*norm,sy=ny*norm,sz=nz*norm;
        const lambert=Math.min(1,Math.max(0,-.38*sx-.72*sy+.58*sz)),spec=Math.pow(Math.max(0,-.22*sx-.40*sy+.888*sz),28);
        let tone=.35+.64*lambert+.08*sz,gloss=30*spec+8*sz+9*(1-sz)**3;
-       const col=cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
+       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        let q0=0,q1=0,q2=0,correction=0;

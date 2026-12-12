@@ -155,7 +155,7 @@ const Surgery = (() => {
     return root;
   }
 
-  function topology(mesh, keepLargest) {
+  function topology(mesh, keepLargest, onEdge) {
     validate(mesh);
     const {p,f}=mesh, report={boundary:0, nonmanifold:0, degenerate:0, components:0, inconsistent:0};
     if (!f.length) {
@@ -170,7 +170,11 @@ const Surgery = (() => {
     const first=new Uint32Array(size), state=new Uint8Array(size);
     for(let i=0; i<f.length; i+=3) {
       const face=i/3;
-      if (flat(p,f[i],f[i+1],f[i+2])) {report.degenerate++; continue;}
+      if (flat(p,f[i],f[i+1],f[i+2])) {
+        report.degenerate++;
+        if(onEdge) onEdge(i,0);
+        continue;
+      }
       parent[face]=-1;
       report.components++;
       for (let e=i; e<i+3; e++) {
@@ -210,6 +214,10 @@ const Surgery = (() => {
         }
       }
     }
+    // Optional boundary tool hook. Send the first directed edge index for
+    // each unusual edge. State 0 above denotes a whole ignored triangle.
+    if(onEdge) for(let i=0;i<size;i++)
+      if(state[i] && state[i]!==2) onEdge(first[i]-1,state[i]);
     if (!keepLargest) return report;
     let root=-1, best=0;
     for(let i=0; i<parent.length; i++) {
@@ -313,5 +321,5 @@ const Surgery = (() => {
     return {p:out, f:new Uint32Array(0)};
   }
 
-  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:mesh=>topology(mesh,false)};
+  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null)};
 })();
