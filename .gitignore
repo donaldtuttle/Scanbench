@@ -1,0 +1,13 @@
+src/Scanbench.html
+node_modules/
+__pycache__/
+*.log
+tmp/
+scans/
+*.ply
+*.obj
+*.stl
+*.3mf
+*.bin
+.DS_Store
+Thumbs.db
