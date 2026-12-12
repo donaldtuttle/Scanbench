@@ -1,6 +1,8 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
+ Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
  undo:'M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-2',redo:'M16 4l5 5-5 5M21 9H10a6 6 0 1 0 0 12h2',
  open:'M3 18V5h6l2 3h10v3M3 19l2-8h17l-3 8H3Z',save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  close:'M6 6l12 12M6 18 18 6',box:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10',
@@ -33,7 +35,9 @@ function tell(s,err=false){
 const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(e.message!=='Canceled')tell(e.message||String(e),true)}};
 function execute(job,op,a,b,opt={}){
  if(pending)throw Error("A task is still running.");
- pending=true;$('busy').hidden=false;$('job').textContent=job;
+ pending=true;
+ for(const region of document.querySelectorAll('header,main'))region.inert=true;
+ $('busy').hidden=false;$('job').textContent=job;
  let url,w;
  return new Promise((resolve,reject)=>{
   url=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
@@ -42,10 +46,10 @@ function execute(job,op,a,b,opt={}){
   w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
   w.onerror=e=>reject(Error(e.message||'Worker unavailable. Open the downloaded HTML in a current desktop browser.'));
   w.postMessage({op,a,b,opt},op==='load'?[opt.buf]:[]);
- }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false});
+ }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -54,35 +58,42 @@ function commit(obj,history){
  clearTools();resetPlane();
 }
 function historyStep(back){
- if(preview){preview=null;refresh(true);return}
+ if(pending)return;
+ if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
- to.push(doc);doc=from.pop();clearTools();which=0;show=2;resetPlane();refresh(true);
+ to.push(doc);doc=from.pop();clearTools();if(!doc.b)which=0;show=2;resetPlane();refresh(true);
 }
 function scene(){
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
+ if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
+ if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
  const plane=tab==='Mirror'?{axis,offset,side}:null;
- return {items,plane,tint:preview?plane:null,markers:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ return {items,plane,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
+ hideProbe();
  cancelAnimationFrame(sceneFrame);sceneFrame=requestAnimationFrame(()=>view.draw(scene(),fast));
 }
 function measured(){return Math.hypot(...add(points[1],points[0],-1))}
 function updateStatus(){
+ drawLegend();
  const both=tab==='Register'&&doc.b&&show===2;
- $('title').textContent=doc.name;$('title').title=doc.name;$('badge').hidden=!doc.demo;
+ let title=doc.b&&(tab==='Register'?show===1:which===1)?doc.other:doc.name;
+ if(mapResult&&!comparePair&&reverseMap)title='Pinned · '+title;
+ $('title').textContent=title;$('title').title=title;$('badge').hidden=!doc.demo;
  $('undo').disabled=!undo.length&&!preview;$('redo').disabled=!redo.length||!!preview;
  const items=scene().items,box=extent(items.map(o=>o.mesh));
  const tot=key=>items.reduce((s,i)=>s+i.mesh[key].length/3,0);
  $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+' triangles':'Point cloud';
- $('stat').textContent=preview?'Preview only':doc.history;
+ $('stat').textContent=mapResult?'Deviation · '+count(mapResult.info.n)+' samples':preview?'Preview only':doc.history;
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
- const tips={mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
+ const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=tips[mode]||(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom');
+ $('tip').textContent=tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
  $('world').classList.toggle('pick',!!mode);
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
@@ -94,9 +105,9 @@ function refresh(fit=false,scroll=false){
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
- const titles={Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
- let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ const titles={Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
+ const help={Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
    content=`<section><div class="row end"><h3>Mirror axis</h3><span class="label" style="color:#9b4f1b">${planes[axis]} plane</span></div>
@@ -106,6 +117,7 @@ function panel(){
      <div class="row fill">${act('center','Box center','','mini') }${act('mid','Pick midpoint','pick','mini'+(mode==='mid'?' active':''))}</div>
      ${mode==='mid'?note('Click one matched feature per side. Only their '+a+' coordinates set the midpoint. '+pts+' of 2.')+pickButtons():''}
    </section>
+   ${!preview?symHTML():''}
    <section><h3>Keep side</h3>${seg('keep',['−'+a+' side','+'+a+' side'],side<0?0:1)}
     <p>Keep <b>${a} ${side<0?'≤':'≥'} <span id="keepValue">${fmt(offset,3)}</span> mm</b> and replace the opposite side.</p>
    </section><section>
@@ -133,6 +145,7 @@ function panel(){
  if(tab==='Align'){
    content=`<section><h3>Automatic orientation</h3>
    ${act('square','Align flat faces to XYZ','box','primary wide',!m.f.length)}
+   ${doc.b?act('squarePair','Align both to fixed axes','Align','wide',!doc.a.f.length)+'<p>Align both preserves registration. Other alignment controls affect only the selected scan.</p>':''}
    <p>For parts with perpendicular faces. Confirm the result in Top and Front. Curved parts may need datum points.</p><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
    ${act('pca','Align principal axes','Align','wide')}
    <div class="row end"><label class="label" for="tolerance">Plane tolerance</label><div style="width:122px">${field('tolerance',tol,'mm',.05)}</div></div>
@@ -150,7 +163,7 @@ function panel(){
     content=`<section><h3>Point to point</h3>
      ${mode!=='measure'?act('measure','Measure distance','pick','wide'):pts===2?note('<b>'+fmt(measured(),3)+' mm</b><br>'+add(points[1],points[0],-1).map((n,i)=>'Δ'+axes[i]+' '+fmt(n)).join(' &nbsp; '),'good')+pickButtons()+`<label class="label" for="known">Known length for scale calibration</label><div class="row">${field('known',+measured().toFixed(3))}${act('calibrate','Rescale')}</div>`:note('Select two visible surface points. '+pts+' of 2.')+pickButtons()}
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
-    </section><section><h3>Mesh checks</h3>
+    </section>${sectionHTML()}<section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
@@ -158,6 +171,8 @@ function panel(){
       ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
+ if(tab==='Refine')content=refHTML();
+ if(tab==='Compare')content=compareHTML();
  if(tab==='Register') content=registrationHTML();
  $('panel').innerHTML=top+content;
  if($('otherName'))$('otherName').textContent=doc.other;
@@ -181,7 +196,10 @@ function registrationHTML(){
   </section><section><h3>ICP registration</h3>
   <div class="row end"><label for="distance" class="label">Match distance</label><div style="width:121px">${field('distance',distance,'mm',.1)}</div></div>
   <div class="row fill">${act('auto','Auto align','','mini') }${act('icp','Refine in place','','primary mini')}</div>
+  ${act('precision','Fine surface fit','Refine','wide',!doc.a.f.length)}
+  <p>Fine fit uses point-to-plane matching after rough alignment. A fixed triangle mesh is required.</p>
   ${regResult?note(regResult,'good'):''}
+  ${act('regMap','View deviation map','Compare','wide')}
   <p>Auto tries different orientations. Refine uses the current pose. Inspect from several angles before merging.</p>
   </section><section><h3>Combine geometry</h3>
    <div class="row end"><label for="voxel" class="label">Voxel size</label><div style="width:121px">${field('voxel',voxel,'mm',.05)}</div></div>
@@ -205,7 +223,7 @@ function guide(){
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
- <h3>5 &nbsp; Verify</h3>
+ ${extraGuide()}<h3>Verify the mesh</h3>
  <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
@@ -219,9 +237,9 @@ async function loadScan(file,whichFile){
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
  if(whichFile==='base'){
-  undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
+  newProject();undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
   side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
- }else{addOther(m,file.name)}
+ }else if(addOther(m,file.name)===false)return;
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
@@ -232,9 +250,9 @@ function addOther(m,name){
     let u=m.p[i]-doc.a.p[i],v=m.p[i+1]-doc.a.p[i+1],w=m.p[i+2]-doc.a.p[i+2];
     if(u*u+v*v+w*w>0.000004)same=false;
   }
-  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return;
+  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return false;
  }
- commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
+ commit({b:m,other:name,pinB:null},'Added second scan');show=2;tab='Register';which=0;
 }
 function downloadGeometry(blob,name){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -261,7 +279,8 @@ function reviewSTL(data,name){
 }
 
 function chooseExport(m,label){
- if(preview)throw Error('Apply the repair or discard its preview before exporting.');
+ if(preview)throw Error('Apply or discard the preview before exporting.');
+ if(tab==='Compare'&&mapResult&&mapResult.query!==m)throw Error('The map is showing a reference. Hide the map or switch direction before exporting.');
  const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
  dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
@@ -289,8 +308,10 @@ function rotate(a,deg){
 async function edit(op,opt,label,fit=true){
  let m=fixed();
  let {m:result,info}=await execute(label+'…',op,m,null,opt);
- commit(which?{b:result}:{a:result},label);
- if(op==='square')metrics= 'About '+pct(info.fraction)+' of sampled surface area is within 6° of the world axes. Verify the mirror plane independently.';
+ const obj=which?{b:result}:{a:result};
+ if(reference()&&['transform','datum','square','pca','plane'].includes(op))obj[pinKey()]=refTransform(reference(),op==='transform'?opt:info);
+ commit(obj,label);
+ if(op==='square')metrics=orientStats(info);
  if(op==='plane')metrics='Plane support '+pct(info.fraction)+' · RMS '+fmt(info.rms,3)+' mm';
  if(op==='datum')metrics='Plane RMS '+fmt(info.rms,3)+' mm';
  if(op==='clean'||op==='largest')tell(count((m.p.length-result.p.length)/3)+' vertices removed.');
@@ -298,7 +319,7 @@ async function edit(op,opt,label,fit=true){
 }
 function updateOffset(v){
  if(!Number.isFinite(v))throw Error('Enter a valid plane coordinate.');
- offset=v;preview=null;mode='';points=[];refresh();
+ suggestion=null;offset=v;preview=null;mode='';points=[];refresh();
 }
 function applyScale(v){
  if(!(v>0)||!Number.isFinite(v))throw Error('Enter a positive scale.');
@@ -311,24 +332,25 @@ async function doAction(id){
  switch(key){
   case 'demo':
    if((!doc.demo||undo.length)&&!confirm('Clear this session and load the practice bracket?'))return;
-   $('modal').close();doc=initDemo();undo=[];redo=[];clearTools();which=0;axis=0;offset=0;side=-1;tab='Mirror';view.cam('Iso');refresh(true,true);return;
+   $('modal').close();newProject();doc=initDemo();undo=[];redo=[];clearTools();which=0;axis=0;offset=0;side=-1;tab='Mirror';view.cam('Iso');refresh(true,true);return;
   case 'addFile':chooseFile('moving');return;
   case 'testPair':{
     const r=await execute('Preparing demo pair…','transform',doc.a,null,{R:rotate(2,65),t:[31,12,8]});
     addOther(r.m,'Rotated bracket');refresh(true);return;
   }
-  case 'removeB':commit({b:null,other:''},'Removed second scan');which=0;show=2;refresh(true);return;
+  case 'removeB':commit({b:null,other:'',pinB:null},'Removed second scan');which=0;show=2;refresh(true);return;
   case 'saveB':chooseExport(doc.b,'moving');return;
   case 'layer':which=i;clearTools();resetPlane();refresh(true);return;
   case 'axis':axis=i;clearTools();resetPlane();break;
-  case 'keep':side=i?1:-1;clearTools();break;
+  case 'keep':side=i?1:-1;preview=null;mode='';points=[];break;
   case 'rot':rot=i;break;
   case 'center':updateOffset(b.c[axis]);return;
   case 'measure':case 'mid':case 'inside':case 'outside':case 'datum':
+    if(key==='measure')lineResult=null;
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
-   const prev=!!preview;preview=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
+   const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }
   case 'preview':{
     const result=await execute('Clipping and reflecting…','mirror',m,null,{axis,offset,side});
@@ -336,7 +358,7 @@ async function doAction(id){
   }
   case 'commitMirror':{
     if(!preview)return;
-    const mesh=preview,saved=offset;commit(which?{b:mesh}:{a:mesh},'Mirror repair applied');offset=saved;
+    const mesh=preview,saved=offset;commit(editShape(mesh),'Mirror repair applied');offset=saved;
     tab='Inspect';refresh(true,true);
     if(mesh.f.length){audit=(await execute('Checking edges…','audit',mesh)).info;refresh()}
     return;
@@ -363,7 +385,7 @@ async function doAction(id){
   case 'largest':return edit('largest',{},'Kept largest surface');
   case 'relax':{
     const {m:r,info}=await execute('Relaxing local folds…','relax',m);
-    commit(which?{b:r}:{a:r},'Relaxed local crossings');audit=info.audit;
+    commit(editShape(r),'Relaxed local crossings');audit=info.audit;
     metrics='Moved '+count(info.changed)+' vertices, up to '+fmt(info.maximum,3)+' mm. Check contact surfaces. Undo to restore.';
     refresh();return;
   }
@@ -379,21 +401,24 @@ async function doAction(id){
     distance=num('distance',0);
     const opt=manual?{from:pairList[1],to:pairList[0]}:{auto:key==='auto',distance,iterations:30};
     const {m:r,info}=await execute('Registering moving scan…',manual?'pairs':'icp',doc.b,doc.a,opt);
-    commit({b:r},manual?'Landmark fit':'ICP alignment');show=2;
+    commit({b:r,pinB:refTransform(doc.pinB,info)},manual?'Landmark fit':'ICP alignment');show=2;
     regResult=(manual?'Pair RMS ':'In-range RMS ')+fmt(info.rms,3)+' mm'+(manual?'':'<br>'+pct(info.fraction)+' of samples matched within '+fmt(distance)+' mm.');
     refresh(true);return;
   }
   case 'merge':case 'join':{
     if(key==='merge')voxel=num('voxel',0);
     const {m:r}=await execute('Combining passes…','combine',doc.a,doc.b,{voxel:key==='join'?0:voxel});
-    commit({a:r,b:null,other:''},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
+    commit({a:r,b:null,other:'',pinA:null,pinB:null},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
   }
+  default:return studioAction(key,i);
  }
  refresh();
 }
 function pick(x,y){
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
+ if(mode==='linePick'){lineAt=hit.slice();return guard(readLine)()}
+ if(mode==='fitPick'&&points.length>=refTool)points=[];
  const list=mode==='pairs'?pairList[show]:points;
  if(mode==='measure'&&list.length===2)list.length=0;
  list.push(hit);
@@ -402,13 +427,14 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['Prepare','Register','Align','Mirror','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
+   if(pending)return;
    const next=e.target.closest('button')?.dataset.tab;if(!next||tab===next)return;
    if(next==='Guide'){guide();return}
-   if(preview){tell('Apply the repair or discard its preview before switching tools.');return}
-   const fit=!!doc.b&&(tab==='Register'||next==='Register');
+   if(preview){tell('Apply or discard the preview before switching tools.');return}
+   const fit=!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
    if(tab==='Register'&&doc.b)which=show===1?1:0;
    tab=next;show=2;clearTools();if(tab==='Mirror')resetPlane();refresh(fit,true);
  };
@@ -417,14 +443,19 @@ function setup(){
  for(let n of ['grid','box'])$(n).onclick=()=>{view[n]=!view[n];updateStatus();paint()};
  $('undo').onclick=()=>historyStep(true);$('redo').onclick=()=>historyStep(false);
  $('close').onclick=()=>$('modal').close();
- $('open').onclick=()=>chooseFile('base');
+ $('open').onclick=()=>{if(!pending)chooseFile('base')};
  $('files').onchange=guard(e=>loadScan(e.target.files[0],actionFile));
- $('export').onclick=guard(()=>{const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
+ $('export').onclick=guard(()=>{if(pending)return;const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
  for(let id of ['panel','dialogContent'])$(id).onclick=guard(e=>doAction(e.target.closest('[data-action]')?.dataset.action));
  $('panel').oninput=e=>{
-    let el=e.target,x=el.valueAsNumber;if(!Number.isFinite(x))return;
+    let el=e.target,x=el.valueAsNumber;
+    if(!Number.isFinite(x)){
+      if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
+      return;
+    }
+    studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
-      offset=x;
+      suggestion=null;offset=x;
       if(el.id==='slider')$('offset').value=+x.toPrecision(9);else $('slider').value=x;
       $('keepValue').textContent=fmt(x,3);if(preview){preview=null;updateStatus()}
       paint(true);
@@ -455,6 +486,7 @@ function setup(){
  }));
  const el=$('world'),sel=$('selectbox');
  const xy=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+ el.onpointerleave=hideProbe;
  el.oncontextmenu=e=>e.preventDefault();
  el.onpointerdown=e=>{
     if(pending||drag)return;
@@ -462,7 +494,7 @@ function setup(){
     drag={id:e.pointerId,x,y,X:x,Y:y,pan:e.shiftKey||e.button!==0,crop:(mode==='inside'||mode==='outside')&&!e.shiftKey&&!e.button,moved:false};
  };
  el.onpointermove=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
+   if(!drag){probe(e,...xy(e));return}if(drag.id!==e.pointerId)return;
    let [x,y]=xy(e),dx=x-drag.X,dy=y-drag.Y;
    if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<3)return;
    drag.moved=true;drag.X=x;drag.Y=y;
@@ -480,7 +512,7 @@ function setup(){
      if(Math.abs(d.X-d.x)<4||Math.abs(d.Y-d.y)<4)throw Error('Drag a larger rectangle.');
      const a=(d.x-view.w/2)/view.scale,b=(d.X-view.w/2)/view.scale,g=(view.h/2-d.y)/view.scale,h=(view.h/2-d.Y)/view.scale;
      await edit('crop',{u:view.u,v:view.v,c:view.cx,inside:mode==='inside',rect:[Math.min(a,b),Math.min(g,h),Math.max(a,b),Math.max(g,h)]},'Cropped scan');
-   }else if(!d.moved&&!d.pan)pick(...xy(e));
+   }else if(!d.moved&&!d.pan){if(displayHeat())probe(e,...xy(e));else await pick(...xy(e))}
    else{paint();updateStatus()}
  });
  el.onpointercancel=()=>{drag=null;sel.hidden=true;paint()};

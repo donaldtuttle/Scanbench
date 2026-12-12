@@ -26,6 +26,7 @@ const ThreeMF = (() => {
     const d=new DataView(data.buffer,data.byteOffset,data.byteLength);
     const u=(i)=>d.getUint32(i,true),s=(i)=>d.getUint16(i,true);
     const end=data.length-22;
+    if(end>=0 && u(end)===0x06054b50 && s(end+10)>3)throw Error('3MF: expected a simple three-entry Revo Scan archive. This file may be a printer project with separate cuts. Export one mesh with edits applied as STL or OBJ.');
     check(end>=0 && u(end)===0x06054b50 && s(end+20)===0 && !u(end+4) && s(end+8)===3 && s(end+10)===3,
       'expected a simple three-entry Revo Scan archive');
     let pos=u(end+16);

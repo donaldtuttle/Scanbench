@@ -8,6 +8,13 @@ function corners(box){
  return Array.from({length:8},(_,j)=>box.lo.map((x,i)=>(1<<i)&j?box.hi[i]:x));
 }
 const axes=['X','Y','Z'], axcolors=['#ce494f','#16835d','#2873da'];
+// Colors are interpolated at each visible sample from the three vertex values.
+// Display saturation is independent of the statistics in the comparison panel.
+const rampColors=[[30,83,156],[18,173,164],[246,211,94],[239,130,50],[190,40,73]];
+const ramp=Array.from({length:513},(_,i)=>{
+ const t=Math.min(3,Math.floor(i/128)),u=i/128-t;
+ return rampColors[t].map((c,k)=>Math.round(c+(rampColors[t+1][k]-c)*u));
+});
 class Viewer {
  constructor(canvas){
    this.el=canvas;this.ctx=canvas.getContext('2d');this.off=document.createElement('canvas');this.grid=true;this.box=false;
@@ -67,6 +74,13 @@ class Viewer {
    }
    return null;
  }
+ probe(x,y){
+   if(!this.fields || !this.ss)return;
+   const a=Math.floor(x*this.ss),b=Math.floor(y*this.ss);
+   if(a<0||a>=this.off.width||b<0||b>=this.off.height)return;
+   const val=this.fields[a+this.off.width*b];
+   return Number.isFinite(val)?val:undefined;
+ }
  pan(dx,dy){this.cx=add(add(this.cx,this.u,-dx/this.scale),this.v,dy/this.scale)}
  zoom(x,y,f){
    const anchor=this.unproject(x,y);this.scale=Math.min(1e6,Math.max(.00001,this.scale*f));
@@ -118,6 +132,23 @@ class Viewer {
      let top=pts.reduce((a,d)=>a[1]<d[1]?a:d);
      tag(top[0],Math.max(65,top[1]-15),axes[i]+'  '+(+offset.toFixed(3))+' mm','#a34913');
    }
+   if(state.section){
+     const {axis,at,hits,idx}=state.section;
+     const coord=x=>{let a=at.slice();a[axis]=x;return a};
+     const offset=Math.max(1,b.size[axis]*.05);
+     const p=this.project(coord(b.lo[axis]-offset)),q=this.project(coord(b.hi[axis]+offset));
+     path([p,q],'#9c460b',2,[4,3]);
+     for(const t of hits) {
+       const [x,y]=this.project(coord(t));
+       c.beginPath();c.arc(x,y,4,0,2*Math.PI);c.fillStyle='#d9682b';c.fill();
+       c.lineWidth=1.75;c.strokeStyle='#fff';c.stroke();
+     }
+     if(idx>=0&&hits.length>idx+1){
+       const r=this.project(coord(hits[idx])),s=this.project(coord(hits[idx+1]));
+       path([r,s],'#ffb454',4);
+       tag((r[0]+s[0])/2,(r[1]+s[1])/2-22,(hits[idx+1]-hits[idx]).toFixed(3)+' mm','#873710');
+     }
+   }
    const markers=state.markers||[];
    let pp=markers.map(p=>this.project(p));
    if(state.connect&&pp.length>1)path(pp,'#ed9638',2);
@@ -146,6 +177,11 @@ class Viewer {
       this.cloudIds=null;
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
+   const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
+   if(heat){
+     if(this.fields?.length!==len)this.fields=new Float32Array(len);
+     this.fields.fill(NaN);
+   }else this.fields=null;
    z.fill(-Infinity);rgba.fill(0);
    this.cloudMeshes=state.items.map(v=>v.mesh);
    if(this.cloudMeshes.some(m=>!m.f.length)){this.cloudIds??=new Int32Array(len);this.cloudIds.fill(-1)}
@@ -162,13 +198,14 @@ class Viewer {
        let x=p[i]-cx[0],y=p[i+1]-cx[1],d=p[i+2]-cx[2];
        const X=(x*u[0]+y*u[1]+d*u[2])*scale+this.w*s*.5,Y=-(x*v[0]+y*v[1]+d*v[2])*scale+this.h*s*.5,Z=(x*n[0]+y*n[1]+d*n[2])*scale;
        if(!usePoints){P[i]=X;P[i+1]=Y;P[i+2]=Z;continue}
-       let col=cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
+       let col=heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
        const j=Math.floor(X),k=Math.floor(Y);
        for(let yy=Math.max(0,k-radius);yy<=Math.min(H-1,k+radius);yy++)for(let xx=Math.max(0,j-radius);xx<=Math.min(W-1,j+radius);xx++){
          if((xx-j)**2+(yy-k)**2>radius*radius)continue;
          let t=yy*W+xx;if(Z<=z[t])continue;
          z[t]=Z;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=i;
-         const shade=.86+.25*Math.tanh(Z/(b.d*scale*.4));
+         if(heat)this.fields[t]=heat[i/3];
+         const shade=heat?1:.86+.25*Math.tanh(Z/(b.d*scale*.4));
          rgba[4*t]=col[0]*shade;rgba[4*t+1]=col[1]*shade;rgba[4*t+2]=col[2]*shade;rgba[4*t+3]=255;
        }
      }
@@ -188,6 +225,11 @@ class Viewer {
        const col=cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
+       let q0=0,q1=0,q2=0,correction=0;
+       if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
+         // Piecewise linear field on the three subtriangles sharing the centroid.
+         if(state.heat.centers)correction=3*(state.heat.centers[i/3]-q0)-q1-q2;
+       }
        for(let y=y0;y<=y1;y++){
          let h=y+.5-B;
          for(let x=x0;x<=x1;x++){
@@ -196,6 +238,12 @@ class Viewer {
             let t=y*W+x,depth=C+j*Q+k*N;
             if(depth<=z[t])continue;
             z[t]=depth;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=-1;
+            if(heat){
+              const val=Math.max(0,q0+j*q1+k*q2+Math.min(j,k,1-j-k)*correction),swatch=ramp[Math.min(512,Math.round(val*unit))];
+              this.fields[t]=val;
+              const light=.8+.19*tone;
+              r=swatch[0]*light;gg=swatch[1]*light;bb=swatch[2]*light;
+            }
             let o=4*t;rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;rgba[o+3]=255;
          }
        }

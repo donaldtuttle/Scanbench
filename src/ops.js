@@ -64,6 +64,17 @@ function join(a,b,voxel){
 function work({op,a,b,opt}){
   let m,info;
   switch(op){
+    case 'precision':info=Precision.fit(a,b,opt);m=transform(a,info);break;
+    case 'section':{
+      info=Sections.line(a,opt);
+      if(b?.f?.length)info.ref=Sections.line(b,opt);
+      return {info};
+    }
+    case 'smooth':return Quality.check(a,Smooth.run(a,opt));
+    case 'reconstruct':return Quality.check(a,Reconstruct.run(a,opt));
+    case 'symmetry':return {info:Symmetry.find(a,opt)};
+    case 'compare':return Surface.compare(a,b,opt);
+    case 'csv':return Quality.csv(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
@@ -94,7 +105,10 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
      const m=await ThreeMF.parse(e.data.opt.buf);
      m.box=bounds(m);out={m};
    }else out=work(e.data);
-   self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
+   const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
+   if(out.values)buffers.push(out.values.buffer);
+   if(out.centers)buffers.push(out.centers.buffer);
+   self.postMessage(out,buffers)}
   catch(err){self.postMessage({error:err.message||String(err)})}
  };
 }

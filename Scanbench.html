@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.1.1 • Geometry workshop</title>
+<title>Scanbench 1.2 • Surface workshop</title>
 <style>
 *{box-sizing:border-box}
 :root{--fg:#192a38;--text:#526478;--line:#dce2e7;--paper:#f4f7f9;--accent:#007769;--tint:#e2f4f0;--dim:#717e8a;--s:0 2px 5px #18314909,0 1px 2px #18314908;font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--fg);background:#fff}
@@ -81,11 +81,35 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
 @media(max-height:765px){body{grid-template-rows:54px minmax(0,1fr) 29px}#panel{padding:15px 17px}section{padding:12px 0;gap:8px}#dims{padding:9px 17px 11px}nav{padding-top:8px}nav button.flat{min-height:55px}}
 @media(max-width:1030px){main{grid-template-columns:69px minmax(0,1fr) 292px}header{padding:0 10px;gap:5px}#panel{padding:16px}#tip:not(.guided){display:none}.bar{left:8px;right:8px}.frame button.flat{padding:4px 6px}.logo{font-size:18px}}
 @media(max-width:790px){main{grid-template-columns:1fr;grid-template-rows:48px minmax(235px,1fr) minmax(195px,39vh);overflow:auto}nav{flex-direction:row;justify-content:space-around;gap:0;border:0;padding:0}nav button.flat{min-height:40px;gap:2px;font-size:10px}nav button svg{width:17px;height:17px}.logo span,#badge,#title,.split,#stat,#dims,.mobilehide{display:none}body{grid-template-rows:52px minmax(0,1fr) 30px}#panel{padding:12px 17px}aside{border:0;border-top:1px solid var(--line)}footer{padding:0 9px;gap:10px;font-size:10px}header button{padding:5px 8px}#tip.guided{bottom:9px;max-width:65%}.bar{top:7px}.frame button.flat{font-size:11px;padding:3px 5px}.frame{gap:1px}}
+/* Local tools for short laptop viewports and scaled displays */
+#probe,#legend{position:absolute;pointer-events:none;border-radius:8px;box-shadow:0 3px 16px #192f491a;font-variant-numeric:tabular-nums}
+#legend{right:18px;top:75px;width:208px;padding:10px 13px;background:#fffffff2;border:1px solid #d5dee5;color:#385166;font-size:11px}
+#probe{background:#122f44;color:white;font-size:12px;font-weight:600;padding:6px 9px;z-index:1}
+.spectrum{height:9px;border-radius:3px;background:linear-gradient(90deg,#1e539c,#12ada4,#f6d35e,#ef8232,#be2849);margin:7px 0 3px}
+.inset{margin-top:14px;padding:13px;border:1px solid #d4e2e7;border-radius:10px;background:#f7fafb;font-size:12px;color:#415c70}
+.inset h3{color:#192a38}
+.metric{display:flex;gap:10px;align-items:baseline;font-size:12px;color:#4f6276}
+.metric strong{font-size:26px;letter-spacing:-1px;color:#007466}
+.intervals{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.intervals button{font-variant-numeric:tabular-nums}
+.row.small, .row.small b,.metric {font-variant-numeric:tabular-nums}
+.row.small b{text-align:right}
+#notice{z-index:4}
+#stat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+aside{overflow:hidden}
+#nav{scrollbar-width:thin}
+#panel{scrollbar-width:thin;scrollbar-color:#c1ced6 transparent}
+@media(min-width:1031px){main{grid-template-columns:82px minmax(0,1fr) 346px}}
+@media(max-width:1030px){.segments button{font-size:11px;padding:3px}.inset{padding:10px}}
+@media(max-height:745px) and (min-width:791px){nav button.flat{min-height:48px;gap:2px}}
+@media(max-width:790px){nav{justify-content:flex-start}nav button.flat{padding:4px 8px;font-size:11px;flex:1}#legend{right:8px;top:50px;width:162px;font-size:10px;padding:5px 9px}#legend .spectrum{margin:3px 0}#title{display:none}nav .grow{display:none}.segments button{font-size:12px}}
+@media(max-width:470px){nav button.flat{font-size:10px;padding:3px 6px}.bar .frame button.flat{padding:3px 4px}.frame button svg{width:16px;height:16px}.frame{padding:2px}header{padding:0 6px}#export,#open{font-size:12px;gap:3px}#tip.guided{bottom:5px;font-size:10px}.logo svg{width:28px;height:28px}}
+
 </style>
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.1.1</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.2</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -104,6 +128,7 @@ body.drop #viewport{box-shadow:inset 0 0 0 4px var(--accent)}
      <button class="flat" id="fit" data-icon="fit" title="Fit view (F)"></button>
     </div>
   </div>
+  <div id="probe" hidden></div><div id="legend" hidden></div>
   <div id="tip"></div><div hidden role="status" id="notice"></div>
  </div>
  <aside><div id="panel"></div><div id="dims"></div></aside>
@@ -484,6 +509,7 @@ const ThreeMF = (() => {
     const d=new DataView(data.buffer,data.byteOffset,data.byteLength);
     const u=(i)=>d.getUint32(i,true),s=(i)=>d.getUint16(i,true);
     const end=data.length-22;
+    if(end>=0 && u(end)===0x06054b50 && s(end+10)>3)throw Error('3MF: expected a simple three-entry Revo Scan archive. This file may be a printer project with separate cuts. Export one mesh with edits applied as STL or OBJ.');
     check(end>=0 && u(end)===0x06054b50 && s(end+20)===0 && !u(end+4) && s(end+8)===3 && s(end+10)===3,
       'expected a simple three-entry Revo Scan archive');
     let pos=u(end+16);
@@ -1631,6 +1657,1292 @@ async function stlPreflight(a){
  return {blob,info:{source,audit,box,triangles:m.f.length/3,sourceVertices:a.p.length/3,stlVertices:m.p.length/3}};
 }
 
+// Directed unsigned deviation. Every sampled vertex and optional triangle
+// centroid gets equal weight. Neither an area integral nor a Hausdorff bound.
+// Distances are to the reference triangles, or to points for a bare cloud.
+const Surface = (() => {
+  'use strict';
+  // The application keeps meshes at single precision. The calculations
+  // below use double precision, including products of several coordinates.
+  function vertices(m) {
+    const p=m && m.p;
+    if (!p || !Number.isInteger(p.length) || !p.length || p.length%3)
+      throw Error('Surface comparison needs a nonempty set of XYZ vertices.');
+    for (let i=0;i<p.length;i++)
+      if (!Number.isFinite(p[i]) || Math.abs(p[i])>3.403e38)
+        throw Error('Surface comparison needs finite scan coordinates in range.');
+    return p;
+  }
+
+  function checkFaces(p,f) {
+    if (!f) return false;
+    if (!Number.isInteger(f.length) || f.length<0 || f.length%3) throw Error('Expected triangular faces.');
+    for (let j=0;j<f.length;j++) {
+      if (!Number.isInteger(f[j]) || f[j]<0 || 3*f[j]>=p.length)
+        throw Error('Face references a missing vertex.');
+    }
+    return f.length>0;
+  }
+  function build(mesh) {
+    const p=vertices(mesh),f=mesh.f;
+    const triangles=checkFaces(p,f);
+    const n=(triangles?f.length:p.length)/3;
+    const kind=triangles?'triangles':'points';
+    // Balanced median tree with implicit child ranges. Only one ID per
+    // primitive and one tight box per node remain after construction.
+    const leaf=triangles?8:16, cap=2**Math.ceil(Math.log2(Math.ceil(n/leaf)));
+    const ids=new Uint32Array(n), Type=p instanceof Float32Array ? Float32Array : Float64Array;
+    const boxes=new Type(12*cap);
+    let centers=triangles ? new Type(n*3) : p;
+    for (let j=0;j<n;j++) {
+      ids[j]=j;
+      if (triangles) {
+        const a=3*f[3*j],b=3*f[3*j+1],c=3*f[3*j+2];
+        for (let s=0;s<3;s++) centers[3*j+s]=(p[a+s]+p[b+s]+p[c+s])/3;
+      }
+    }
+    function swap(i,j) { const tmp=ids[i];ids[i]=ids[j];ids[j]=tmp; }
+    function split(lo,hi,mid,s) {
+      // Three-way partition handles duplicate scan points and coplanar faces.
+      for (let k=0;hi-lo>1;k++) {
+        if (k>=48) {
+          ids.subarray(lo,hi).sort((u,v)=>centers[3*u+s]-centers[3*v+s]);
+          return;
+        }
+        const a=centers[3*ids[lo]+s],b=centers[3*ids[(lo+hi)>>>1]+s],c=centers[3*ids[hi-1]+s];
+        const pivot=Math.max(Math.min(a,b),Math.min(Math.max(a,b),c));
+        let i=lo,j=lo,r=hi;
+        while (j<r) {
+          const x=centers[3*ids[j]+s];
+          if (x<pivot) swap(i++,j++);
+          else if (x>pivot) swap(j,--r);
+          else j++;
+        }
+        if (mid<i) hi=i;
+        else if (mid>=r) lo=r;
+        else return;
+      }
+    }
+    function node(index,lo,hi) {
+      const o=index*6;
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+      const inner=hi-lo>leaf;
+      const xyz=inner ? centers : p, full=!inner && triangles;
+      for (let j=lo;j<hi;j++) {
+        const a=3*ids[j];
+        for (let s=0;s<(full?3:1);s++) {
+          const i=full?3*f[a+s]:a,x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+          x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z);
+          x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z);
+        }
+      }
+      if (inner) {
+        const mid=(lo+hi)>>>1,x=x1-x0,y=y1-y0,z=z1-z0;
+        split(lo,hi,mid,x>=y && x>=z ? 0 : y>=z ? 1 : 2);
+        node(index*2,lo,mid);node(index*2+1,mid,hi);
+        const l=2*o,r=l+6;
+        for (let j=0;j<3;j++) {
+          boxes[o+j]=Math.min(boxes[l+j],boxes[r+j]);
+          boxes[o+j+3]=Math.max(boxes[l+j+3],boxes[r+j+3]);
+        }
+      } else {
+        boxes[o]=x0;boxes[o+1]=y0;boxes[o+2]=z0;
+        boxes[o+3]=x1;boxes[o+4]=y1;boxes[o+5]=z1;
+      }
+    }
+    node(1,0,n);
+    centers=null;
+
+    // Query scratch stays in the tree closure. No temporary objects for
+    // individual nodes or triangles in this hot loop.
+    let x,y,z,best,bx,by,bz,face,winner;
+    function offer(a,b,c,id) {
+      const dx=x-a,dy=y-b,dz=z-c,d2=dx*dx+dy*dy+dz*dz;
+      if (d2<best || (d2===best && !winner)) {
+        bx=a;by=b;bz=c;best=d2;face=id;winner=true;
+      }
+    }
+    function edge(ax,ay,az,bx,by,bz,id) {
+      const u=bx-ax,v=by-ay,w=bz-az;
+      const t=(x-ax)*u+(y-ay)*v+(z-az)*w;
+      if (t<=0) return offer(ax,ay,az,id);
+      const len=u*u+v*v+w*w;
+      if (t>=len) return offer(bx,by,bz,id);
+      const s=t/len;
+      offer(ax+s*u,ay+s*v,az+s*w,id);
+    }
+    function triangle(id) {
+      const ai=f[3*id]*3,bi=f[3*id+1]*3,ci=f[3*id+2]*3;
+      const ax=p[ai],ay=p[ai+1],az=p[ai+2],bx=p[bi],by=p[bi+1],bz=p[bi+2],cx=p[ci],cy=p[ci+1],cz=p[ci+2];
+      if ((x===ax&&y===ay&&z===az)||(x===bx&&y===by&&z===bz)||(x===cx&&y===cy&&z===cz))
+        return offer(x,y,z,id);
+      const u=bx-ax,v=by-ay,w=bz-az,d=cx-ax,e=cy-ay,g=cz-az;
+      const nx=v*g-w*e,ny=w*d-u*g,nz=u*e-v*d;
+      const area2=nx*nx+ny*ny+nz*nz;
+      const rx=x-ax,ry=y-ay,rz=z-az;
+      // Cross products avoid subtracting two similar squared lengths
+      // when a triangle is long and thin. Work in barycentric numerators.
+      if (area2>0) {
+        const s=(ry*g-rz*e)*nx+(rz*d-rx*g)*ny+(rx*e-ry*d)*nz;
+        const t=(v*rz-w*ry)*nx+(w*rx-u*rz)*ny+(u*ry-v*rx)*nz;
+        if (s>=0 && t>=0 && s+t<=area2) {
+          const h=(rx*nx+ry*ny+rz*nz)/area2;
+          return offer(x-h*nx,y-h*ny,z-h*nz,id);
+        }
+      }
+      // Includes zero-area triangles, line segments and collapsed vertices.
+      edge(ax,ay,az,bx,by,bz,id);
+      edge(ax,ay,az,cx,cy,cz,id);
+      edge(bx,by,bz,cx,cy,cz,id);
+    }
+    function box(index) {
+      const o=6*index;
+      const dx=Math.max(boxes[o]-x,0,x-boxes[o+3]),
+            dy=Math.max(boxes[o+1]-y,0,y-boxes[o+4]),
+            dz=Math.max(boxes[o+2]-z,0,z-boxes[o+5]);
+      return dx*dx+dy*dy+dz*dz;
+    }
+    function visit(index,lo,hi) {
+      if (hi-lo<=leaf) {
+        for (let j=lo;j<hi;j++) {
+          const id=ids[j];
+          if (triangles) triangle(id);
+          else offer(p[3*id],p[3*id+1],p[3*id+2],-1);
+          if (best===0 && winner) return;
+        }
+      } else {
+        const l=index*2,r=l+1,mid=(lo+hi)>>>1;
+        const dl=box(l),dr=box(r);
+        if (dl<=dr) {
+          if (dl<=best) visit(l,lo,mid);
+          if (dr<=best && (best>0 || !winner)) visit(r,mid,hi);
+        } else {
+          if (dr<=best) visit(r,mid,hi);
+          if (dl<=best && (best>0 || !winner)) visit(l,lo,mid);
+        }
+      }
+    }
+    // Optional fourth argument is an inclusive squared distance in mm².
+    function nearest(a,b,c,maxD2=Infinity) {
+      if (!Number.isFinite(a)||!Number.isFinite(b)||!Number.isFinite(c)||
+          Math.max(Math.abs(a),Math.abs(b),Math.abs(c))>3.403e38)
+        throw Error('Expected a finite query point in scan coordinates.');
+      if (!(typeof maxD2==='number' && maxD2>=0)) throw Error('Invalid squared search distance.');
+      x=a;y=b;z=c;best=maxD2;winner=false;
+      if (box(1)<=best) visit(1,0,n);
+      return winner?{x:bx,y:by,z:bz,d2:best,face}:null;
+    }
+    return {kind,nearest};
+  }
+
+  // Type 7 sample quantiles, interpolating between sorted observations.
+  function compare(query,reference,{tol=.25,centroids=false}={}) {
+    if (!Number.isFinite(tol) || tol<0) throw Error('Enter a nonnegative deviation tolerance in mm.');
+    const p=vertices(query),f=query.f,nv=p.length/3;
+    const nc=centroids && checkFaces(p,f) ? f.length/3 : 0,n=nv+nc;
+    const {kind,nearest}=build(reference);
+    const values=new Float32Array(nv),centers=centroids ? new Float32Array(nc) : null;
+    let sum=0,sum2=0,ok=0,max=0;
+    function sample(arr,j,x,y,z) {
+      const q=nearest(x,y,z),d=Math.sqrt(q.d2);
+      arr[j]=d;
+      if (!Number.isFinite(arr[j])) throw Error('Distance outside display range. Check units.');
+      // Match tolerance classification to the exact values available for CSV.
+      if (arr[j]<=tol) ok++;
+      sum+=d;sum2+=q.d2;max=Math.max(max,d);
+    }
+    for (let j=0;j<nv;j++) sample(values,j,p[3*j],p[3*j+1],p[3*j+2]);
+    // A cap triangulated from the old perimeter may have all its vertices
+    // on the original surface. Include independent interior samples if asked.
+    for (let j=0;j<nc;j++) {
+      const a=3*f[3*j],b=3*f[3*j+1],c=3*f[3*j+2];
+      sample(centers,j,(p[a]+p[b]+p[c])/3,(p[a+1]+p[b+1]+p[c+1])/3,(p[a+2]+p[b+2]+p[c+2])/3);
+    }
+    const sorted=new Float32Array(n);sorted.set(values);
+    if (nc) sorted.set(centers,nv);
+    sorted.sort();
+    function quantile(fraction) {
+      const t=(n-1)*fraction,k=Math.floor(t);
+      return sorted[k]+(sorted[Math.min(n-1,k+1)]-sorted[k])*(t-k);
+    }
+    const info={rms:Math.sqrt(sum2/n),mean:sum/n,p50:quantile(.5),p95:quantile(.95),max,within:ok/n,
+      n,kind,vertices:nv,centroids:nc};
+    return centroids ? {values,centers,info} : {values,info};
+  }
+  return {build,compare};
+})();
+
+// Local rigid point-to-plane ICP. Requires an approximate pose and a fixed
+// triangle surface. Unit rotations and translations only, no scaling.
+const Precision = (() => {
+  'use strict';
+  const mul=(R,x,y,z)=>[R[0]*x+R[1]*y+R[2]*z,R[3]*x+R[4]*y+R[5]*z,R[6]*x+R[7]*y+R[8]*z];
+  const I=[1,0,0,0,1,0,0,0,1];
+  const shapeError='The overlap does not constrain a rigid pose. Include corners and faces in several directions.';
+  const rangeError='Too little overlap for a surface fit. Match landmarks, check scale and adjust the match distance.';
+
+  function normal(p,i,j,k) {
+    const a=p[j]-p[i],b=p[j+1]-p[i+1],c=p[j+2]-p[i+2];
+    const d=p[k]-p[i],e=p[k+1]-p[i+1],f=p[k+2]-p[i+2];
+    return [b*f-c*e,c*d-a*f,a*e-b*d];
+  }
+  // A repeatable stratified sample by triangle area avoids giving extra
+  // leverage to dense remeshed patches. For clouds sample the vertices.
+  function sample({p,f},cap=8192) {
+    if(!p||p.length<9||p.length%3||f&&f.length%3) throw Error('Invalid moving scan.');
+    for(let i=0;i<p.length;i++) if(!Number.isFinite(p[i])) throw Error('Remove invalid scan coordinates.');
+    let seed=0x429eb45f;
+    const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)+0.5)/4294967296;
+    if(!f||!f.length){
+      if(p.length<=3*cap) return p;
+      const out=new Float64Array(3*cap);
+      for(let i=0;i<cap;i++){
+        const j=3*Math.floor((i+rand())*p.length/(3*cap));
+        for(let k=0;k<3;k++) out[3*i+k]=p[j+k];
+      }
+      return out;
+    }
+    const acc=new Float64Array(f.length/3);
+    let total=0;
+    for(let i=0;i<f.length;i+=3){
+      const [x,y,z]=normal(p,3*f[i],3*f[i+1],3*f[i+2]);
+      acc[i/3]=total+=Math.sqrt(x*x+y*y+z*z);
+    }
+    if(!(total>0&&Number.isFinite(total))) throw Error('The moving scan has no valid surface.');
+    const out=new Float64Array(3*cap);
+    for(let i=0,j=0;i<cap;i++){
+      const v=(i+rand())*total/cap;
+      while(j<acc.length-1&&acc[j]<=v) j++;
+      const a=3*f[3*j],b=3*f[3*j+1],c=3*f[3*j+2],s=Math.sqrt(rand()),r=rand();
+      for(let k=0;k<3;k++) out[3*i+k]=(1-s)*p[a+k]+s*((1-r)*p[b+k]+r*p[c+k]);
+    }
+    return out;
+  }
+
+  // Cholesky on a normalized 6x6 system. The norm of the inverse rejects
+  // weak modes even if none of the unpivoted diagonal entries is tiny.
+  function solve(A,rhs){
+    const L=new Float64Array(36);
+    let norm=0;
+    for(let i=0;i<6;i++){
+      let row=0;
+      for(let j=0;j<6;j++) row+=Math.abs(A[6*Math.max(i,j)+Math.min(i,j)]);
+      norm=Math.max(norm,row);
+      for(let j=0;j<=i;j++){
+        let v=A[i*6+j];
+        for(let k=0;k<j;k++)v-=L[i*6+k]*L[j*6+k];
+        if(i===j&&!(v>0)) throw Error(shapeError);
+        L[i*6+j]=i===j?Math.sqrt(v):v/L[6*j+j];
+      }
+    }
+    function back(b) {
+      for(let i=0;i<6;i++) {
+        for(let j=0;j<i;j++) b[i]-=L[6*i+j]*b[j];
+        b[i]/=L[6*i+i];
+      }
+      for(let i=5;i>=0;i--){
+        for(let j=i+1;j<6;j++) b[i]-=L[6*j+i]*b[j];
+        b[i]/=L[6*i+i];
+      }
+      return b;
+    }
+    for(let j=0;j<6;j++){
+      const v=new Float64Array(6);v[j]=1;
+      const condition=norm*back(v).reduce((s,x)=>s+Math.abs(x),0);
+      if(!(condition<1e5)) throw Error(shapeError);
+    }
+    return back(rhs);
+  }
+  function step(pose,delta,center,alpha) {
+    const [x,y,z,a,b,c]=delta.map(v=>alpha*v),r=Math.hypot(x,y,z);
+    const s=r?Math.sin(r)/r:1,h=r?2*(Math.sin(r/2)/r)**2:.5;
+    const Q=[1-h*(y*y+z*z),h*x*y-s*z,h*x*z+s*y,
+             h*x*y+s*z,1-h*(x*x+z*z),h*y*z-s*x,
+             h*x*z-s*y,h*y*z+s*x,1-h*(x*x+y*y)];
+    const R=Array(9);
+    for(let j=0;j<3;j++) {
+      const col=mul(Q,pose.R[j],pose.R[j+3],pose.R[j+6]);
+      for(let i=0;i<3;i++) R[3*i+j]=col[i];
+    }
+    const shift=[a,b,c];
+    const t=mul(Q,...pose.t.map((v,j)=>v-center[j])).map((v,j)=>v+center[j]+shift[j]);
+    return {R,t};
+  }
+
+  function fit(moving,fixed,{distance=2,iterations=20}={}) {
+    if(!fixed||!fixed.f||!fixed.f.length) throw Error('Use a triangle mesh for the fixed scan. Ordinary ICP also accepts point clouds.');
+    if(!(distance>0&&Number.isFinite(distance*distance))) throw Error('Enter a positive match distance.');
+    if(!(Number.isInteger(iterations)&&iterations>0&&iterations<=100)) throw Error('Use 1 to 100 fine iterations.');
+    const src=sample(moving),samples=src.length/3,limit=distance*distance;
+    const minCount=Math.max(24,Math.ceil(samples*.15));
+    if(samples<minCount) throw Error('Fine alignment requires at least 24 moving points.');
+    const {p,f}=fixed,tree=Surface.build(fixed);
+    const support=new Uint8Array(samples);
+    let n=0;
+    // Carry all initial in-range samples throughout, even when a sample
+    // later exits the gate. Distances are to the nearest bounded triangle.
+    function evaluate({R,t},first=false){
+      const d2=new Float64Array(samples),rows=new Float64Array(7*samples);
+      let count=0,error=0,cx=0,cy=0,cz=0;
+      for(let i=0;i<samples;i++){
+        const a=src[3*i],b=src[3*i+1],c=src[3*i+2];
+        const x=R[0]*a+R[1]*b+R[2]*c+t[0],y=R[3]*a+R[4]*b+R[5]*c+t[1],z=R[6]*a+R[7]*b+R[8]*c+t[2];
+        const q=tree.nearest(x,y,z,support[i]?Infinity:limit);
+        if(!q){d2[i]=Infinity;continue;}
+        d2[i]=q.d2;
+        if(support[i]) error+=q.d2;
+        if(q.d2>limit||q.face<0) continue;
+        const j=q.face*3,[u,v,w]=normal(p,f[j]*3,f[j+1]*3,f[j+2]*3);
+        const len=Math.sqrt(u*u+v*v+w*w);
+        if(!(len>0)) continue;
+        if(first) {support[i]=1;n++;error+=q.d2}
+        const k=i*7;rows[k]=x;rows[k+1]=y;rows[k+2]=z;
+        rows[k+3]=u/len;rows[k+4]=v/len;rows[k+5]=w/len;
+        rows[k+6]=((q.x-x)*u+(q.y-y)*v+(q.z-z)*w)/len;
+        count++;cx+=x;cy+=y;cz+=z;
+      }
+      return {d2,rows,count,rms:n?Math.sqrt(error/n):Infinity,center:[cx/count,cy/count,cz/count]};
+    }
+    // Cauchy loss, capped outside the gate. A disappearing match is a
+    // penalty. The same scale scores all trial steps of this iteration.
+    function cost(data,sigma2) {
+      let v=0;
+      for(let i=0;i<samples;i++) v+=Math.log1p(Math.min(limit,data.d2[i])/sigma2);
+      return v;
+    }
+    function update(data,sigma2){
+      const {rows:r,d2,center:[cx,cy,cz],count}=data;
+      let variance=0;
+      for(let i=0;i<samples;i++){
+        const j=7*i;
+        if(r[j+3]||r[j+4]||r[j+5])variance+=(r[j]-cx)**2+(r[j+1]-cy)**2+(r[j+2]-cz)**2;
+      }
+      const radius=Math.sqrt(variance/count);
+      if(!(radius>0))throw Error(shapeError);
+      const A=new Float64Array(36),rhs=new Float64Array(6);
+      for(let i=0;i<samples;i++){
+        const j=i*7,u=r[j+3],v=r[j+4],w=r[j+5];
+        if(!u&&!v&&!w) continue;
+        const x=(r[j]-cx)/radius,y=(r[j+1]-cy)/radius,z=(r[j+2]-cz)/radius;
+        const h=[y*w-z*v,z*u-x*w,x*v-y*u,u,v,w],weight=sigma2/(sigma2+d2[i]);
+        for(let l=0;l<6;l++){
+          const a=h[l]*weight;rhs[l]+=a*r[j+6];
+          for(let m=0;m<=l;m++) A[6*l+m]+=a*h[m];
+        }
+      }
+      const delta=solve(A,rhs);
+      for(let i=0;i<3;i++)delta[i]/=radius;
+      return {delta,radius};
+    }
+    let pose={R:I.slice(),t:[0,0,0]},current=evaluate(pose,true);
+    if(n<minCount) throw Error(rangeError);
+    const before=current.rms,origin=current.center;
+    let used=0;
+    for(let it=0;it<iterations;it++){
+      const sorted=current.d2.slice().sort();
+      const sigma2=Math.max(.000025*limit,Math.min(.25*limit,2.25*sorted[current.count>>1]));
+      const {delta,radius}=update(current,sigma2);
+      const turn=Math.hypot(...delta.slice(0,3));
+      const motion=Math.hypot(...delta.slice(3))+turn*radius;
+      if(motion<Math.max(1e-8,1e-8*radius))break;
+      let alpha=Math.min(1,.7*distance/motion,.08/(turn||.08));
+      const initialCost=cost(current,sigma2);
+      let accepted=false,unsafe=true;
+      for(let trial=0;trial<4;trial++,alpha*=.5){
+        const candidate=step(pose,delta,current.center,alpha);
+        const {R,t}=candidate;
+        const shift=Math.hypot(...mul(R,...origin).map((x,k)=>x+t[k]-origin[k]));
+        // Reject large cumulative updates. Coarse alignment is a separate tool.
+        if(shift>2*distance || R[0]+R[4]+R[8]<1+2*Math.cos(Math.PI/12)) continue;
+        unsafe=false;
+        const next=evaluate(candidate);
+        if(next.count<Math.max(minCount,.98*n)||next.rms>=current.rms)continue;
+        if(cost(next,sigma2)>=initialCost)continue;
+        pose=candidate;current=next;used++;accepted=true;break;
+      }
+      if(unsafe)throw Error('Correction too large. Start with Auto align or match landmarks first.');
+      if(!accepted)break;
+    }
+    const count=current.count,overlap=count/samples;
+    return {...pose,before,rms:current.rms,n,overlap,count,fraction:overlap,samples,initialOverlap:n/samples,iterations:used};
+  }
+  return {fit};
+})();
+
+// Estimate the offset of a plane normal to a world axis. Rotate the part
+// into its working frame first. The returned plane is a suggestion only.
+const Symmetry = (() => {
+  'use strict';
+
+  // Stratified draws by triangle area minimize bias from uneven triangulation.
+  // Bare clouds retain their sampling density. The shuffle lets each pass use
+  // a progressively larger prefix while keeping the estimate reproducible.
+  function sample({p,f}) {
+    let seed=913711;
+    const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+    const triangles=!!f?.length,n=triangles?24576:Math.min(24576,p.length/3);
+    const out=new Float64Array(3*n);
+    if(triangles){
+      const areas=new Float64Array(f.length/3);
+      let total=0;
+      for(let i=0;i<f.length;i+=3){
+        const a=3*f[i],b=3*f[i+1],c=3*f[i+2];
+        const u=p[b]-p[a],v=p[b+1]-p[a+1],w=p[b+2]-p[a+2];
+        const d=p[c]-p[a],e=p[c+1]-p[a+1],g=p[c+2]-p[a+2];
+        total+=Math.hypot(v*g-w*e,w*d-u*g,u*e-v*d);
+        areas[i/3]=total;
+      }
+      if(!total)throw Error('Symmetry needs a mesh with nonzero surface area.');
+      for(let j=0,i=0;j<n;j++){
+        const t=(j+random())*total/n;
+        while(i<areas.length-1&&areas[i]<=t)i++;
+        const a=3*f[3*i],b=3*f[3*i+1],c=3*f[3*i+2];
+        let u=random(),v=random();
+        if(u+v>1){u=1-u;v=1-v}
+        for(let k=0;k<3;k++)out[3*j+k]=(1-u-v)*p[a+k]+u*p[b+k]+v*p[c+k];
+      }
+    }else{
+      for(let j=0;j<n;j++){
+        const i=3*Math.floor((j+random())*p.length/(3*n));
+        for(let k=0;k<3;k++)out[3*j+k]=p[i+k];
+      }
+    }
+    for(let i=n-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));
+      for(let k=0;k<3;k++){
+        const t=out[i*3+k];out[i*3+k]=out[j*3+k];out[j*3+k]=t;
+      }
+    }
+    return out;
+  }
+
+  // Match samples with similar projected coordinates. A pair votes for the
+  // midpoint along the search axis. Peaks can recover a center shifted far
+  // from the box center after a break. Quantiles give additional starts.
+  function seeds(q,sorted,k,tol,span) {
+    const u=(k+1)%3,v=(k+2)%3,n=q.length/3;
+    const cell=Math.max(span[u],span[v])/80,ax=sorted[k],width=span[k];
+    if(!cell || width<2*tol)return [];
+    const step=Math.max(width/900,tol*.22);
+    const bins=new Map(),votes=new Map(),starts=[];
+    for(let i=0;i<q.length;i+=3){
+      const tag=Math.floor((q[i+u]-sorted[u][n>>1])/cell)+'/'+Math.floor((q[i+v]-sorted[v][n>>1])/cell);
+      let row=bins.get(tag);
+      if(!row)bins.set(tag,row=[]);
+      const a=q[i+k];
+      for(const b of row){
+        if(Math.abs(a-b)<.08*width)continue;
+        const mid=(a+b)*.5,key=Math.round((mid-ax[n>>1])/step);
+        let vote=votes.get(key);
+        if(!vote)votes.set(key,vote={count:0,sum:0});
+        vote.count++;vote.sum+=mid;
+      }
+      if(row.length<12)row.push(a);
+    }
+    function add(x){
+      if(x>ax[0]&&x<ax[n-1]&&!starts.some(t=>Math.abs(t-x)<step*.6))starts.push(x);
+    }
+    for(const vote of [...votes.values()].sort((a,b)=>b.count-a.count)){
+      add(vote.sum/vote.count);
+      if(starts.length===6)break;
+    }
+    for(const fraction of [0,.005,.03,.15,.3,.45]){
+      const i=Math.floor(n*fraction);add((ax[i]+ax[n-1-i])/2);
+    }
+    return starts;
+  }
+
+  function estimate(mesh,tree,q,sorted,span,k,tol){
+    const starts=seeds(q,sorted,k,tol,span);
+    if(!starts.length)return null;
+    const {p,f}=mesh,u=(k+1)%3,v=(k+2)%3;
+    const gate=Math.max(tol,span[k]*.01);
+    // Exclude the center strip so a point cannot validate its own reflection.
+    // Require opposite-side support even during the wider initial search.
+    function measure(offset,radius,count,details=false){
+      const size=Math.min(count,q.length/3),r2=radius*radius;
+      let n=0,hits=0,left=0,right=0,sum=0,support=0,H=0,G=0;
+      const reach=details?[]:null;
+      for(let i=0;i<3*size;i+=3){
+        const s=q[i+k]-offset;
+        if(Math.abs(s)<=tol*.5)continue;
+        n++;
+        const x=offset-s;
+        const a=tree.nearest(k===0?x:q[i],k===1?x:q[i+1],k===2?x:q[i+2],r2);
+        if(!a)continue;
+        const dest=k===0?a.x:k===1?a.y:a.z;
+        if((dest-offset)*s>=0)continue;
+        if(s<0)left++;else right++;
+        hits++;
+        if(details)reach.push(Math.abs(s));
+        sum+=a.d2;
+        // Tukey weights reduce the influence of unmatched or damaged surfaces.
+        const w=(1-a.d2/r2)**2;
+        support+=w;
+        // Gauss-Newton step for the 1-D displacement of the reflection.
+        // For triangles, use the squared component of the target normal.
+        let sensitivity=1;
+        if(a.face>=0){
+          const j=3*a.face,l=3*f[j],m=3*f[j+1],h=3*f[j+2];
+          const b=p[m+k]-p[l+k],c=p[m+u]-p[l+u],d=p[m+v]-p[l+v];
+          const e=p[h+k]-p[l+k],g=p[h+u]-p[l+u],r=p[h+v]-p[l+v];
+          const nx=c*r-d*g,ny=d*e-b*r,nz=b*g-c*e;
+          const area=nx*nx+ny*ny+nz*nz;
+          if(area>0)sensitivity=nx*nx/area;
+        }
+        H+=w*sensitivity;
+        G+=w*(dest-x);
+      }
+      // Score is reported at the requested tolerance. Rank penalizes broad
+      // residuals and candidates that hide most samples on the center strip.
+      const score=hits/(n||1),rms=hits?Math.sqrt(sum/hits):Infinity;
+      const rank=(support*.65+hits*.35)/size;
+      const shift=H>1e-10?Math.max(-radius*.4,Math.min(radius*.4,.5*G/H)):0;
+      // An otherwise excellent match on a thin local section can be poor
+      // evidence for the whole part. Test the span of the supported region.
+      let coverage=0;
+      if(details&&hits){
+        reach.sort((a,b)=>a-b);
+        coverage=Math.min(1,2*reach[Math.floor((hits-1)*.98)]/span[k]);
+      }
+      return {axis:k,offset,hits,score,n,rms,rank,shift,left,right,coverage};
+    }
+    function refine(start,radius,count,steps){
+      let x=start;
+      for(let j=0;j<steps;j++){
+        const current=measure(x,radius,count);
+        if(Math.abs(current.shift)<radius*1e-7)break;
+        x+=current.shift;
+      }
+      return x;
+    }
+    const initial=starts.map(x=>measure(x,gate,960)).sort((a,b)=>b.rank-a.rank);
+    const ranked=[];
+    for(const item of initial.slice(0,4)){
+      const x=refine(item.offset,gate,1536,4);
+      const y=refine(x,tol,2048,4);
+      const res=measure(y,tol,3072);
+      if(res.left&&res.right&&res.hits>=4)ranked.push(res);
+    }
+    if(!ranked.length)return null;
+    ranked.sort((a,b)=>b.rank-a.rank);
+    let x=refine(ranked[0].offset,tol,8192,5);
+    let result=measure(x,tol,12288,true);
+    if(!result.left||!result.right||result.hits<4||result.score<.02)return null;
+    // On a partial scan a very tight fit can drift towards one unusually
+    // smooth patch. Favor the wider consensus only if the strict support
+    // is essentially unchanged. The displayed test always uses tol.
+    if(gate>tol && result.score<.90 && result.rms>.20*tol){
+      const robust=refine(x,gate,8192,5);
+      if(Math.abs(robust-x)<.4*tol){
+        const check=measure(robust,tol,12288,true);
+        if(check.left && check.right && check.hits>=4 && check.score>=result.score-.02) result=check;
+      }
+    }
+    // Preserve a preexisting indexed seam when only very slightly displaced.
+    // Re-cutting microns away from it can introduce slivers.
+    const seam=new Map(),near=Math.min(tol*.012,span[k]*5e-5);
+    let peak=0,snap=0;
+    for(let j=k;j<p.length;j+=3)if(Math.abs(p[j]-result.offset)<=near){
+      const n=(seam.get(p[j])||0)+1;
+      seam.set(p[j],n);
+      if(n>peak){snap=p[j];peak=n}
+    }
+    if(peak>=3){
+      const check=measure(snap,tol,12288,true);
+      if(check.left && check.right && check.hits>=4 && check.score>=result.score-.001) result=check;
+    }
+    result.multiple=ranked.some(t=>Math.abs(t.offset-result.offset)>tol&&t.rank>result.rank-.04);
+    result.rank*=.6+.4*result.coverage;
+    return result;
+  }
+
+  function find(mesh,{axis=-1,tol=.5,prefer=0}={}){
+    if(![-1,0,1,2].includes(axis))throw Error('Select X, Y, Z or all axes.');
+    if(!Number.isFinite(tol)||tol<=0)throw Error('Set a positive symmetry tolerance in mm.');
+    if(!mesh?.p||mesh.p.length<18)throw Error('Too few samples to find a mirror plane.');
+    const tree=Surface.build(mesh),q=sample(mesh),n=q.length/3;
+    const sorted=[0,1,2].map(k=>Float64Array.from({length:n},(_,j)=>q[3*j+k]).sort());
+    const trim=Math.floor(n*.005);
+    const span=sorted.map(a=>a[n-1-trim]-a[trim]);
+    const choices=(axis<0?[0,1,2]:[axis]).map(k=>estimate(mesh,tree,q,sorted,span,k,tol)).filter(Boolean);
+    if(!choices.length)throw Error('No opposing matches. Align the part to XYZ, check the tolerance or pick a midpoint.');
+    choices.sort((a,b)=>b.rank-a.rank);
+    const best=choices.find(t=>t.axis===prefer&&t.rank>=choices[0].rank-.015)||choices[0];
+    const other=choices.filter(t=>t!==best);
+    const warnings=[];
+    if(best.score<.45||Math.min(best.left,best.right)<.10*best.n||best.n<.5*Math.min(n,12288))
+      warnings.push('Limited matching surface. Check both sides or pick a midpoint.');
+    if(best.coverage<.75)warnings.push('Matches cover only part of the span. Check the ends.');
+    if(other.some(t=>t.rank>best.rank-.06 || Math.abs(t.score-best.score)<.05))
+      warnings.push('Several axes fit similarly. Verify the intended mirror direction.');
+    if(best.multiple)warnings.push('Several offsets fit similarly. Verify the seam.');
+    const summary=({axis,offset,score,hits,n,rms,coverage})=>({axis,offset,score,hits,n,rms,coverage});
+    return {...summary(best),ambiguous:warnings.length>0,warning:warnings.join(' '),alternatives:other.map(summary),kind:tree.kind,tol};
+  }
+  return {find};
+})();
+
+// Denoise indexed surfaces using a normal-constrained, two-step Laplacian.
+// The forward and reverse weights are equal. Freezing the normals and the
+// graph over the two steps cancels first-order curvature shrinkage.
+// No vertex welding, remeshing, automatic seam repair or scale correction.
+const Smooth = (() => {
+  'use strict';
+  const next = e => e%3===2 ? e-2 : e+1;
+
+  // Store area vectors, before normalization, for later orientation checks.
+  function faces(p,f,vectors,normals) {
+    if (normals) normals.fill(0);
+    for (let j=0;j<f.length;j+=3) {
+      const a=3*f[j], b=3*f[j+1], c=3*f[j+2];
+      const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+      const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+      const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx;
+      if(vectors){vectors[j]=x; vectors[j+1]=y; vectors[j+2]=z}
+      if(normals)for(let k=j;k<j+3;k++) {
+        const i=3*f[k];
+        normals[i]+=x; normals[i+1]+=y; normals[i+2]+=z;
+      }
+    }
+    if(normals)for(let i=0;i<p.length;i+=3) {
+      const s=Math.sqrt(normals[i]**2+normals[i+1]**2+normals[i+2]**2);
+      if(s>0) {normals[i]/=s;normals[i+1]/=s;normals[i+2]/=s}
+    }
+  }
+
+  // Every unlocked vertex must have one closed, consistently wound fan.
+  // Pin both endpoints of every sharp, open, or multiply incident edge.
+  function protectedVertices(n,f,face,angle) {
+    const locked=new Uint8Array(n), first=new Uint32Array(n), degree=new Uint32Array(n);
+    const size=2**Math.ceil(Math.log2(f.length*4/3)), mask=size-1;
+    if(size>0x40000000)throw Error('Too many triangles for edge protection.');
+    const map=new Int32Array(size), twin=new Uint32Array(f.length);
+    const cos=Math.cos(angle*Math.PI/180);
+    for(let j=0;j<f.length;j+=3) {
+      const x=face[j],y=face[j+1],z=face[j+2], d=x*x+y*y+z*z;
+      if(!d){locked[f[j]]=locked[f[j+1]]=locked[f[j+2]]=1; continue}
+      for(let e=j;e<j+3;e++){
+        const i=f[e],k=f[next(e)];
+        degree[i]++; first[i]=e;
+        let h=Math.imul(Math.min(i,k),0x9e3779b1)^Math.imul(Math.max(i,k),0x85ebca77);
+        h=Math.imul(h^(h>>>16),0x7feb352d);
+        let slot=(h^(h>>>15))&mask;
+        for(;;slot=(slot+1)&mask){
+          const entry=map[slot];
+          if(!entry){map[slot]=e+1;break}
+          const other=Math.abs(entry)-1,a=f[other],b=f[next(other)];
+          if(!((a===i&&b===k)||(a===k&&b===i)))continue;
+          if(entry<0 || a===i){locked[i]=locked[k]=1;break}
+          map[slot]=-entry;
+          const r=other-other%3,u=face[r],v=face[r+1],w=face[r+2];
+          if((u*x+v*y+w*z)<=cos*Math.sqrt(d)*Math.sqrt(u*u+v*v+w*w))
+            locked[i]=locked[k]=1;
+          twin[other]=e+1; twin[e]=other+1;
+          break;
+        }
+      }
+    }
+    for(let e=0;e<f.length;e++)if(!twin[e])locked[f[e]]=locked[f[next(e)]]=1;
+    for(let i=0;i<n;i++)if(!locked[i]){
+      // A bow-tie vertex can have two disjoint fans, even with paired edges.
+      let e=first[i],count=0;
+      while(count<degree[i]) {
+        e=next(twin[e]-1);count++;
+        if(e===first[i])break;
+      }
+      if(degree[i]<3||count!==degree[i]||e!==first[i])locked[i]=1;
+    }
+    return locked;
+  }
+
+  function protectTurns(p,q,f,initial,rejected) {
+    // Keep the signed projected area of every valid triangle above 10%
+    // of its input area. Roll back all vertices of a failing triangle and
+    // recheck its neighbors. Reject the pass if rollback cascades too far.
+    for(let attempt=0;attempt<12;attempt++){
+      let failed=false;
+      for(let j=0;j<f.length;j+=3){
+        const a=f[j]*3,b=f[j+1]*3,c=f[j+2]*3;
+        const ux=q[b]-q[a],uy=q[b+1]-q[a+1],uz=q[b+2]-q[a+2];
+        const vx=q[c]-q[a],vy=q[c+1]-q[a+1],vz=q[c+2]-q[a+2];
+        const x=initial[j],y=initial[j+1],z=initial[j+2];
+        if(x*(uy*vz-uz*vy)+y*(uz*vx-ux*vz)+z*(ux*vy-uy*vx) >= .1*(x*x+y*y+z*z))continue;
+        for(let k=j;k<j+3;k++){
+          const r=f[k]*3;
+          if(q[r]!==p[r]||q[r+1]!==p[r+1]||q[r+2]!==p[r+2])rejected[f[k]]=1;
+          q[r]=p[r];q[r+1]=p[r+1];q[r+2]=p[r+2];
+        }
+        failed=true;
+      }
+      if(!failed)break;
+      if(attempt===11)throw Error('Too many triangles would turn over. Reduce the movement limit.');
+    }
+  }
+
+  function run(mesh,{passes=3,angle=40,limit=.08}={}) {
+    const {p:src,f}=mesh,n=src.length/3;
+    if(!f.length)throw Error('Denoising needs a triangle mesh. Import a meshed scan.');
+    if(!n || src.length%3 || f.length%3)throw Error('Invalid triangle mesh.');
+    if(!Number.isInteger(passes)||passes<1||passes>8)throw Error('Use 1 to 8 whole smoothing passes.');
+    if(!(angle>0&&angle<180&&Number.isFinite(angle)))throw Error('Choose a crease angle between 0 and 180 degrees.');
+    if(!(limit>0&&Number.isFinite(limit)))throw Error('Enter a positive movement limit in mm.');
+    for(let k=0;k<src.length;k++)if(!Number.isFinite(src[k]))throw Error('Invalid scan coordinate.');
+    for(let k=0;k<f.length;k++)if(!Number.isInteger(f[k])||f[k]<0||f[k]>=n)throw Error('Invalid triangle index.');
+
+    const initial=new Float64Array(f.length);
+    faces(src,f,initial,null);
+    const locked=protectedVertices(n,f,initial,angle);
+    // Pin all six vertices in each existing crossing pair. The same screen
+    // after smoothing can then distinguish any increase from existing damage.
+    const crossings=Crossings.check(mesh,locked).crossings;
+    const normal=new Float64Array(src.length), minLen=new Float64Array(n);
+    const weight=new Float32Array(f.length),sum=new Float64Array(n);
+    const pull=new Float64Array(n),feedback=new Float64Array(n);
+    const limited=new Uint8Array(n),rejected=new Uint8Array(n);
+    const softness=Math.max(.001,1-Math.cos(angle*Math.PI/180));
+    let p=src.slice(),q=src.slice();
+    for(let pass=0;pass<passes;pass++){
+      faces(p,f,null,normal);
+      sum.fill(0);pull.fill(0);feedback.fill(0);minLen.fill(Infinity);
+      // One outgoing half-edge per neighbor at an unlocked vertex. Suppress
+      // influence across normal jumps, and downweight long irregular edges.
+      for(let e=0;e<f.length;e++){
+        const i=f[e];if(locked[i])continue;
+        const a=i*3,b=3*f[next(e)];
+        const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+        const d=Math.sqrt(x*x+y*y+z*z);
+        minLen[i]=Math.min(minLen[i],d);
+        const nx=normal[a],ny=normal[a+1],nz=normal[a+2];
+        const change=(1-(nx*normal[b]+ny*normal[b+1]+nz*normal[b+2]))/softness;
+        const w=weight[e]=1/(Math.max(1e-20,d)*(1+4*change*change));
+        sum[i]+=w;
+        pull[i]+=w*(x*nx+y*ny+z*nz);
+      }
+      for(let i=0;i<n;i++)if(sum[i])pull[i]/=sum[i];
+      // Equal and opposite Laplacian steps, combined before rounding. The
+      // neighbor's normal displacement is projected onto this vertex normal.
+      for(let e=0;e<f.length;e++){
+        const i=f[e];if(locked[i])continue;
+        const j=f[next(e)],a=3*i,b=3*j;
+        const cos=normal[a]*normal[b]+normal[a+1]*normal[b+1]+normal[a+2]*normal[b+2];
+        feedback[i]+=weight[e]*cos*pull[j];
+      }
+      q.set(p);
+      for(let i=0;i<n;i++){
+        if(locked[i]||!sum[i])continue;
+        const d=.3969*(pull[i]-feedback[i]/sum[i]);
+        const step=Math.sign(d)*Math.min(Math.abs(d),.24*minLen[i]);
+        const a=3*i;
+        if(!step)continue;
+        const dx=(p[a]-src[a])+step*normal[a];
+        const dy=(p[a+1]-src[a+1])+step*normal[a+1];
+        const dz=(p[a+2]-src[a+2])+step*normal[a+2];
+        const mag=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        let scale=mag>limit?limit/mag:1;
+        if(scale<1)limited[i]=1;
+        // Test the rounded output, since the mm limit applies to the actual
+        // Float32 vertices, even in large world coordinates.
+        for(let retry=0;retry<6;retry++){
+          q[a]=src[a]+dx*scale;q[a+1]=src[a+1]+dy*scale;q[a+2]=src[a+2]+dz*scale;
+          const dist=Math.hypot(q[a]-src[a],q[a+1]-src[a+1],q[a+2]-src[a+2]);
+          if(dist<=limit)break;
+          limited[i]=1;
+          scale*=Math.max(.5,1-2*(1-limit/dist)-1e-6*10**retry);
+          if(retry===5){q[a]=p[a];q[a+1]=p[a+1];q[a+2]=p[a+2]}
+        }
+      }
+      protectTurns(p,q,f,initial,rejected);
+      [p,q]=[q,p];
+    }
+    // Positive area cannot rule out two unrelated sheets running into one
+    // another. Restore participants in new crossings, then check orientation
+    // and the crossing count again. No attempt is made to fix old crossings.
+    const marks=new Uint8Array(n);
+    for(let retry=0; ;retry++){
+      marks.fill(0);
+      const count=Crossings.check({p,f},marks).crossings;
+      if(count===crossings)break;
+      if(retry>=4||count<crossings)throw Error('Denoising changed crossing pairs. Use a smaller limit.');
+      for(let i=0;i<n;i++)if(marks[i]&&!locked[i]){
+        const a=i*3;
+        if(p[a]!==src[a]||p[a+1]!==src[a+1]||p[a+2]!==src[a+2])rejected[i]=1;
+        p[a]=src[a];p[a+1]=src[a+1];p[a+2]=src[a+2];
+      }
+      protectTurns(src,p,f,initial,rejected);
+    }
+    const info={passes,angle,limit,crossings,moved:0,locked:0,limited:0,rejected:0,rms:0,max:0};
+    let d2=0;
+    for(let i=0;i<n;i++){
+      const a=i*3,d=Math.hypot(p[a]-src[a],p[a+1]-src[a+1],p[a+2]-src[a+2]);
+      if(!Number.isFinite(d)||d>limit)throw Error('Smoothing exceeded the movement budget.');
+      d2+=d*d;
+      if(d>0)info.moved++;
+      info.max=Math.max(info.max,d);info.locked+=locked[i];info.limited+=limited[i];info.rejected+=rejected[i];
+    }
+    info.rms=Math.sqrt(d2/n);
+    return {m:{p,f:f.slice()},info};
+  }
+  return {run};
+})();
+
+// Local regression of planes, parallel planes and circular cylinders.
+// Fits use the original positions throughout. Only an interior patch is edited.
+const Reconstruct = (() => {
+  'use strict';
+  const rad=Math.PI/180, tau=2*Math.PI;
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const unit=a=>{
+    const n=Math.hypot(...a);
+    if(!(n>1e-12))throw Error('Cannot estimate the surface direction. Pick a cleaner patch.');
+    return a.map(x=>x/n);
+  };
+  const pos=(p,i)=>[p[3*i],p[3*i+1],p[3*i+2]];
+  const dp=(p,i,n)=>p[3*i]*n[0]+p[3*i+1]*n[1]+p[3*i+2]*n[2];
+  const normal=(p,a,b,c,out)=>{
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],
+          u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    out[0]=y*w-z*v; out[1]=z*u-x*w; out[2]=x*v-y*u;
+  };
+
+  // Area-weighted vertex normals and a compact corner list for each vertex.
+  // Degenerate faces, creases, open and branched edges are frozen at application.
+  function topology(p,f){
+    const n=p.length/3, start=new Uint32Array(n+1), edges=new Uint32Array(f.length);
+    const norms=new Float64Array(3*n), N=[0,0,0];
+    for(let j=0;j<f.length;j+=3){
+      const a=f[j],b=f[j+1],c=f[j+2];
+      if(!(a>=0&&a<n&&b>=0&&b<n&&c>=0&&c<n&&Number.isInteger(a)&&Number.isInteger(b)&&Number.isInteger(c)))
+        throw Error('Invalid triangle indices.');
+      normal(p,3*a,3*b,3*c,N);
+      for(let k=j;k<j+3;k++){
+        const u=f[k]; start[u+1]++;
+        norms[3*u]+=N[0];norms[3*u+1]+=N[1];norms[3*u+2]+=N[2];
+      }
+    }
+    for(let i=0;i<n;i++){
+      start[i+1]+=start[i];
+      const l=Math.hypot(norms[3*i],norms[3*i+1],norms[3*i+2]);
+      if(l)for(let k=0;k<3;k++)norms[3*i+k]/=l;
+    }
+    const ptr=start.slice();
+    for(let j=0;j<f.length;j++)edges[ptr[f[j]]++]=j;
+    const queue=new Uint32Array(n), seen=new Uint32Array(n);
+    let generation=0;
+    function flood(seed,accept,depth=Infinity){
+      let len=0,end=1,ring=0;
+      queue[0]=seed;seen[seed]=++generation;
+      // Queue both directions so winding errors cannot bias the fit.
+      for(let i=0;i<end;){
+        const stop=end;
+        for(;i<stop;i++){
+          const a=queue[i];
+          if(!accept(a))continue;
+          queue[len++]=a;
+          if(ring>=depth)continue;
+          for(let j=start[a];j<start[a+1];j++){
+            const e=edges[j],k=e%3,b=f[k===2?e-2:e+1],c=f[k===0?e+2:e-1];
+            if(seen[b]!==generation){queue[end++]=b;seen[b]=generation}
+            if(seen[c]!==generation){queue[end++]=c;seen[c]=generation}
+          }
+        }
+        ring++;
+      }
+      return queue.slice(0,len);
+    }
+    return {start,edges,norms,flood};
+  }
+
+  // Jacobi rotations on the covariance, returning the least-variance normal.
+  function smallest(C,reference){
+    const A=[[C[0],C[1],C[2]],[C[1],C[3],C[4]],[C[2],C[4],C[5]]],
+          B=[[1,0,0],[0,1,0],[0,0,1]];
+    const trace=C[0]+C[3]+C[5];
+    for(let i=0;i<24;i++){
+      let a=0,b=1;
+      if(Math.abs(A[0][2])>Math.abs(A[a][b]))b=2;
+      if(Math.abs(A[1][2])>Math.abs(A[a][b])){a=1;b=2}
+      if(Math.abs(A[a][b])<=1e-14*trace)break;
+      const phi=.5*Math.atan2(2*A[a][b],A[b][b]-A[a][a]),cs=Math.cos(phi),sn=Math.sin(phi);
+      for(const m of [A,B]){
+        for(let k=0;k<3;k++){
+          const x=m[a][k],y=m[b][k];m[a][k]=cs*x-sn*y;m[b][k]=sn*x+cs*y;
+        }
+      }
+      for(let k=0;k<3;k++){
+        const x=A[k][a],y=A[k][b];A[k][a]=cs*x-sn*y;A[k][b]=sn*x+cs*y;
+      }
+    }
+    const [i,j]=[0,1,2].sort((a,b)=>A[a][a]-A[b][b]);
+    if(!(A[j][j]>trace*1e-10&&A[j][j]>A[i][i]*1.25))throw Error('Surface fit is underconstrained. Pick a wider flat area.');
+    const n=unit(B[i]);
+    return dot(n,reference)<0?n.map(x=>-x):n;
+  }
+
+  function run(mesh,{type='plane',points=[],axis=2,tol=.3,angle=25,limit=.15,reach=0}={}){
+    const {p,f}=mesh||{}, cyl=type==='fillet', pair=type==='parallel';
+    if(!p?.length||!f?.length||p.length%3||f.length%3)throw Error('Reconstruction needs an indexed triangle mesh.');
+    if(!cyl&&!pair&&type!=='plane')throw Error('Unknown reconstruction type.');
+    if(![tol,angle,limit,reach].every(Number.isFinite)||!(tol>0&&limit>0&&reach>=0&&angle>0&&angle<90))
+      throw Error('Use positive tolerance and move limit, nonnegative reach and an angle between 0° and 90°.');
+    if(!Array.isArray(points)||points.length!==(cyl?3:pair?2:1)||points.some(q=>q?.length!==3||!q.every(Number.isFinite)))
+      throw Error(cyl?'Pick the start, middle and end of the roundover.':pair?'Pick a point on each wall.':'Pick a point near the center of the face.');
+    if(cyl&&![0,1,2].includes(axis))throw Error('Choose the axis along the length of the roundover.');
+    const n=p.length/3;
+    for(let i=0;i<p.length;i++)if(!Number.isFinite(p[i]))throw Error('The scan has invalid coordinates.');
+    const {start,edges,norms,flood}=topology(p,f);
+    const seeds=points.map(q=>{
+      let best=Infinity,seed=-1;
+      for(let i=0;i<n;i++){
+        if(start[i]===start[i+1])continue;
+        const d=(p[3*i]-q[0])**2+(p[3*i+1]-q[1])**2+(p[3*i+2]-q[2])**2;
+        if(d<best){best=d;seed=i}
+      }
+      if(seed<0)throw Error('No connected surface found.');
+      return seed;
+    });
+    if(new Set(seeds).size!==seeds.length)throw Error('Choose distinct points farther apart.');
+    const gate=Math.cos(angle*rad);
+    const groups=[];
+    const info={type};
+    const U=(axis+1)%3,V=(axis+2)%3;
+    if(!cyl){
+      function growPlane(seed,q,nrm,level){
+        return flood(seed,i=>{
+          if(reach>0&&(p[3*i]-q[0])**2+(p[3*i+1]-q[1])**2+(p[3*i+2]-q[2])**2>reach*reach)return false;
+          return dp(norms,i,nrm)>=gate&&Math.abs(dp(p,i,nrm)-level)<=tol;
+        });
+      }
+      function moments(ids,nrm,level){
+        if(ids.length<6)throw Error('Too few connected samples. Pick inside the face or widen the fit band.');
+        const center=[0,0,0],C=[0,0,0,0,0,0];
+        let w=0;
+        for(const i of ids){
+          const t=(dp(p,i,nrm)-level)/tol;
+          const wt=dp(norms,i,nrm)**4/(1+4*t*t);
+          const x=p[3*i]-center[0],y=p[3*i+1]-center[1],z=p[3*i+2]-center[2];
+          const r=wt*w/(w+wt);w+=wt;
+          center[0]+=x*wt/w;center[1]+=y*wt/w;center[2]+=z*wt/w;
+          C[0]+=r*x*x;C[1]+=r*x*y;C[2]+=r*x*z;C[3]+=r*y*y;C[4]+=r*y*z;C[5]+=r*z*z;
+        }
+        return {center,C:C.map(x=>x/w)};
+      }
+      for(let k=0;k<seeds.length;k++){
+        const seed=seeds[k],q=points[k];
+        let nrm=unit(pos(norms,seed));
+        const local=flood(seed,i=>dp(norms,i,nrm)>.75,4);
+        const sum=[0,0,0];
+        for(const i of local)for(let d=0;d<3;d++)sum[d]+=norms[3*i+d];
+        nrm=unit(sum);
+        let level=dot(q,nrm),ids;
+        const initial=nrm;
+        for(let it=0;it<6;it++){
+          ids=growPlane(seed,q,nrm,level);
+          const mm=moments(ids,nrm,level);
+          nrm=smallest(mm.C,nrm);
+          if(dot(nrm,initial)<.90)throw Error('The patch is not stable enough. Choose a flatter area or reduce the reach.');
+          level=dot(nrm,mm.center);
+        }
+        groups.push({seed,q,nrm,level,ids});
+      }
+      if(pair){
+        const a=groups[0],b=groups[1],polarity=dot(a.nrm,b.nrm)<0?-1:1;
+        const mismatch=Math.acos(Math.min(1,Math.abs(dot(a.nrm,b.nrm))))/rad;
+        if(mismatch>Math.min(20,angle))throw Error('The selected walls are too far from parallel. Pick a matching pair.');
+        info.angleBefore=mismatch;
+        // Equal group weights avoid favoring the denser wall. Center each
+        // group separately so wall spacing never contributes to covariance.
+        for(let it=0;it<4;it++){
+          const A=moments(a.ids,a.nrm,a.level),B=moments(b.ids,b.nrm,b.level);
+          a.nrm=smallest(A.C.map((x,i)=>x+B.C[i]),a.nrm);
+          b.nrm=a.nrm.map(x=>x*polarity);
+          a.level=dot(a.nrm,A.center);b.level=dot(b.nrm,B.center);
+          for(const g of groups)g.ids=growPlane(g.seed,g.q,g.nrm,g.level);
+        }
+        info.spacing=Math.abs(a.level-polarity*b.level);
+        if(!(info.spacing>1e-6))throw Error('Pick two different walls with measurable separation.');
+      }
+      for(const g of groups){
+        g.ids=growPlane(g.seed,g.q,g.nrm,g.level);
+        if(g.ids.length<6)throw Error('The face left the tolerance band. Increase the tolerance or reduce reach.');
+      }
+      info.normal=groups[0].nrm;
+    }else{
+      // Circumcircle from projected picks initializes the fit. The middle
+      // point selects the intended arc and determines radial normal sign.
+      const [a,b,c]=points,x=b[U]-a[U],y=b[V]-a[V],u=c[U]-a[U],v=c[V]-a[V];
+      const den=2*(x*v-y*u);
+      if(Math.abs(den)<=1e-8*Math.hypot(x,y)*Math.hypot(u,v))throw Error('Picks project onto a line. Check the axis and spread them across the curve.');
+      let cx=a[U]+((x*x+y*y)*v-(u*u+v*v)*y)/den;
+      let cy=a[V]+((u*u+v*v)*x-(x*x+y*y)*u)/den;
+      let radius=Math.hypot(a[U]-cx,a[V]-cy);
+      const angleOf=q=>Math.atan2(q[V]-cy,q[U]-cx);
+      const side=Math.sign(den);
+      const span=(t,s)=>((t-s)*side+tau)%tau;
+      let startAngle=angleOf(a),arc=span(angleOf(c),startAngle);
+      if(!(arc>=20*rad&&arc<=285*rad&&span(angleOf(b),startAngle)<arc))
+        throw Error('Pick a wider, ordered arc around the roundover and check the axis.');
+      const seed=seeds[1],s=Math.sign((p[3*seed+U]-cx)*norms[3*seed+U]+(p[3*seed+V]-cy)*norms[3*seed+V]);
+      const r0=radius;
+      let ids;
+      for(let it=0;it<8;it++){
+        startAngle=angleOf(a);arc=span(angleOf(c),startAngle);
+        let low=Infinity,high=-Infinity;
+        ids=flood(seed,i=>{
+          if(reach>0&&Math.abs(p[3*i+axis]-b[axis])>reach)return false;
+          const dx=p[3*i+U]-cx,dy=p[3*i+V]-cy,l=Math.hypot(dx,dy);
+          if(!(l>0)||Math.abs(l-radius)>tol||s*(dx*norms[3*i+U]+dy*norms[3*i+V])<gate*l)return false;
+          const t=span(Math.atan2(dy,dx),startAngle);
+          if(t>arc)return false;
+          low=Math.min(low,t);high=Math.max(high,t);
+          return true;
+        });
+        if(ids.length<10||high-low<.55*arc||!(arc>=15*rad&&arc<=300*rad))
+          throw Error('Too little of the arc is connected. Check the axis or choose a wider, cleaner roundover.');
+        if(it===7)break;
+        // Robust Gauss-Newton update for geometric radial error. Eliminate
+        // the radius by centering the two gradient columns.
+        let W=0,X=0,Y=0,D=0,xx=0,yy=0,xy=0,xd=0,yd=0;
+        for(const i of ids){
+          const dx=p[3*i+U]-cx,dy=p[3*i+V]-cy,l=Math.hypot(dx,dy);
+          const h=dx/l,k=dy/l,d=l-radius;
+          const w=(h*norms[3*i+U]+k*norms[3*i+V])**4/(1+4*(d/tol)**2);
+          W+=w;X+=w*h;Y+=w*k;D+=w*d;
+          xx+=w*h*h;yy+=w*k*k;xy+=w*h*k;xd+=w*h*d;yd+=w*k*d;
+        }
+        xx-=X*X/W;yy-=Y*Y/W;xy-=X*Y/W;xd-=X*D/W;yd-=Y*D/W;
+        const det=xx*yy-xy*xy;
+        if(!(det>1e-9*W*W))throw Error('The arc is too shallow for a reliable radius. Spread the picks farther apart.');
+        const du=(xd*yy-yd*xy)/det,dv=(yd*xx-xd*xy)/det;
+        cx+=du;cy+=dv;radius+=(D-X*du-Y*dv)/W;
+        if(!(radius>.55*r0&&radius<1.8*r0))throw Error('Radius fit is unstable. Check the axis and arc picks.');
+      }
+      info.axis=axis; info.radius=radius;info.center=[cx,cy];info.arc=arc/rad;
+      groups.push({ids,cx,cy,s});
+    }
+
+    const label=new Uint8Array(n),lock=new Uint8Array(n),Q=p.slice();
+    for(let k=0;k<groups.length;k++)for(const i of groups[k].ids){
+      if(label[i])throw Error('The two patches overlap. Pick two separate walls.');
+      label[i]=k+1;
+    }
+    const residual=(g,P,i)=>cyl?Math.hypot(P[3*i+U]-g.cx,P[3*i+V]-g.cy)-info.radius:dp(P,i,g.nrm)-g.level;
+    const direction=(g,i)=>{
+      if(!cyl)return g.nrm;
+      const dx=p[3*i+U]-g.cx,dy=p[3*i+V]-g.cy,l=Math.hypot(dx,dy);
+      const z=[0,0,0];z[U]=dx/l;z[V]=dy/l;return z;
+    };
+    const N=[0,0,0],M=[0,0,0],guard=Math.cos(Math.max(48,Math.min(73,angle+15))*rad);
+    const marks=new Int32Array(n);
+    for(const g of groups)for(const i of g.ids){
+      const z=direction(g,i),sign=cyl?g.s:1;
+      let first=-1;
+      for(let j=start[i];j<start[i+1];j++){
+        const e=edges[j],k=e%3,b=f[k===2?e-2:e+1],c=f[k===0?e+2:e-1];
+        normal(p,3*i,3*b,3*c,N);
+        if(label[b]!==label[i]||label[c]!==label[i]||sign*dot(z,N)<=guard*Math.hypot(...N)||marks[b])lock[i]=1;
+        first=b;marks[b]=c+1;
+      }
+      // The opposite edges must form exactly one oriented cycle. This
+      // catches open borders, duplicate spokes and two fans sharing a vertex.
+      let v=first;
+      for(let j=start[i];j<start[i+1];j++){
+        const next=marks[v]-1;
+        if(next<0){lock[i]=1;break}
+        marks[v]=0;v=next;
+      }
+      if(v!==first)lock[i]=1;
+      if(lock[i])for(let j=start[i];j<start[i+1];j++){
+        const e=edges[j];marks[f[e%3===2?e-2:e+1]]=0;
+      }
+    }
+    let selected=0,before=0;
+    for(const g of groups)for(const i of g.ids){
+      const d=residual(g,p,i);
+      before+=d*d;selected++;
+      if(lock[i])continue;
+      let weight=1;
+      for(let j=start[i];j<start[i+1];j++){
+        const e=edges[j],b=f[e%3===2?e-2:e+1];
+        if(lock[b]){weight=.5;break}
+      }
+      const z=direction(g,i),cap=Math.min(limit,pair ? .24*info.spacing : Infinity);
+      const shift=Math.sign(d)*Math.min(Math.abs(d),cap)*weight;
+      for(let k=0;k<3;k++)Q[3*i+k]=p[3*i+k]-shift*z[k];
+      const moved=Math.hypot(Q[3*i]-p[3*i],Q[3*i+1]-p[3*i+1],Q[3*i+2]-p[3*i+2]);
+      if(!(moved<=cap)){
+        // Enforce the cap on the actual float32 coordinates, even at large
+        // offsets where rounding can dominate a submillimeter displacement.
+        const scale=Math.max(0,2*cap/moved-1-.00001);
+        for(let k=0;k<3;k++)Q[3*i+k]=p[3*i+k]-shift*scale*z[k];
+      }
+      if(!(Math.hypot(Q[3*i]-p[3*i],Q[3*i+1]-p[3*i+1],Q[3*i+2]-p[3*i+2])<=cap&&
+           Math.abs(residual(g,Q,i))<Math.abs(d)))for(let k=0;k<3;k++)Q[3*i+k]=p[3*i+k];
+    }
+    // Roll back moves on collapsing or strongly rotated triangles. Repeat
+    // until the final neighborhood, including restored vertices, is valid.
+    let guarded=0;
+    for(let pass=0;;pass++){
+      let changed=false;
+      for(let j=0;j<f.length;j+=3){
+        const a=f[j],b=f[j+1],c=f[j+2];
+        if(!(label[a]||label[b]||label[c]))continue;
+        normal(p,3*a,3*b,3*c,N);normal(Q,3*a,3*b,3*c,M);
+        const ratio=dot(N,M),base=dot(N,N);
+        if(ratio>=.2*base&&ratio>=.35*Math.sqrt(base*dot(M,M)))continue;
+        for(let u=j;u<j+3;u++){
+          const i=f[u];
+          if(!label[i]||lock[i])continue;
+          lock[i]=1;changed=true;guarded++;
+          for(let k=0;k<3;k++)Q[3*i+k]=p[3*i+k];
+        }
+      }
+      if(!changed)break;
+      if(pass>12)throw Error('Too many small triangles near a fold. Use a lower movement limit.');
+    }
+    let moved=0,max=0,sum=0,after=0;
+    for(const g of groups)for(const i of g.ids){
+      const shift=Math.hypot(Q[3*i]-p[3*i],Q[3*i+1]-p[3*i+1],Q[3*i+2]-p[3*i+2]);
+      if(shift){moved++;sum+=shift*shift;max=Math.max(max,shift)}
+      after+=residual(g,Q,i)**2;
+    }
+    if(!moved)throw Error('No editable deviations found. This patch may be exact, too small or bounded by sharp edges.');
+    return {m:{p:Q,f:f.slice()},info:{...info,selected,moved,guarded,max,rms:Math.sqrt(sum/moved),before:Math.sqrt(before/selected),after:Math.sqrt(after/selected)}};
+  }
+  return {run};
+})();
+
+// Intersections of the triangulated surface with an infinite world-axis line.
+// Coordinates are in mm. The caller decides which pair of hits to measure.
+// Uses Surgery.audit to flag mesh-wide edge problems, even on an even hit count.
+const Sections = (() => {
+  'use strict';
+  const E=32*Number.EPSILON;
+  // Roundoff filter in projected coordinates relative to the requested line.
+  // A zero classifies an edge or vertex contact, not a global mm tolerance.
+  function area(x,y,u,v) {
+    const a=x*v,b=y*u;
+    return Math.abs(a-b)<=E*(Math.abs(a)+Math.abs(b)) ? 0 : a-b;
+  }
+  function spans(x,y,u,v) {
+    return x*u+y*v<=E*(Math.abs(x*u)+Math.abs(y*v));
+  }
+  function line(mesh,{axis,at}={}) {
+    if(![0,1,2].includes(axis)) throw Error('Choose X, Y or Z for the section line.');
+    const u=(axis+1)%3,v=(axis+2)%3;
+    if(!at||at.length!==3||!Number.isFinite(at[u])||!Number.isFinite(at[v]))
+      throw Error('Enter the two fixed coordinates in millimeters.');
+    if(!mesh?.p?.length||!mesh?.f?.length)
+      throw Error('Line measurements require a mesh with triangles.');
+    const topology=Surgery.audit(mesh);
+    const {p,f}=mesh, X=at[u],Y=at[v],events=[];
+    let grazing=false;
+    // Always interpolate the same way on both sides of a shared mesh edge.
+    function edge(a,b,sign) {
+      if(a>b){const t=a;a=b;b=t}
+      const k=Math.abs(p[b+u]-p[a+u])>=Math.abs(p[b+v]-p[a+v])?u:v;
+      const fraction=(at[k]-p[a+k])/(p[b+k]-p[a+k]);
+      events.push({z:p[a+axis]+fraction*(p[b+axis]-p[a+axis]),sign,key:a+'/'+b});
+    }
+    for(let i=0;i<f.length;i+=3) {
+      const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3;
+      const ax=p[a+u]-X,bx=p[b+u]-X,cx=p[c+u]-X;
+      if(Math.min(ax,bx,cx)>0||Math.max(ax,bx,cx)<0)continue;
+      const ay=p[a+v]-Y,by=p[b+v]-Y,cy=p[c+v]-Y;
+      if(Math.min(ay,by,cy)>0||Math.max(ay,by,cy)<0)continue;
+      const A=area(bx,by,cx,cy), B=area(cx,cy,ax,ay), C=area(ax,ay,bx,by);
+      if(!A&&!B&&!C) {
+        // This line lies along a face, or it touches a collapsed triangle.
+        // Its intersection can be an interval. Do not invent endpoints from
+        // internal diagonals. Adjacent transverse faces supply isolated hits.
+        if(spans(ax,ay,bx,by)||spans(bx,by,cx,cy)||spans(cx,cy,ax,ay))grazing=true;
+        continue;
+      }
+      if(Math.min(A,B,C)<0&&Math.max(A,B,C)>0)continue;
+      const total=A+B+C,sign=Math.sign(total);
+      if((!A)+(!B)+(!C)===2) {
+        const j=A?a:B?b:c;
+        events.push({z:p[j+axis],sign,key:j});
+      } else if(!A)edge(b,c,sign);
+      else if(!B)edge(c,a,sign);
+      else if(!C)edge(a,b,sign);
+      else events.push({z:p[a+axis]+(B*(p[b+axis]-p[a+axis])+C*(p[c+axis]-p[a+axis]))/total,sign,key:null});
+    }
+    events.sort((a,b)=>a.z-b.z);
+    const hits=[];
+    let prev,coincident=false,sequence=false;
+    for(const e of events) {
+      if(!Number.isFinite(e.z))throw Error('Invalid intersection. Try another section position.');
+      if(prev&&Math.abs(e.z-prev.z)<=4*E*Math.max(1,Math.abs(e.z),Math.abs(prev.z))) {
+        if(e.key===null||e.key!==prev.key)coincident=true;
+        if(e.sign!==prev.sign)grazing=true;
+        continue;
+      }
+      if(prev&&e.sign===prev.sign)sequence=true;
+      hits.push(e.z===0?0:e.z);
+      prev=e;
+    }
+    const issues=[];
+    if(topology.boundary)issues.push('The mesh has open edges.');
+    if(topology.nonmanifold||topology.inconsistent)issues.push('The mesh has nonmanifold edges or winding conflicts.');
+    if(topology.degenerate)issues.push('The mesh contains degenerate triangles.');
+    if(grazing||coincident)issues.push('The line grazes an edge, lies along a face or meets coincident surfaces. Shift it slightly.');
+    if(hits.length%2||sequence)issues.push('The intersections do not form a regular sequence of crossings.');
+    const pos=Array.from(at);pos[axis]=0;
+    return {axis,at:pos,hits,topology,ambiguous:!!issues.length,
+      warning:issues.join(' ')||(!hits.length?'This line misses the mesh. Try another position.':'')};
+  }
+  return {line};
+})();
+
+// Recheck the mesh after a local fit. Compare movement at matching vertex IDs.
+// A zero count in these screens is not an accuracy or manufacturing guarantee.
+const Quality=(()=>{
+ function audit(m) {
+   const edges=Surgery.audit(m);
+   return {...edges,crossings:Crossings.check(m).crossings};
+ }
+ function check(a,result){
+   const {m,info}=result;
+   if(m.p.length!==a.p.length || m.f.length!==a.f.length)
+     throw Error('The fit unexpectedly changed connectivity.');
+   for(let i=0;i<a.f.length;i++)if(a.f[i]!==m.f[i])throw Error('Unexpected triangle edit.');
+   const values=new Float32Array(a.p.length/3);
+   let max=0,changed=0,sum=0;
+   for(let j=0,i=0;i<m.p.length;i+=3,j++){
+     const d=Math.hypot(m.p[i]-a.p[i],m.p[i+1]-a.p[i+1],m.p[i+2]-a.p[i+2]);
+     if(!Number.isFinite(d))throw Error('Invalid fit coordinates.');
+     max=Math.max(d,max);sum+=d*d;if(d>0)changed++;values[j]=d;
+   }
+   const old=audit(a),now=audit(m);
+   const worse=Object.keys(now).some(k=>now[k]>old[k]);
+   m.box=bounds(m);
+   return {m,values,info:{...info,max,changed,globalRms:Math.sqrt(sum/values.length),old,now,worse}};
+ }
+ function csv(a,opt){
+   const {values,centers,tol}=opt;
+   if(values.length*3!==a.p.length)throw Error('Refresh the deviation map first.');
+   const chunks=['sample_type,zero_based_id,x_mm,y_mm,z_mm,distance_mm,tolerance_mm,within_tolerance\r\n'];
+   for(let i=0;i<values.length;i+=8192){
+     let rows=[];
+     for(let k=i;k<Math.min(values.length,i+8192);k++)
+       rows.push(['vertex',k,a.p[3*k],a.p[3*k+1],a.p[3*k+2],values[k],tol,values[k]<=tol?1:0].join(','));
+     chunks.push(rows.join('\r\n')+'\r\n');
+   }
+   for(let i=0;i<(centers?.length||0);i+=8192){
+     const rows=[];
+     for(let k=i;k<Math.min(centers.length,i+8192);k++){
+       const u=a.f[3*k]*3,v=a.f[3*k+1]*3,w=a.f[3*k+2]*3,p=a.p;
+       rows.push(['centroid',k,(p[u]+p[v]+p[w])/3,(p[u+1]+p[v+1]+p[w+1])/3,
+         (p[u+2]+p[v+2]+p[w+2])/3,centers[k],tol,centers[k]<=tol?1:0].join(','));
+     }
+     chunks.push(rows.join('\r\n')+'\r\n');
+   }
+   return {blob:new Blob(chunks,{type:'text/csv;charset=utf-8'})};
+ }
+ return {check,audit,csv};
+})();
+
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -1697,6 +3009,17 @@ function join(a,b,voxel){
 function work({op,a,b,opt}){
   let m,info;
   switch(op){
+    case 'precision':info=Precision.fit(a,b,opt);m=transform(a,info);break;
+    case 'section':{
+      info=Sections.line(a,opt);
+      if(b?.f?.length)info.ref=Sections.line(b,opt);
+      return {info};
+    }
+    case 'smooth':return Quality.check(a,Smooth.run(a,opt));
+    case 'reconstruct':return Quality.check(a,Reconstruct.run(a,opt));
+    case 'symmetry':return {info:Symmetry.find(a,opt)};
+    case 'compare':return Surface.compare(a,b,opt);
+    case 'csv':return Quality.csv(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
@@ -1727,7 +3050,10 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
      const m=await ThreeMF.parse(e.data.opt.buf);
      m.box=bounds(m);out={m};
    }else out=work(e.data);
-   self.postMessage(out,out.m?[out.m.p.buffer,out.m.f.buffer]:[])}
+   const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
+   if(out.values)buffers.push(out.values.buffer);
+   if(out.centers)buffers.push(out.centers.buffer);
+   self.postMessage(out,buffers)}
   catch(err){self.postMessage({error:err.message||String(err)})}
  };
 }
@@ -1745,6 +3071,18 @@ function bounds(m) {
   if(!lo.concat(hi).every(Number.isFinite)) throw Error("No finite points found.");
   const size=hi.map((x,i)=>x-lo[i]),c=lo.map((x,i)=>(x+hi[i])/2);
   return {lo,hi,c,size,d:Math.max(...size,0.001)};
+}
+function transform(m,{R=[1,0,0,0,1,0,0,0,1],t=[0,0,0],flip=false}){
+  const p=new Float32Array(m.p.length),f=m.f.slice();
+  for(let i=0;i<p.length;i+=3){
+    let x=m.p[i],y=m.p[i+1],z=m.p[i+2];
+    for(let k=0;k<3;k++){
+      p[i+k]=R[3*k]*x+R[3*k+1]*y+R[3*k+2]*z+t[k];
+      if(!Number.isFinite(p[i+k])) throw Error("Transform outside numeric limits.");
+    }
+  }
+  if(flip) for(let i=0;i<f.length;i+=3){let a=f[i]; f[i]=f[i+1];f[i+1]=a}
+  return {p,f};
 }
 
 // A machined test coupon, symmetric at X=0. This is synthetic geometry in mm.
@@ -1910,6 +3248,13 @@ function corners(box){
  return Array.from({length:8},(_,j)=>box.lo.map((x,i)=>(1<<i)&j?box.hi[i]:x));
 }
 const axes=['X','Y','Z'], axcolors=['#ce494f','#16835d','#2873da'];
+// Colors are interpolated at each visible sample from the three vertex values.
+// Display saturation is independent of the statistics in the comparison panel.
+const rampColors=[[30,83,156],[18,173,164],[246,211,94],[239,130,50],[190,40,73]];
+const ramp=Array.from({length:513},(_,i)=>{
+ const t=Math.min(3,Math.floor(i/128)),u=i/128-t;
+ return rampColors[t].map((c,k)=>Math.round(c+(rampColors[t+1][k]-c)*u));
+});
 class Viewer {
  constructor(canvas){
    this.el=canvas;this.ctx=canvas.getContext('2d');this.off=document.createElement('canvas');this.grid=true;this.box=false;
@@ -1969,6 +3314,13 @@ class Viewer {
    }
    return null;
  }
+ probe(x,y){
+   if(!this.fields || !this.ss)return;
+   const a=Math.floor(x*this.ss),b=Math.floor(y*this.ss);
+   if(a<0||a>=this.off.width||b<0||b>=this.off.height)return;
+   const val=this.fields[a+this.off.width*b];
+   return Number.isFinite(val)?val:undefined;
+ }
  pan(dx,dy){this.cx=add(add(this.cx,this.u,-dx/this.scale),this.v,dy/this.scale)}
  zoom(x,y,f){
    const anchor=this.unproject(x,y);this.scale=Math.min(1e6,Math.max(.00001,this.scale*f));
@@ -2020,6 +3372,23 @@ class Viewer {
      let top=pts.reduce((a,d)=>a[1]<d[1]?a:d);
      tag(top[0],Math.max(65,top[1]-15),axes[i]+'  '+(+offset.toFixed(3))+' mm','#a34913');
    }
+   if(state.section){
+     const {axis,at,hits,idx}=state.section;
+     const coord=x=>{let a=at.slice();a[axis]=x;return a};
+     const offset=Math.max(1,b.size[axis]*.05);
+     const p=this.project(coord(b.lo[axis]-offset)),q=this.project(coord(b.hi[axis]+offset));
+     path([p,q],'#9c460b',2,[4,3]);
+     for(const t of hits) {
+       const [x,y]=this.project(coord(t));
+       c.beginPath();c.arc(x,y,4,0,2*Math.PI);c.fillStyle='#d9682b';c.fill();
+       c.lineWidth=1.75;c.strokeStyle='#fff';c.stroke();
+     }
+     if(idx>=0&&hits.length>idx+1){
+       const r=this.project(coord(hits[idx])),s=this.project(coord(hits[idx+1]));
+       path([r,s],'#ffb454',4);
+       tag((r[0]+s[0])/2,(r[1]+s[1])/2-22,(hits[idx+1]-hits[idx]).toFixed(3)+' mm','#873710');
+     }
+   }
    const markers=state.markers||[];
    let pp=markers.map(p=>this.project(p));
    if(state.connect&&pp.length>1)path(pp,'#ed9638',2);
@@ -2048,6 +3417,11 @@ class Viewer {
       this.cloudIds=null;
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
+   const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
+   if(heat){
+     if(this.fields?.length!==len)this.fields=new Float32Array(len);
+     this.fields.fill(NaN);
+   }else this.fields=null;
    z.fill(-Infinity);rgba.fill(0);
    this.cloudMeshes=state.items.map(v=>v.mesh);
    if(this.cloudMeshes.some(m=>!m.f.length)){this.cloudIds??=new Int32Array(len);this.cloudIds.fill(-1)}
@@ -2064,13 +3438,14 @@ class Viewer {
        let x=p[i]-cx[0],y=p[i+1]-cx[1],d=p[i+2]-cx[2];
        const X=(x*u[0]+y*u[1]+d*u[2])*scale+this.w*s*.5,Y=-(x*v[0]+y*v[1]+d*v[2])*scale+this.h*s*.5,Z=(x*n[0]+y*n[1]+d*n[2])*scale;
        if(!usePoints){P[i]=X;P[i+1]=Y;P[i+2]=Z;continue}
-       let col=cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
+       let col=heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
        const j=Math.floor(X),k=Math.floor(Y);
        for(let yy=Math.max(0,k-radius);yy<=Math.min(H-1,k+radius);yy++)for(let xx=Math.max(0,j-radius);xx<=Math.min(W-1,j+radius);xx++){
          if((xx-j)**2+(yy-k)**2>radius*radius)continue;
          let t=yy*W+xx;if(Z<=z[t])continue;
          z[t]=Z;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=i;
-         const shade=.86+.25*Math.tanh(Z/(b.d*scale*.4));
+         if(heat)this.fields[t]=heat[i/3];
+         const shade=heat?1:.86+.25*Math.tanh(Z/(b.d*scale*.4));
          rgba[4*t]=col[0]*shade;rgba[4*t+1]=col[1]*shade;rgba[4*t+2]=col[2]*shade;rgba[4*t+3]=255;
        }
      }
@@ -2090,6 +3465,11 @@ class Viewer {
        const col=cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
+       let q0=0,q1=0,q2=0,correction=0;
+       if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
+         // Piecewise linear field on the three subtriangles sharing the centroid.
+         if(state.heat.centers)correction=3*(state.heat.centers[i/3]-q0)-q1-q2;
+       }
        for(let y=y0;y<=y1;y++){
          let h=y+.5-B;
          for(let x=x0;x<=x1;x++){
@@ -2098,6 +3478,12 @@ class Viewer {
             let t=y*W+x,depth=C+j*Q+k*N;
             if(depth<=z[t])continue;
             z[t]=depth;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=-1;
+            if(heat){
+              const val=Math.max(0,q0+j*q1+k*q2+Math.min(j,k,1-j-k)*correction),swatch=ramp[Math.min(512,Math.round(val*unit))];
+              this.fields[t]=val;
+              const light=.8+.19*tone;
+              r=swatch[0]*light;gg=swatch[1]*light;bb=swatch[2]*light;
+            }
             let o=4*t;rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;rgba[o+3]=255;
          }
        }
@@ -2119,9 +3505,290 @@ class Viewer {
  }
 }
 
+// 1.2 surface tools. UI state is transient. Geometry references live in the undo stack.
+// A pin follows changes of coordinate system, never shape edits.
+let refTool=0,refAxis=0,refPasses=3,refAngle=40,refBand=.3,refLimit=.08,fitLimit=.15,fitAngle=25,reach=0;
+let proposal=null,refDisplay=2,comparePair=0,reverseMap=0,mapTol=.25,mapResult=null;
+let symTol=.5,suggestion=null,sectionAxis=0,lineAt=null,lineResult=null,probeTimer=0;
+const shapes=['smooth','plane','parallel','fillet'],names=['Smooth','Plane','Parallel','Fillet'];
+const pinKey=()=>which?'pinB':'pinA', reference=()=>doc[pinKey()];
+const dat=(name,val)=>`<div class="row end small"><span>${name}</span><b>${val}</b></div>`;
+const ctl=(name,id,v,unit='mm',step=.01)=>`<div class="row end"><label for="${id}" class="label">${name}</label><div style="width:126px">${field(id,v,unit,step)}</div></div>`;
+const guidedPick=()=>['','Click near the center of one flat face','Pick a point on each of the two flat walls','Pick start, middle and end across the arc'][refTool];
+function newProject(){
+  refTool=0;refAxis=0;refPasses=3;refAngle=40;refBand=.3;refLimit=.08;fitLimit=.15;fitAngle=25;reach=0;
+  sectionAxis=0;mapTol=.25;symTol=.5;distance=2;voxel=.25;tol=.3;kStd=2;
+}
+function studioReset(){
+ proposal=mapResult=suggestion=lineAt=lineResult=null;
+ refDisplay=2;reverseMap=0;comparePair=0;
+ hideProbe();
+}
+function hideProbe(){ $('probe').hidden=true;clearTimeout(probeTimer) }
+function refTransform(mesh,pose){
+ if(!mesh)return null;
+ const out=transform(mesh,pose);out.box=bounds(out);return out;
+}
+function editShape(m){
+ const obj=which?{b:m}:{a:m};
+ obj[pinKey()]=reference()||fixed();
+ return obj;
+}
+function displayHeat(){
+ if(tab==='Refine'&&proposal&&refDisplay===2)return {values:proposal.values,cap:proposal.cap,label:'Vertex movement'};
+ if(tab==='Compare'&&mapResult)return {values:mapResult.values,centers:mapResult.centers,cap:mapResult.tol*2,label:'Absolute distance'};
+ return null;
+}
+function drawLegend(){
+ const heat=displayHeat(),el=$('legend');
+ el.hidden=!heat;
+ if(!heat)return;
+ const t=heat.cap,d=t<.1?4:3;
+ el.innerHTML=`<div class="row end"><b>${heat.label}</b><span>mm</span></div><div class="spectrum"></div><div class="row end"><span>0</span><span>${fmt(t/2,d)}</span><span>≥ ${fmt(t,d)}</span></div>`;
+}
+function probe(e,x,y){
+ if(!displayHeat()||drag||pending){hideProbe();return}
+ const d=view.probe(x,y);
+ if(d==null){hideProbe();return}
+ const el=$('probe');el.hidden=false;el.textContent='≈ '+fmt(d,4)+' mm';
+ el.style.left=Math.max(6,Math.min(x+12,view.w-128))+'px';
+ el.style.top=Math.max(4,y-35)+'px';
+ clearTimeout(probeTimer);probeTimer=setTimeout(hideProbe,2200);
+}
+function symHTML(){
+ const r=suggestion;
+ return `<div class="inset stack"><h3>Find symmetry</h3>
+ ${ctl('Fit tolerance','symTol',symTol,'mm',.05)}
+ <div class="row fill">${act('symFind','Find on '+axes[axis],'pick','mini')+act('symAll','Check all axes','','mini')}</div>
+ <div id="studioResult" class="stack">${r?dat('Suggested plane',axes[r.axis]+' = '+fmt(r.offset,4)+' mm')+
+ dat('Reflected matches',pct(r.score))+
+ dat('Matched RMS',fmt(r.rms,4)+' mm')+
+ (r.warning?note(r.warning,'warn'):'')+
+ (r.alternatives.length?'Other matches '+r.alternatives.map(t=>axes[t.axis]+' '+pct(t.score)).join(' · '):'')+
+ '<p>Check the intended side. A broken part may fit better across its thickness.</p>':
+ '<p>Align to XYZ first. This sets the plane only. Choose the intact side below.</p>'}</div></div>`;
+}
+function refHTML(){
+ const m=fixed(),d=proposal?.info;
+ if(!m.f.length)return '<section>'+note('Surface tools need triangles. Open a meshed OBJ, STL, PLY or simple 3MF. Keep the original point cloud for comparison.')+'</section>';
+ if(d){
+   const label=refTool===0?'Denoise':names[refTool]+' fit';
+   const hasProblems=d.now.crossings||d.now.nonmanifold||d.now.degenerate||d.now.boundary||d.now.inconsistent||d.now.components!==1;
+   return `<section><h3>${label} preview</h3>${seg('refView',['Before','After','Motion'],refDisplay)}
+   <p>Motion shows displacement from the last edit. Hover over the map for an interpolated reading.</p>
+   ${dat('Moved vertices',count(d.changed))+dat('Maximum move',fmt(d.max,5)+' mm')+dat('RMS move · all vertices',fmt(d.globalRms,5)+' mm')}
+   ${refTool===0?dat('Locked vertices',count(d.locked)):dat('Selected vertices',count(d.selected))+dat('Fit RMS · mm',fmt(d.before,4)+' → '+fmt(d.after,4))}
+   ${d.spacing!=null?dat('Target spacing',fmt(d.spacing,4)+' mm')+dat('Original plane angle',fmt(d.angleBefore,2)+'°')+note('Check for intentional taper before making these walls parallel.','warn'):''}
+   ${d.radius!=null?dat('Target radius',fmt(d.radius,4)+' mm'):''}
+   ${dat('Crossing pairs',count(d.old.crossings)+' → '+count(d.now.crossings))}
+   ${d.worse?note('A mesh check got worse. Discard and lower the movement limit.','warn'):!d.changed?note('No vertices changed. Try a different region or angle.'):hasProblems?note('The preview still has mesh warnings. Inspect the geometry before export.','warn'):note('Edge and crossing checks passed. Compare critical dimensions before printing.','good')}
+   ${act('applyFit','Apply edit','check','primary wide',!!d.worse||!d.changed)}
+   ${refTool?act('adjustFit','Adjust with same picks','','wide'):''}${act('stop','Discard preview','','wide')}</section>`;
+ }
+ const pick=refTool>0;
+ return `<section>${seg('refTool',names,refTool)}
+ ${!pick?'<p>Reduce scan noise with normal-based smoothing. Boundary vertices and sharp edges are protected.</p>':
+ ['','<p>Fit one connected patch to a plane. Pick near the center of a face.</p>','<p>Fit two walls to a shared normal. Choose a point on each wall. Orbit between picks.</p>','<p>Fit a circular fillet along a world axis. Choose its length direction, then pick three points across the curve.</p>'][refTool]}
+ ${refTool===3?'<h3>Fillet axis</h3>'+seg('refAxis',axes,refAxis):''}
+ ${pick?(mode==='fitPick'?note(guidedPick()+'. &nbsp; <b>'+points.length+' / '+refTool+'</b>')+pickButtons():
+ act('fitPick','Pick '+(refTool===1?'a surface':refTool===2?'two walls':'an arc'),'pick','wide')):''}
+ </section><section><h3>${pick?'Surface fit':'Edge protection'}</h3>
+ ${!pick?ctl('Passes · 1 to 8','refPasses',refPasses,'×',1)+ctl('Lock edges above','refAngle',refAngle,'°',1):
+ ctl('Fit band','refBand',refBand,'mm',.05)+ctl('Normal tolerance','fitAngle',fitAngle,'°',1)+ctl(refTool===3?'Axial reach':'Local radius','reach',reach,'mm',1)}
+ ${ctl('Max movement',pick?'fitLimit':'refLimit',pick?fitLimit:refLimit)}
+ ${pick?'<p>Zero reach uses the full connected region. Start small near contact surfaces. Sharp borders stay fixed.</p>':'<p>The movement limit covers all passes combined. A larger angle lets more edges move.</p>'}
+ ${act('tryFit','Preview '+(pick?'surface fit':'smoothing'),'eye','primary wide',pick&&points.length!==refTool)}
+ </section><section><h3>Reference</h3><p>${reference()?'Compare uses the pinned geometry. Pin again there to start a new baseline.':'Applying this edit will save the current geometry as a reference for Compare.'}</p>
+ ${metrics?note(metrics,'good'):''}${reference()?act('jumpMap','Compare against reference','','wide'):''}</section>`;
+}
+function compareInputs(){
+ if(comparePair&&!doc.b)comparePair=0;
+ const left=comparePair?doc.b:fixed(),right=comparePair?doc.a:reference();
+ const labels=comparePair?['Moving','Fixed']:['Current','Pinned'];
+ return {a:reverseMap?right:left,b:reverseMap?left:right,available:!!right,labels};
+}
+function compareHTML(){
+ const {available,labels}=compareInputs();
+ const r=mapResult?.info;
+ return `<section>${doc.b?seg('comparePair',['Pinned reference','Two scans'],comparePair):''}
+ ${!comparePair?(available?note('A reference is pinned for this scan. It follows changes of pose and scale.','good'):note('Pin the current geometry before making changes. Refine and mirror repairs automatically pin the first baseline.'))+act('pin',available?'Replace reference':'Pin current geometry','pick','wide'):'<p>Align the scans in Register first. Compare measures their current positions.</p>'}
+ ${available?seg('direction',[labels[0]+' → '+labels[1],labels[1]+' → '+labels[0]],reverseMap)+
+ ctl('Tolerance','mapTol',mapTol,'mm',.05)+act('map','Measure deviation','Compare','wide primary'):''}
+ </section>${r?`<section id="studioResult"><h3>${labels[reverseMap]} → ${labels[1-reverseMap]}</h3>
+ <div class="metric"><strong>${r.within<1&&r.within>=.9995?'&gt;99.9%':pct(r.within)}</strong><span>within ${fmt(mapResult.tol,3)} mm</span></div>
+ ${dat('Beyond tolerance',count(Math.round(r.n*(1-r.within))))+dat('RMS',fmt(r.rms,4)+' mm')+dat('Median',fmt(r.p50,4)+' mm')+dat('95th percentile',fmt(r.p95,4)+' mm')+dat('Maximum',fmt(r.max,4)+' mm')+dat('Samples',count(r.n))}
+ <p>${r.centroids?'Each vertex and triangle center':'Each vertex'} has equal weight. Distances are unsigned to the nearest ${r.kind==='triangles'?'reference triangle':'reference point'}. Colors interpolate between samples.</p>
+ ${act('peak',mapResult.peak?'Hide peak marker':'Mark largest distance','pick','wide')}
+ ${mapResult.peak?note('Peak sample · mm<br>'+mapResult.peak.map((v,i)=>axes[i]+' '+fmt(v,3)).join(' &nbsp; ')+ '<br>Marker 1 can appear through the part. Orbit to check its position.'):''}
+ <div class="row fill">${act('csv','Save CSV','save','mini')+act('clearMap','Hide map','','mini')}</div></section>`:''}
+ <section><h3>Read the result</h3><p>Measure both directions to find removed material and new geometry. High values can indicate missing coverage. A close match alone cannot prove physical fit.</p></section>`;
+}
+function sectionHTML(){
+ const mesh=fixed();if(!mesh.f.length)return '';
+ if(!lineAt)lineAt=mesh.box.c.slice();
+ const result=lineResult,hits=result?.hits||[];
+ let selected='';
+ if(hits.length>1){
+  const list=hits.slice(1).map((x,i)=>act('interval-'+i,'<span>'+fmt(hits[i],3)+' → '+fmt(x,3)+'</span><b>'+fmt(x-hits[i],3)+' mm</b>','','row end mini'+(i===result.idx?' active':''))).join('');
+  let change='';
+  if(result.ref){
+    const r=result.ref,j=result.idx;
+    if(result.ambiguous||r.ambiguous||hits.length!==r.hits.length){
+      change=note('The pinned section has a different or ambiguous crossing pattern. Compare the faces manually.','warn');
+    }else if(j>=0){
+      const orig=r.hits[j+1]-r.hits[j],delta=hits[j+1]-hits[j]-orig;
+      change=dat('Pinned span '+(j+1),fmt(orig,4)+' mm')+
+        dat('Change at same index',(delta>0?'+':'')+fmt(delta,4)+' mm');
+    }
+  }
+  selected='<div class="intervals">'+list+'</div><p>Choose a span to highlight it. Check which intersections bound a gap or a wall.</p>'+change;
+ }
+ return `<section><h3>Section gauge</h3><p>Measure between surface crossings along a line. Select the direction, then set the other two coordinates.</p>
+ ${seg('lineAxis',axes,sectionAxis)}
+ ${axes.map((a,i)=>i===sectionAxis?'':ctl(a+' position','coord'+i,+lineAt[i].toFixed(6),'mm',.1)).join('')}
+ <div class="row fill">${act('pickLine','Locate line','pick','mini'+(mode==='linePick'?' active':''))}${act('section','Measure '+axes[sectionAxis],'','mini primary')}</div>
+ ${mode==='linePick'?pickButtons():''}
+ <div id="studioResult" class="stack">${result?dat('Intersections',count(hits.length))+(result.warning?note(result.warning,'warn'):'')+selected:''}</div></section>`;
+}
+
+function studioInput(id,x){
+ switch(id){
+ case 'mapTol':if(Number.isFinite(x))mapTol=x;mapResult=null;break;
+ case 'offset':case 'slider':case 'symTol':if(id==='symTol'&&Number.isFinite(x))symTol=x;suggestion=null;break;
+ case 'refPasses':refPasses=x;return;
+ case 'refAngle':refAngle=x;return;
+ case 'refLimit':refLimit=x;return;
+ case 'fitLimit':fitLimit=x;return;
+ case 'fitAngle':fitAngle=x;return;
+ case 'reach':reach=x;return;
+ case 'refBand':refBand=x;return;
+ case 'coord0':case 'coord1':case 'coord2':if(Number.isFinite(x))lineAt[+id.slice(-1)]=x;lineResult=null;break;
+ default:return;
+ }
+ // Remove old readings immediately. Keep the active numeric control and focus.
+ const results=$('studioResult');if(results)results.hidden=true;
+ updateStatus();paint();
+}
+async function buildMap(){
+ const {a,b}=compareInputs();
+ if(!a||!b)throw Error('Set a reference first.');
+ mapTol=num('mapTol',0);
+ const out=await execute('Measuring distance to reference…','compare',a,b,{tol:mapTol,centroids:true});
+ mapResult={...out,tol:mapTol,query:a};
+ refresh(true);
+}
+async function readLine(){
+ const {info}=await execute('Finding surface crossings…','section',fixed(),reference(),{axis:sectionAxis,at:lineAt});
+ lineResult={...info,idx:!info.ambiguous&&info.hits.length>=2?Math.floor(info.hits.length/2)-1:-1};
+ mode='';points=[];refresh();
+}
+async function studioAction(key,i){
+ const m=fixed();
+ switch(key){
+ case 'symFind':case 'symAll':{
+  symTol=num('symTol',0);
+  const {info:r}=await execute('Testing reflected surface samples…','symmetry',m,null,{axis:key==='symFind'?axis:-1,prefer:axis,tol:symTol});
+  clearTools();suggestion=r;axis=r.axis;offset=r.offset;
+  refresh();tell('Suggested '+axes[axis]+' plane at '+fmt(offset,4)+' mm. Verify the side to keep.');return;
+ }
+ case 'refTool':refTool=i;points=[];mode='';metrics='';break;
+ case 'refAxis':refAxis=i;points=[];mode='';break;
+ case 'fitPick':points=[];mode='fitPick';break;
+ case 'refView':refDisplay=i;break;
+ case 'tryFit':{
+   const local=!!refTool,limit=num(local?'fitLimit':'refLimit',0);
+   const params=local?{axis:refAxis,type:shapes[refTool],points,reach:num('reach',-Number.MIN_VALUE),tol:num('refBand',0),angle:num('fitAngle',0),limit}:
+        {passes:num('refPasses',0),angle:num('refAngle',0),limit};
+   if(local&&points.length!==refTool)throw Error(guidedPick());
+   if(local&&params.angle>=90)throw Error('Normal tolerance must be below 90°.');
+   const out=await execute(local?'Fitting and checking surface…':'Smoothing and checking mesh…',local?'reconstruct':'smooth',m,null,params);
+   proposal={...out,cap:limit,picks:points};points=[];mode='';refDisplay=2;preview=out.m;refresh(false,true);return;
+ }
+ case 'adjustFit':{
+   if(!proposal||!refTool)return;
+   points=proposal.picks.slice();mode='fitPick';proposal=null;preview=null;
+   refresh(false,true);return;
+ }
+ case 'applyFit':{
+   if(!proposal||proposal.info.worse||!proposal.info.changed)return;
+   const r=proposal.info;commit(editShape(proposal.m),refTool?names[refTool]+' fit applied':'Smoothed surface');
+   metrics=count(r.changed)+' vertices moved by up to '+fmt(r.max,5)+' mm. Review the deviation map.';
+   audit=r.now;refresh(false,true);tell('Edit applied. The reference is available in Compare.');return;
+ }
+ case 'jumpMap':case 'regMap':{
+   const two=key==='regMap';
+   clearTools();tab='Compare';comparePair=two?1:0;if(two)which=1;
+   refresh(true,true);await buildMap();return;
+ }
+ case 'pin':{
+   if(reference()&&reference()!==fixed()&&!confirm('Replace this scan’s pinned reference with the current geometry?'))return;
+   commit({[pinKey()]:m},'Pinned comparison reference');refresh();return;
+ }
+ case 'direction':{
+   const hadMap=!!mapResult;reverseMap=i;if(comparePair)which=i?0:1;mapResult=null;
+   refresh(true);if(hadMap)await buildMap();return;
+ }
+ case 'comparePair':comparePair=i;reverseMap=0;if(i)which=1;mapResult=null;refresh(true);return;
+ case 'map':return buildMap();
+ case 'clearMap':mapResult=null;refresh(true);return;
+ case 'peak':{
+    if(!mapResult)return;
+    if(mapResult.peak){mapResult.peak=null;break}
+    const {values,centers,query}=mapResult;
+    let best=-1,idx=0,center=false;
+    for(let j=0;j<values.length;j++)if(values[j]>best){best=values[j];idx=j}
+    for(let j=0;j<centers.length;j++)if(centers[j]>best){best=centers[j];idx=j;center=true}
+    const {p,f}=query;
+    mapResult.peak=[0,1,2].map(k=>center?
+      (p[3*f[3*idx]+k]+p[3*f[3*idx+1]+k]+p[3*f[3*idx+2]+k])/3:p[3*idx+k]);
+    refresh(true);return;
+ }
+ case 'csv':{
+   if(!mapResult)throw Error('Measure deviation first.');
+   const {query,values,centers,tol}=mapResult;
+   const {blob}=await execute('Building measurement table…','csv',query,null,{values,centers,tol});
+   const labels=compareInputs().labels;
+   downloadGeometry(blob,'Scanbench-'+labels[reverseMap]+'-to-'+labels[1-reverseMap]+'.csv');return;
+ }
+ case 'lineAxis':sectionAxis=i;lineResult=null;mode='';points=[];break;
+ case 'pickLine':points=[];mode=mode==='linePick'?'':'linePick';lineResult=null;break;
+ case 'section':for(let j=0;j<3;j++)if(j!==sectionAxis)lineAt[j]=num('coord'+j);return readLine();
+ case 'interval':if(lineResult)lineResult.idx=i;break;
+ case 'precision':{
+   distance=num('distance',0);
+   const {m:r,info:q}=await execute('Refining the moving pass…','precision',doc.b,doc.a,{distance});
+   if(q.iterations)commit({b:r,pinB:refTransform(doc.pinB,q)},'Point-to-plane refinement');
+   show=2;mode='';points=[];pairList=[[],[]];
+   regResult=(q.iterations?'':'No improving step found.<br>')+'Surface RMS '+fmt(q.before,4)+' → '+fmt(q.rms,4)+' mm<br>'+count(q.n)+' initial matches · '+pct(q.overlap)+' now within '+fmt(distance,2)+' mm.<br>Both RMS values use the same initial samples.';
+   refresh(true);return;
+ }
+ case 'squarePair':{
+   const {m:r,info}=await execute('Aligning both scans to fixed axes…','square',doc.a);
+   const obj={a:r,b:refTransform(doc.b,info),pinA:refTransform(doc.pinA,info),pinB:refTransform(doc.pinB,info)};
+   commit(obj,'Aligned pair to XYZ');metrics=orientStats(info);refresh(true);return;
+ }
+ default:return;
+ }
+ refresh();
+}
+function orientStats(info){
+ return 'Flat-face support within 6° &nbsp; <b>'+pct(info.fraction)+'</b><br>'+info.share.map((x,i)=>axes[i]+' '+pct(x)).join(' · ')+'<br>Verify the sign and order of the axes in Top and Front.';
+}
+function extraGuide(){
+ return `<h3>Precision and symmetry</h3>
+ <p>After matching the scans, use Fine surface fit on a fixed triangle mesh. Check coverage and RMS together. Use Align both for an aligned pair. Find on X estimates a mirror offset by matching reflected samples. Check all axes may favor the thinner direction. Verify the plane and retained side in Top view.</p>
+ <h3>Refine a surface</h3>
+ <p>Smooth protects sharp transitions. Plane fits a connected patch. Parallel fits two patches with a shared normal. Fillet fits a circular arc along the selected world axis. These tools move existing mesh vertices within a limit per edit. They cannot recover missing material or make a parametric solid. Review Motion, Before and After before applying.</p>
+ <h3>Check the result</h3>
+ <p>Compare can pin a reference for each scan. The first local fit, relaxation or mirror repair pins a reference automatically. Registration and coordinate changes transform the corresponding pin too. A combined model needs a new pin. Use the arrows to measure both directions. Warm colors show larger distances. Red saturates at twice the tolerance. Save CSV records the sample coordinates and absolute distances in mm.</p>
+ <p>In Inspect, choose Section gauge. Locate the line on the surface or enter the two coordinates in mm. Choose an interval between consecutive intersections to highlight it. Check that the endpoints are on the intended faces. Recheck any flagged or grazing section at a small offset.</p>`;
+}
+
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
+ Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
  undo:'M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-2',redo:'M16 4l5 5-5 5M21 9H10a6 6 0 1 0 0 12h2',
  open:'M3 18V5h6l2 3h10v3M3 19l2-8h17l-3 8H3Z',save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  close:'M6 6l12 12M6 18 18 6',box:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10',
@@ -2154,7 +3821,9 @@ function tell(s,err=false){
 const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){if(e.message!=='Canceled')tell(e.message||String(e),true)}};
 function execute(job,op,a,b,opt={}){
  if(pending)throw Error("A task is still running.");
- pending=true;$('busy').hidden=false;$('job').textContent=job;
+ pending=true;
+ for(const region of document.querySelectorAll('header,main'))region.inert=true;
+ $('busy').hidden=false;$('job').textContent=job;
  let url,w;
  return new Promise((resolve,reject)=>{
   url=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
@@ -2163,10 +3832,10 @@ function execute(job,op,a,b,opt={}){
   w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
   w.onerror=e=>reject(Error(e.message||'Worker unavailable. Open the downloaded HTML in a current desktop browser.'));
   w.postMessage({op,a,b,opt},op==='load'?[opt.buf]:[]);
- }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false});
+ }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -2175,35 +3844,42 @@ function commit(obj,history){
  clearTools();resetPlane();
 }
 function historyStep(back){
- if(preview){preview=null;refresh(true);return}
+ if(pending)return;
+ if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
- to.push(doc);doc=from.pop();clearTools();which=0;show=2;resetPlane();refresh(true);
+ to.push(doc);doc=from.pop();clearTools();if(!doc.b)which=0;show=2;resetPlane();refresh(true);
 }
 function scene(){
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
+ if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
+ if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
  const plane=tab==='Mirror'?{axis,offset,side}:null;
- return {items,plane,tint:preview?plane:null,markers:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ return {items,plane,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
+ hideProbe();
  cancelAnimationFrame(sceneFrame);sceneFrame=requestAnimationFrame(()=>view.draw(scene(),fast));
 }
 function measured(){return Math.hypot(...add(points[1],points[0],-1))}
 function updateStatus(){
+ drawLegend();
  const both=tab==='Register'&&doc.b&&show===2;
- $('title').textContent=doc.name;$('title').title=doc.name;$('badge').hidden=!doc.demo;
+ let title=doc.b&&(tab==='Register'?show===1:which===1)?doc.other:doc.name;
+ if(mapResult&&!comparePair&&reverseMap)title='Pinned · '+title;
+ $('title').textContent=title;$('title').title=title;$('badge').hidden=!doc.demo;
  $('undo').disabled=!undo.length&&!preview;$('redo').disabled=!redo.length||!!preview;
  const items=scene().items,box=extent(items.map(o=>o.mesh));
  const tot=key=>items.reduce((s,i)=>s+i.mesh[key].length/3,0);
  $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+' triangles':'Point cloud';
- $('stat').textContent=preview?'Preview only':doc.history;
+ $('stat').textContent=mapResult?'Deviation · '+count(mapResult.info.n)+' samples':preview?'Preview only':doc.history;
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
- const tips={mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
+ const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=tips[mode]||(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom');
+ $('tip').textContent=tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
  $('world').classList.toggle('pick',!!mode);
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
@@ -2215,9 +3891,9 @@ function refresh(fit=false,scroll=false){
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
- const titles={Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
- let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ const titles={Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
+ const help={Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
    content=`<section><div class="row end"><h3>Mirror axis</h3><span class="label" style="color:#9b4f1b">${planes[axis]} plane</span></div>
@@ -2227,6 +3903,7 @@ function panel(){
      <div class="row fill">${act('center','Box center','','mini') }${act('mid','Pick midpoint','pick','mini'+(mode==='mid'?' active':''))}</div>
      ${mode==='mid'?note('Click one matched feature per side. Only their '+a+' coordinates set the midpoint. '+pts+' of 2.')+pickButtons():''}
    </section>
+   ${!preview?symHTML():''}
    <section><h3>Keep side</h3>${seg('keep',['−'+a+' side','+'+a+' side'],side<0?0:1)}
     <p>Keep <b>${a} ${side<0?'≤':'≥'} <span id="keepValue">${fmt(offset,3)}</span> mm</b> and replace the opposite side.</p>
    </section><section>
@@ -2254,6 +3931,7 @@ function panel(){
  if(tab==='Align'){
    content=`<section><h3>Automatic orientation</h3>
    ${act('square','Align flat faces to XYZ','box','primary wide',!m.f.length)}
+   ${doc.b?act('squarePair','Align both to fixed axes','Align','wide',!doc.a.f.length)+'<p>Align both preserves registration. Other alignment controls affect only the selected scan.</p>':''}
    <p>For parts with perpendicular faces. Confirm the result in Top and Front. Curved parts may need datum points.</p><p>PCA places the longest direction along X and the shortest along Z. Check symmetric parts manually.</p>
    ${act('pca','Align principal axes','Align','wide')}
    <div class="row end"><label class="label" for="tolerance">Plane tolerance</label><div style="width:122px">${field('tolerance',tol,'mm',.05)}</div></div>
@@ -2271,7 +3949,7 @@ function panel(){
     content=`<section><h3>Point to point</h3>
      ${mode!=='measure'?act('measure','Measure distance','pick','wide'):pts===2?note('<b>'+fmt(measured(),3)+' mm</b><br>'+add(points[1],points[0],-1).map((n,i)=>'Δ'+axes[i]+' '+fmt(n)).join(' &nbsp; '),'good')+pickButtons()+`<label class="label" for="known">Known length for scale calibration</label><div class="row">${field('known',+measured().toFixed(3))}${act('calibrate','Rescale')}</div>`:note('Select two visible surface points. '+pts+' of 2.')+pickButtons()}
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
-    </section><section><h3>Mesh checks</h3>
+    </section>${sectionHTML()}<section><h3>Mesh checks</h3>
       ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
@@ -2279,6 +3957,8 @@ function panel(){
       ${metrics?note(metrics):''}</section>
     <section><h3>Coordinate limits · mm</h3>${axes.map((a,i)=>`<div class="row end"><b style="color:${axcolors[i]}">${a}</b><span class="mono">${fmt(b.lo[i],3)} … ${fmt(b.hi[i],3)}</span></div>`).join('')}</section>`;
  }
+ if(tab==='Refine')content=refHTML();
+ if(tab==='Compare')content=compareHTML();
  if(tab==='Register') content=registrationHTML();
  $('panel').innerHTML=top+content;
  if($('otherName'))$('otherName').textContent=doc.other;
@@ -2302,7 +3982,10 @@ function registrationHTML(){
   </section><section><h3>ICP registration</h3>
   <div class="row end"><label for="distance" class="label">Match distance</label><div style="width:121px">${field('distance',distance,'mm',.1)}</div></div>
   <div class="row fill">${act('auto','Auto align','','mini') }${act('icp','Refine in place','','primary mini')}</div>
+  ${act('precision','Fine surface fit','Refine','wide',!doc.a.f.length)}
+  <p>Fine fit uses point-to-plane matching after rough alignment. A fixed triangle mesh is required.</p>
   ${regResult?note(regResult,'good'):''}
+  ${act('regMap','View deviation map','Compare','wide')}
   <p>Auto tries different orientations. Refine uses the current pose. Inspect from several angles before merging.</p>
   </section><section><h3>Combine geometry</h3>
    <div class="row end"><label for="voxel" class="label">Voxel size</label><div style="width:121px">${field('voxel',voxel,'mm',.05)}</div></div>
@@ -2326,7 +4009,7 @@ function guide(){
  <h3>4 &nbsp; Replace the damaged half</h3>
  <p>Choose the axis perpendicular to the intended mirror plane. Use matching features on the intact center section to pick a midpoint, or type a known coordinate. Pick the side to keep, preview, then apply. A broken part’s box center can be misleading.</p>
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
- <h3>5 &nbsp; Verify</h3>
+ ${extraGuide()}<h3>Verify the mesh</h3>
  <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
@@ -2340,9 +4023,9 @@ async function loadScan(file,whichFile){
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
  if(whichFile==='base'){
-  undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
+  newProject();undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
   side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
- }else{addOther(m,file.name)}
+ }else if(addOther(m,file.name)===false)return;
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
@@ -2353,9 +4036,9 @@ function addOther(m,name){
     let u=m.p[i]-doc.a.p[i],v=m.p[i+1]-doc.a.p[i+1],w=m.p[i+2]-doc.a.p[i+2];
     if(u*u+v*v+w*w>0.000004)same=false;
   }
-  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return;
+  if(same&&!confirm('These files have the same triangle order and corresponding vertices within 0.002 mm. They may be exports of the same scan. Load the second file anyway?'))return false;
  }
- commit({b:m,other:name},'Added second scan');show=2;tab='Register';which=0;
+ commit({b:m,other:name,pinB:null},'Added second scan');show=2;tab='Register';which=0;
 }
 function downloadGeometry(blob,name){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -2382,7 +4065,8 @@ function reviewSTL(data,name){
 }
 
 function chooseExport(m,label){
- if(preview)throw Error('Apply the repair or discard its preview before exporting.');
+ if(preview)throw Error('Apply or discard the preview before exporting.');
+ if(tab==='Compare'&&mapResult&&mapResult.query!==m)throw Error('The map is showing a reference. Hide the map or switch direction before exporting.');
  const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
  dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
@@ -2410,8 +4094,10 @@ function rotate(a,deg){
 async function edit(op,opt,label,fit=true){
  let m=fixed();
  let {m:result,info}=await execute(label+'…',op,m,null,opt);
- commit(which?{b:result}:{a:result},label);
- if(op==='square')metrics= 'About '+pct(info.fraction)+' of sampled surface area is within 6° of the world axes. Verify the mirror plane independently.';
+ const obj=which?{b:result}:{a:result};
+ if(reference()&&['transform','datum','square','pca','plane'].includes(op))obj[pinKey()]=refTransform(reference(),op==='transform'?opt:info);
+ commit(obj,label);
+ if(op==='square')metrics=orientStats(info);
  if(op==='plane')metrics='Plane support '+pct(info.fraction)+' · RMS '+fmt(info.rms,3)+' mm';
  if(op==='datum')metrics='Plane RMS '+fmt(info.rms,3)+' mm';
  if(op==='clean'||op==='largest')tell(count((m.p.length-result.p.length)/3)+' vertices removed.');
@@ -2419,7 +4105,7 @@ async function edit(op,opt,label,fit=true){
 }
 function updateOffset(v){
  if(!Number.isFinite(v))throw Error('Enter a valid plane coordinate.');
- offset=v;preview=null;mode='';points=[];refresh();
+ suggestion=null;offset=v;preview=null;mode='';points=[];refresh();
 }
 function applyScale(v){
  if(!(v>0)||!Number.isFinite(v))throw Error('Enter a positive scale.');
@@ -2432,24 +4118,25 @@ async function doAction(id){
  switch(key){
   case 'demo':
    if((!doc.demo||undo.length)&&!confirm('Clear this session and load the practice bracket?'))return;
-   $('modal').close();doc=initDemo();undo=[];redo=[];clearTools();which=0;axis=0;offset=0;side=-1;tab='Mirror';view.cam('Iso');refresh(true,true);return;
+   $('modal').close();newProject();doc=initDemo();undo=[];redo=[];clearTools();which=0;axis=0;offset=0;side=-1;tab='Mirror';view.cam('Iso');refresh(true,true);return;
   case 'addFile':chooseFile('moving');return;
   case 'testPair':{
     const r=await execute('Preparing demo pair…','transform',doc.a,null,{R:rotate(2,65),t:[31,12,8]});
     addOther(r.m,'Rotated bracket');refresh(true);return;
   }
-  case 'removeB':commit({b:null,other:''},'Removed second scan');which=0;show=2;refresh(true);return;
+  case 'removeB':commit({b:null,other:'',pinB:null},'Removed second scan');which=0;show=2;refresh(true);return;
   case 'saveB':chooseExport(doc.b,'moving');return;
   case 'layer':which=i;clearTools();resetPlane();refresh(true);return;
   case 'axis':axis=i;clearTools();resetPlane();break;
-  case 'keep':side=i?1:-1;clearTools();break;
+  case 'keep':side=i?1:-1;preview=null;mode='';points=[];break;
   case 'rot':rot=i;break;
   case 'center':updateOffset(b.c[axis]);return;
   case 'measure':case 'mid':case 'inside':case 'outside':case 'datum':
+    if(key==='measure')lineResult=null;
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
-   const prev=!!preview;preview=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
+   const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }
   case 'preview':{
     const result=await execute('Clipping and reflecting…','mirror',m,null,{axis,offset,side});
@@ -2457,7 +4144,7 @@ async function doAction(id){
   }
   case 'commitMirror':{
     if(!preview)return;
-    const mesh=preview,saved=offset;commit(which?{b:mesh}:{a:mesh},'Mirror repair applied');offset=saved;
+    const mesh=preview,saved=offset;commit(editShape(mesh),'Mirror repair applied');offset=saved;
     tab='Inspect';refresh(true,true);
     if(mesh.f.length){audit=(await execute('Checking edges…','audit',mesh)).info;refresh()}
     return;
@@ -2484,7 +4171,7 @@ async function doAction(id){
   case 'largest':return edit('largest',{},'Kept largest surface');
   case 'relax':{
     const {m:r,info}=await execute('Relaxing local folds…','relax',m);
-    commit(which?{b:r}:{a:r},'Relaxed local crossings');audit=info.audit;
+    commit(editShape(r),'Relaxed local crossings');audit=info.audit;
     metrics='Moved '+count(info.changed)+' vertices, up to '+fmt(info.maximum,3)+' mm. Check contact surfaces. Undo to restore.';
     refresh();return;
   }
@@ -2500,21 +4187,24 @@ async function doAction(id){
     distance=num('distance',0);
     const opt=manual?{from:pairList[1],to:pairList[0]}:{auto:key==='auto',distance,iterations:30};
     const {m:r,info}=await execute('Registering moving scan…',manual?'pairs':'icp',doc.b,doc.a,opt);
-    commit({b:r},manual?'Landmark fit':'ICP alignment');show=2;
+    commit({b:r,pinB:refTransform(doc.pinB,info)},manual?'Landmark fit':'ICP alignment');show=2;
     regResult=(manual?'Pair RMS ':'In-range RMS ')+fmt(info.rms,3)+' mm'+(manual?'':'<br>'+pct(info.fraction)+' of samples matched within '+fmt(distance)+' mm.');
     refresh(true);return;
   }
   case 'merge':case 'join':{
     if(key==='merge')voxel=num('voxel',0);
     const {m:r}=await execute('Combining passes…','combine',doc.a,doc.b,{voxel:key==='join'?0:voxel});
-    commit({a:r,b:null,other:''},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
+    commit({a:r,b:null,other:'',pinA:null,pinB:null},key==='join'?'Joined triangle sets':'Merged point cloud');tab='Inspect';show=2;refresh(true,true);return;
   }
+  default:return studioAction(key,i);
  }
  refresh();
 }
 function pick(x,y){
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
+ if(mode==='linePick'){lineAt=hit.slice();return guard(readLine)()}
+ if(mode==='fitPick'&&points.length>=refTool)points=[];
  const list=mode==='pairs'?pairList[show]:points;
  if(mode==='measure'&&list.length===2)list.length=0;
  list.push(hit);
@@ -2523,13 +4213,14 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['Prepare','Register','Align','Mirror','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
+   if(pending)return;
    const next=e.target.closest('button')?.dataset.tab;if(!next||tab===next)return;
    if(next==='Guide'){guide();return}
-   if(preview){tell('Apply the repair or discard its preview before switching tools.');return}
-   const fit=!!doc.b&&(tab==='Register'||next==='Register');
+   if(preview){tell('Apply or discard the preview before switching tools.');return}
+   const fit=!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
    if(tab==='Register'&&doc.b)which=show===1?1:0;
    tab=next;show=2;clearTools();if(tab==='Mirror')resetPlane();refresh(fit,true);
  };
@@ -2538,14 +4229,19 @@ function setup(){
  for(let n of ['grid','box'])$(n).onclick=()=>{view[n]=!view[n];updateStatus();paint()};
  $('undo').onclick=()=>historyStep(true);$('redo').onclick=()=>historyStep(false);
  $('close').onclick=()=>$('modal').close();
- $('open').onclick=()=>chooseFile('base');
+ $('open').onclick=()=>{if(!pending)chooseFile('base')};
  $('files').onchange=guard(e=>loadScan(e.target.files[0],actionFile));
- $('export').onclick=guard(()=>{const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
+ $('export').onclick=guard(()=>{if(pending)return;const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
  for(let id of ['panel','dialogContent'])$(id).onclick=guard(e=>doAction(e.target.closest('[data-action]')?.dataset.action));
  $('panel').oninput=e=>{
-    let el=e.target,x=el.valueAsNumber;if(!Number.isFinite(x))return;
+    let el=e.target,x=el.valueAsNumber;
+    if(!Number.isFinite(x)){
+      if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
+      return;
+    }
+    studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
-      offset=x;
+      suggestion=null;offset=x;
       if(el.id==='slider')$('offset').value=+x.toPrecision(9);else $('slider').value=x;
       $('keepValue').textContent=fmt(x,3);if(preview){preview=null;updateStatus()}
       paint(true);
@@ -2576,6 +4272,7 @@ function setup(){
  }));
  const el=$('world'),sel=$('selectbox');
  const xy=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+ el.onpointerleave=hideProbe;
  el.oncontextmenu=e=>e.preventDefault();
  el.onpointerdown=e=>{
     if(pending||drag)return;
@@ -2583,7 +4280,7 @@ function setup(){
     drag={id:e.pointerId,x,y,X:x,Y:y,pan:e.shiftKey||e.button!==0,crop:(mode==='inside'||mode==='outside')&&!e.shiftKey&&!e.button,moved:false};
  };
  el.onpointermove=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
+   if(!drag){probe(e,...xy(e));return}if(drag.id!==e.pointerId)return;
    let [x,y]=xy(e),dx=x-drag.X,dy=y-drag.Y;
    if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<3)return;
    drag.moved=true;drag.X=x;drag.Y=y;
@@ -2601,7 +4298,7 @@ function setup(){
      if(Math.abs(d.X-d.x)<4||Math.abs(d.Y-d.y)<4)throw Error('Drag a larger rectangle.');
      const a=(d.x-view.w/2)/view.scale,b=(d.X-view.w/2)/view.scale,g=(view.h/2-d.y)/view.scale,h=(view.h/2-d.Y)/view.scale;
      await edit('crop',{u:view.u,v:view.v,c:view.cx,inside:mode==='inside',rect:[Math.min(a,b),Math.min(g,h),Math.max(a,b),Math.max(g,h)]},'Cropped scan');
-   }else if(!d.moved&&!d.pan)pick(...xy(e));
+   }else if(!d.moved&&!d.pan){if(displayHeat())probe(e,...xy(e));else await pick(...xy(e))}
    else{paint();updateStatus()}
  });
  el.onpointercancel=()=>{drag=null;sel.hidden=true;paint()};
