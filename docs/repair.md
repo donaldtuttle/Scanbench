@@ -36,5 +36,4 @@ Run `python build.py --test` from the project root. The [worker test](../src/tes
 
 The [example](../src/repairDemo.js) starts from a closed bracket and removes two patches on one face. The smaller rim has 12 vertices and the larger has 18. The mounting bores and slot are continuous surfaces. After both fills the model has one connected component and 6,920 triangles.
 
-For the simulated controls and viewport tests, install the optional Canvas dependency described in the [README](../README.md) and run `python build.py --canvas`. To reproduce the documentation views, run `node test-workflow.cjs --renders` from `src` after the build. The images appear in `src/tmp`.
-
+For the simulated controls and viewport tests, install the optional Canvas dependency described in the [contributor guide](../CONTRIBUTING.md#check-a-change) and run `python build.py --canvas`. To reproduce the documentation views, run `node test-workflow.cjs --renders` from `src` after the build. The images appear in `src/tmp`.

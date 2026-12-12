@@ -1,0 +1,35 @@
+# Scanbench version history
+
+[Current workshop](README.md) · [All standalone builds](versions) · [Commit history](https://github.com/donaldtuttle/Scanbench/commits/main/)
+
+Each build runs on its own. Open a build on GitHub, choose **Download raw file**, and open the saved HTML in a desktop browser. The source links preserve the code at each milestone.
+
+## [1.3](versions/Scanbench-1.3.html) · Fill holes and close a mesh
+
+Trace open rims, choose individual gaps or select them by size, and preview the new triangles. The two-hole example shows how the mesh checks change before and after filling. [Try the example](README.md#try-it-in-two-minutes).
+
+[Source at 1.3](https://github.com/donaldtuttle/Scanbench/tree/5fffaf9553609d86678b6b2b07fc73d4553f9e00) · [Changes from 1.2](https://github.com/donaldtuttle/Scanbench/compare/290bc267dd7def7a832e218d14a8946dcd138de4...5fffaf9553609d86678b6b2b07fc73d4553f9e00)
+
+## [1.2](versions/Scanbench-1.2.html) · Refine and compare surfaces
+
+Estimate a symmetry plane, refine a registration, fit flat faces or fillets, and measure sections. Compare the edited surface with a reference and save the sampled distances as CSV.
+
+[Source at 1.2](https://github.com/donaldtuttle/Scanbench/tree/290bc267dd7def7a832e218d14a8946dcd138de4) · [Changes from 1.1.1](https://github.com/donaldtuttle/Scanbench/compare/e460fc8a5689e935edd28e5f65013dfc9c8198f3...290bc267dd7def7a832e218d14a8946dcd138de4)
+
+## [1.1.1](versions/Scanbench-1.1.1.html) · Check the exported STL
+
+Reopen the encoded STL in memory and check triangle positions, winding and connectivity. Review the result before saving.
+
+[Source at 1.1.1](https://github.com/donaldtuttle/Scanbench/tree/e460fc8a5689e935edd28e5f65013dfc9c8198f3) · [Changes from 1.1](https://github.com/donaldtuttle/Scanbench/compare/a64c8d7936e106d15dd8ef31368b627bd13b958f...e460fc8a5689e935edd28e5f65013dfc9c8198f3)
+
+## [1.1](versions/Scanbench-1.1.html) · Align flat faces to XYZ
+
+Use perpendicular faces to orient mechanical parts. Open simple Revo Scan 3MF files and check for crossing triangles.
+
+[Source at 1.1](https://github.com/donaldtuttle/Scanbench/tree/a64c8d7936e106d15dd8ef31368b627bd13b958f) · [Changes from 1.0](https://github.com/donaldtuttle/Scanbench/compare/590d4c4c46e838e61dd11ea48c6aefd3dc107bbe...a64c8d7936e106d15dd8ef31368b627bd13b958f)
+
+## [1.0](versions/Scanbench-1.0.html) · Original workshop
+
+Crop a scan, register two passes, align the part, measure a span and mirror an intact side. The original unnumbered build is labeled 1.0 in this archive.
+
+[Source at 1.0](https://github.com/donaldtuttle/Scanbench/tree/590d4c4c46e838e61dd11ea48c6aefd3dc107bbe)

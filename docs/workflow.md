@@ -1,0 +1,52 @@
+# From a scan to a replacement part
+
+[Back to Scanbench](../README.md) · [Try the practice bracket](../README.md#try-it-in-two-minutes) · [Hole repair details](repair.md)
+
+## Open the offline edition
+
+Download [Scanbench.html](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) and open it in desktop Edge or Chrome. If GitHub shows the source, choose **Download raw file**. You can also [download the project ZIP](https://github.com/donaldtuttle/Scanbench/archive/refs/heads/main.zip), extract it and open the HTML at the top level.
+
+Drag to orbit, hold Shift and drag to pan, scroll to zoom and press **F** to fit the view. **Esc** cancels a preview. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. Scanbench keeps up to ten edits in memory.
+
+## Prepare the part
+
+Choose **Open scan** or drop a file onto the viewport. Scanbench interprets coordinates in millimeters. Use **Inspect → Measure distance** to check a known dimension before combining scans.
+
+| Input | What to check |
+| --- | --- |
+| STL, OBJ or PLY mesh | Use a triangle mesh for hole repair and STL export. |
+| PLY or OBJ point cloud | Align and crop the points, then reconstruct a mesh in your scanning software before filling holes. |
+| Revo Scan 3MF | Use a simple single-mesh archive in millimeters. For assemblies, transformed builds and slicer projects, export the part as STL or OBJ first. |
+
+In **Prepare**, crop away the table and loose fragments. The crop rectangle passes through the entire part. Rotate the view afterward to check for lost tabs or contact faces. **Keep largest surface** keeps the connected surface with the most triangles.
+
+## Match two passes
+
+If tracking slipped, export the clean portions as separate passes with some shared geometry. In **Register**, choose **Add moving scan**. Pick at least three widely spaced, noncollinear landmarks on **Fixed**, then pick the same landmarks in the same order on **Moving**. Choose **Fit pairs**, then **Refine in place**. Check for doubled edges around mounting holes from several views.
+
+**Join triangle sets** keeps both surfaces, including overlap. **Merge as point cloud** averages the samples in each voxel and discards the faces. Export the resulting points for meshing if you need a continuous surface.
+
+## Align and mirror
+
+1. For a part with perpendicular faces, choose **Align → Align flat faces to XYZ**. If two scans are already registered, choose **Align both to fixed axes** to keep their relative positions.
+2. Check **Top** and **Front**. For manual alignment, use **Pick datum points**. Pick the origin, a point along positive X and a third point toward positive Y on the same face.
+3. In **Mirror**, set the plane from matching features on the part. Missing material shifts the bounding-box center. Select the intact side and click **Preview repair**.
+4. Review the teal half and the seam. Choose **Apply repair** when the mounting features line up. **Reflect entire part** creates an opposite-handed copy and keeps the break.
+
+On the built-in broken bracket, keep the negative X side at 0 mm. The repaired bounding box measures **124 × 58 × 14 mm**.
+
+## Fill the remaining gaps
+
+Choose **Repair → Find holes** or **Inspect → Mesh checks → Fill holes / Close mesh**. Click an orange rim or its numbered row. The focus icon zooms to a rim. Outlines show through the part, so rotate to check the far side. The list explains why dashed rims are excluded.
+
+**Select within limit** replaces your selection using the diagonal of each rim’s XYZ bounding box. **Select eligible** includes every suitable rim. Leave intentional sheet openings unchecked. Preview the caps and check the open-edge count before applying the fill.
+
+A cap spans the existing edges. If the gap wraps around a corner or follows a curved profile, another scan may preserve its shape better. [See the repair limits](repair.md#limits).
+
+## Check the result
+
+Use **Refine** to limit movement when smoothing or fitting a face. Use **Compare** to check the edited surface against a pinned reference. In **Inspect**, check the mesh topology, wall thickness, mounting gap and other critical dimensions.
+
+Zero open edges alone cannot confirm a printable solid. Review nonmanifold edges, winding conflicts, disconnected surfaces and crossing triangles. **Export → STL** checks connectivity again after joining identical positions. Inspect the slicer layers and verify the fit against the original part.
+
+Export your work before closing the tab. The geometry files omit textures, materials and edit history.
