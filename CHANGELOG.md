@@ -4,6 +4,8 @@
 
 Each build runs on its own. Open a build on GitHub, choose **Download raw file**, and open the saved HTML in a desktop browser. The source links preserve the code at each milestone.
 
+The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
+
 ## [1.3](versions/Scanbench-1.3.html) · Fill holes and close a mesh
 
 Trace open rims, choose individual gaps or select them by size, and preview the new triangles. The two-hole example shows how the mesh checks change before and after filling. [Try the example](README.md#try-it-in-two-minutes).

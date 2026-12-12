@@ -39,4 +39,4 @@ Export before closing the tab. For a replacement part, check the critical dimens
 
 [Report an issue](https://github.com/donaldtuttle/Scanbench/issues) or [read the contributor guide](CONTRIBUTING.md) to build the offline edition and check a change.
 
-Scanbench is available under the [MIT License](LICENSE).
+Scanbench is available under the [MIT License](LICENSE). The current download includes the full notice in the HTML source just below the page title.
