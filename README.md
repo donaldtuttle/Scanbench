@@ -2,7 +2,7 @@
 
 How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on a bracket with two missing patches. Scanbench highlights the broken edges in orange and previews the new triangles in teal. The bolt holes and center slot stay open.
 
-**[Download Scanbench 1.3](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all five versions](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Download Scanbench 1.3](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all five versions](CHANGELOG.md)
 
 | Find holes · 30 open edges | Preview close mesh · 0 open edges |
 | :--- | :--- |
@@ -10,7 +10,9 @@ How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on 
 
 ## Try it in two minutes
 
-1. Open the downloaded `Scanbench.html` in desktop Chrome or Edge. The app starts in **Mirror**. Choose **Repair** and click **Try the two-hole example**.
+[Open Scanbench in your browser](https://donaldtuttle.github.io/Scanbench/) to start immediately. For offline use, download `Scanbench.html` and open it in desktop Chrome or Edge. Both options run the same app and process your scans locally.
+
+1. Switch from **Mirror** to **Repair** and choose **Try the two-hole example**.
 2. Leave **Maximum span** at 5 mm. Click **Select within limit**, then **Preview fill (1)**. The smaller gap closes and the open-edge count drops from 30 to 18.
 3. Click **Back to selection**, **Select eligible (2)**, then **Preview close mesh**. Switch between **Before** and **After**. Both gaps close with 26 new triangles and zero open edges.
 4. Click **Apply fill** to keep the repair. Press **Ctrl+Z** to bring the gaps back.
@@ -19,7 +21,7 @@ Each edge around a missing patch belongs to just one triangle. Around a mounting
 
 ## Work with your own scan
 
-Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Scanbench runs offline in one HTML file. Your geometry stays in the browser.
+Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your geometry stays in the browser.
 
 - **Register** matches two passes of the same part. **Align** squares the part to XYZ.
 - **Mirror** rebuilds a broken side from the intact half. **Repair → Find holes** lets you select individual gaps.
