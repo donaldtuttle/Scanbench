@@ -37,3 +37,10 @@ H. Fuchs, Z. M. Kedem and S. P. Uselton (1977) describe joining contours in [Opt
 [CGAL Polygon Mesh Repair](https://doc.cgal.org/latest/PMP_Mesh_repair/) by S. Loriot, M. Rouxel-Labbé and I. O. Yaz documents mesh repair methods. [shilinma/CAD_Hole_Fill](https://github.com/shilinma/CAD_Hole_Fill) provides synthetic damage cases for mechanical parts. The bracket study took no code or data from these projects and did not benchmark either tool.
 
 The offline app runs the JavaScript modules in this repository. The [contributor guide](../CONTRIBUTING.md) covers the Python build, Node.js tests and optional `@napi-rs/canvas` dependency for interface tests.
+
+## CAD import and polygon output
+
+- [Viktor Kovacs and the occt-import-js contributors](https://github.com/kovacsv/occt-import-js) provide the browser interface to [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT). The STEP reader uses the separately loaded [occt-import-js 0.0.23 npm package](https://www.npmjs.com/package/occt-import-js/v/0.0.23). Its distribution includes the library notices in `dist/license.occt-import-js.txt` and `dist/license.occt.txt`. The package identifies occt-import-js as LGPL-2.1. The Scanbench MIT notice covers Scanbench’s own code.
+- [CadQuery](https://github.com/CadQuery/cadquery) and [OCP](https://github.com/CadQuery/OCP) generated the synthetic [plate and bushing assembly](../examples/cad/fixture.step). The bracket and [two-part finish example](../examples/cad/parts-source.obj) were created for Scanbench.
+- The [MoI meshing options](https://moi3d.com/4.0/docs/moi_command_reference11.htm) inspired the choices of triangles, mixed quads and larger polygons. Scanbench implements its own [convex face grouping](../src/cad-export.js) on tessellated triangles. No MoI source code or models are included.
+- Don Tuttle proposed extending the repair workflow to CAD tessellation and independent part and finish grouping. OpenAI Codex assisted with the assembly workflow, fixture generation, implementation and testing.

@@ -76,6 +76,8 @@ function work({op,a,b,opt}){
     case 'symmetry':return {info:Symmetry.find(a,opt)};
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
+    case 'cadObj':return CadWorker.obj(opt);
+    case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
@@ -103,12 +105,20 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
  self.onmessage=async e=>{
   try{
    let out;
-   if(e.data.op==='preflight')out=await stlPreflight(e.data.a);
+   if(e.data.op==='cadStep')out=await CadWorker.step(e.data.opt);
+   else if(e.data.op==='preflight')out=await stlPreflight(e.data.a);
    else if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
      const m=await ThreeMF.parse(e.data.opt.buf);
      m.box=bounds(m);out={m};
    }else out=work(e.data);
+   if(out.m&&e.data.a?.mat&&e.data.a.normals&&['denoise','smooth','reconstruct','relax','fillHoles'].includes(e.data.op))
+     CadWorker.updateNormals(e.data.a,out.m);
    const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
+   for(const key of ['mat','patch','normals'])if(out.m?.[key])buffers.push(out.m[key].buffer);
+   for(const part of out.parts||[])for(const key of ['p','f','mat','patch','normals']){
+     if(part[key])buffers.push(part[key].buffer);
+   }
+   for(const mask of out.wires||[])buffers.push(mask.buffer);
    if(out.values)buffers.push(out.values.buffer);
    if(out.centers)buffers.push(out.centers.buffer);
    self.postMessage(out,buffers)}

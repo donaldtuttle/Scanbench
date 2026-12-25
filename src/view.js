@@ -52,7 +52,7 @@ class Viewer {
    let q=add(this.cx,this.u,(x-this.w/2)/this.scale);q=add(q,this.v,(this.h/2-y)/this.scale);
    return add(q,this.n,d/this.scale);
  }
- pick(x,y){
+ pick(x,y,part=false){
    if(!this.zbuf)return null;
    const s=this.ss,w=this.off.width,h=this.off.height;
    for(let r=0;r<=Math.ceil(5*s);r++){
@@ -65,6 +65,7 @@ class Viewer {
        if(this.zbuf[id]>best){best=this.zbuf[id];k=id;}
      }
      if(k!==undefined){
+       if(part)return this.layers[k];
        if(this.cloudIds && this.cloudIds[k]>=0){
          const m=this.cloudMeshes[this.layers[k]],offset=this.cloudIds[k];
          return Array.from(m.p.subarray(offset,offset+3));
@@ -174,7 +175,7 @@ class Viewer {
    if(this.off.width!==W||this.off.height!==H){
       this.off.width=W;this.off.height=H;
       this.image=this.off.getContext('2d').createImageData(W,H);
-      this.zbuf=new Float32Array(len);this.layers=new Uint8Array(len);
+      this.zbuf=new Float32Array(len);this.layers=new Uint16Array(len);
       this.cloudIds=null;
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
@@ -194,6 +195,8 @@ class Viewer {
      let P=new Float32Array(p.length), usePoints=!f.length||(fast&&f.length>375000);
      let inc=usePoints&&fast?3*Math.max(1,Math.floor(p.length/540000)):3;
      let radius=Math.round(s*(fast?1.1:1.45));
+     const palette=m.materials?.map(q=>q.rgb.map(v=>255*v));
+     const mask=state.items[l].mask;
      let color=moving?[226,123,44]:[82,139,182],mint=[32,176,151];
      const cut=state.tint;
      for(let i=0;i<p.length;i+=inc){
@@ -224,7 +227,7 @@ class Viewer {
        const norm=(nz>0?1:-1)/Math.sqrt(nx*nx+ny*ny+nz*nz),sx=nx*norm,sy=ny*norm,sz=nz*norm;
        const lambert=Math.min(1,Math.max(0,-.38*sx-.72*sy+.58*sz)),spec=Math.pow(Math.max(0,-.22*sx-.40*sy+.888*sz),28);
        let tone=.35+.64*lambert+.08*sz,gloss=30*spec+8*sz+9*(1-sz)**3;
-       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
+       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:palette?.[m.mat?.[i/3]]||color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        // A barycentric weight times its projected altitude is distance to
@@ -236,6 +239,11 @@ class Viewer {
          ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
          hd=area2/Math.sqrt(L*L+M*M);
          he=area2/Math.sqrt(U*U+V*V);
+         if(mask){
+           if(!mask[i+1])ha=Infinity;
+           if(!mask[i+2])hd=Infinity;
+           if(!mask[i])he=Infinity;
+         }
          ink=.75*Math.min(1,area2/(10*s*s));
        }
        let q0=0,q1=0,q2=0,correction=0;
@@ -262,7 +270,7 @@ class Viewer {
             const o=4*t;
             rgba[o+3]=255;
             if(wire){
-              const dist=Math.min((1-j-k)*ha,j*hd,k*he);
+              const dist=Math.min(ha===Infinity?Infinity:(1-j-k)*ha,hd===Infinity?Infinity:j*hd,he===Infinity?Infinity:k*he);
               if(dist<stroke){
                 const alpha=ink*Math.min(1,stroke-dist);
                 rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;

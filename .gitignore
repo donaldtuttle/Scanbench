@@ -6,8 +6,15 @@ tmp/
 scans/
 *.ply
 *.obj
+!examples/cad/parts-source.obj
 *.stl
 *.3mf
 *.bin
 .DS_Store
 Thumbs.db
+*.step
+*.stp
+*.mtl
+*.tgz
+!examples/cad/fixture.step
+!examples/cad/parts.mtl

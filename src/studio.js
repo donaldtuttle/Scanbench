@@ -11,6 +11,7 @@ const dat=(name,val)=>`<div class="row end small"><span>${name}</span><b>${val}<
 const ctl=(name,id,v,unit='mm',step=.01)=>`<div class="row end"><label for="${id}" class="label">${name}</label><div style="width:126px">${field(id,v,unit,step)}</div></div>`;
 const guidedPick=()=>['','Click near the center of one flat face','Pick a point on each of the two flat walls','Pick start, middle and end across the arc'][refTool];
 function newProject(){
+  cadReset();
   refDetail=5;refSplit=1;refWire=true;
   refTool=0;refAxis=0;refPasses=3;refAngle=40;refBand=.3;refLimit=.08;fitLimit=.15;fitAngle=25;reach=0;
   sectionAxis=0;mapTol=.25;symTol=.5;distance=2;voxel=.25;tol=.3;kStd=2;

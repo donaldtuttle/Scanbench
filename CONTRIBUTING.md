@@ -45,3 +45,27 @@ For a browser check, open the rebuilt HTML offline and run the [two-minute examp
 Open a pull request against `main` with the change and the checks you ran. Include the rebuilt `Scanbench.html` when the app changes. For interface changes, show the result using the practice geometry.
 
 The files in [versions](versions) preserve earlier builds. For a new version, archive a copy of the tested HTML under its new version number and add the milestone to the [changelog](CHANGELOG.md).
+
+## CAD tests
+
+The regular suite checks the STEP adapter with synthetic inputs. To run the real reader and the full canvas suite on macOS or Linux, use the repository root and Node.js 22+.
+
+```sh
+npm install --no-save --no-package-lock @napi-rs/canvas@0.1.100 occt-import-js@0.0.23
+SCANBENCH_OCCT=occt-import-js python3 build.py --canvas
+```
+
+In PowerShell set `$env:SCANBENCH_OCCT = "occt-import-js"` before `py -3 build.py --canvas`. The integration tests exercise the actual reader when this variable is set. Otherwise the STEP fixture test reports a skip.
+
+For the offline browser test, install Python Playwright and Chromium in a development environment. The test uses only the local HTML and the saved package.
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+npm pack occt-import-js@0.0.23 --ignore-scripts
+python3 tests/cad-browser.py occt-import-js-0.0.23.tgz
+```
+
+The optional `SCANBENCH_CHROMIUM` variable selects an existing Chromium executable. The browser test checks both desktop and phone-sized viewports, the altered-package rejection, STEP import, retessellation, isolated editing, undo, export, OBJ and MTL reimport and the absence of HTTP requests.
+
+Keep third-party binaries and private CAD data out of commits. The build embeds only the synthetic example data. The optional reader loads separately after the user chooses it. Its generated bindings require the JavaScript Function constructor in the worker. The build pins the inline app script by hash and the reader by the exact archive digest. Review both the package and its notices when changing versions.

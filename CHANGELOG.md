@@ -6,6 +6,12 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.0](versions/Scanbench-2.0.html) · CAD assemblies and polygon output
+
+Open STEP with an optional local reader or load OBJ and MTL together. Select a part to repair or refine, and preview the entire assembly as triangles, mixed quads or convex n-gons. Export OBJ and MTL together by part or by part and material. The STEP example contains a separate plate and bushing.
+
+[CAD guide](docs/cad.md) · [Examples](examples/cad) · [Browser checks](tests/cad-browser.py) · [Credits](docs/credits.md#cad-import-and-polygon-output)
+
 ## [1.5](versions/Scanbench-1.5.html) · Compare surface motion and triangle density
 
 **Refine → Try intact bracket** opens the reference part. Denoise shows vertex motion. Subdivide and Adaptive Remesh show the new edges in wireframe. Preview counts compare both triangles and vertices. Repair now checks straight runs along subdivided rims when recognizing missing walls and possible drilled openings.

@@ -1,10 +1,26 @@
 # Scanbench
 
-**By Don Tuttle** · OpenAI Codex assisted with the repair and refinement tools and tests. [Credits and references](docs/credits.md)
+**By Don Tuttle** · OpenAI Codex assisted with the CAD, repair and refinement tools and tests. [Credits and references](docs/credits.md)
 
-How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on a bracket with two missing patches. Scanbench highlights the broken edges in orange and previews the new triangles in teal. The bolt holes and center slot stay open.
+Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 1.5](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all seven versions](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all eight versions](CHANGELOG.md)
+
+## From a STEP assembly to separate render meshes
+
+In the [2.0 download](Scanbench.html), choose **CAD → Try STEP assembly**. Enable the optional reader from npm or choose a previously saved package. Click the bushing, isolate it and inspect the bore. Return to **Assembly**, choose **N-gons** and click **Preview polygon output**.
+
+![Scanbench 2.0 showing a plate with a separate bushing and polygon output counts.](docs/cad.png)
+
+The example goes from **1,568 triangles to 850 faces** with 632 quads, 34 larger polygons and 184 triangles. Choose **By part** to keep a closed part with several materials. **Part + material** creates separate meshes for each finish at export. Save the ZIP and extract the OBJ and MTL together.
+
+**Try finishes** opens two touching parts with three finishes each. The working parts stay separate and the color boundaries remain connected during repair. [See the CAD guide, test results and limits](docs/cad.md).
+
+STEP import uses [occt-import-js](https://github.com/kovacsv/occt-import-js) and [Open CASCADE Technology](https://github.com/Open-Cascade-SAS/OCCT). Models stay local. Only the optional reader requires a download. [Credits, licenses and design references](docs/credits.md#cad-import-and-polygon-output)
+
+## Repair a scanned bracket
+
+Try the bracket with two missing patches. Orange outlines mark broken edges and teal triangles show the proposed repairs. The six bolt holes and center slot stay open.
 
 | Find holes · 30 open edges | Preview close mesh · 0 open edges |
 | :--- | :--- |
@@ -35,7 +51,7 @@ For your own mesh, choose **Repair → Find holes**. Check every proposed patch 
 
 ## Compare three ways to refine a mesh
 
-Choose **Refine → Try intact bracket** in the [1.5 download](Scanbench.html). Preview each tool with its default settings. Use **Discard preview** between tests so each starts from the same mesh.
+Choose **Refine → Try intact bracket** in the [current download](Scanbench.html). Preview each tool with its default settings. Use **Discard preview** between tests so each starts from the same mesh.
 
 | Tool | Before → after | What to look for |
 | --- | ---: | --- |
@@ -56,7 +72,7 @@ with one Node.js command. These examples use simulated damage. The rescan rules 
 
 ## Work with your own scan
 
-Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your geometry stays in the browser.
+Choose **Open** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Select an OBJ and its MTL together for colors. Your geometry stays in the browser.
 
 - **Register** matches two passes of the same part. **Align** squares the part to XYZ.
 - **Mirror** rebuilds a broken side from the intact half. **Repair → Find holes** lets you select individual gaps.
@@ -66,8 +82,9 @@ Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your g
 
 ## Save a result
 
+- **CAD → Save OBJ + MTL · ZIP** preserves object names, material assignments and polygon output.
 - **Export → STL** reopens the encoded mesh in memory so you can check the result before saving.
-- **Export → PLY** saves a mesh or point cloud. **Export → OBJ** saves faces and vertices, or just the vertices of a point cloud.
+- **Export → PLY** saves a mesh or point cloud. Outside CAD, **Export → OBJ** saves faces and vertices, or just the vertices of a point cloud.
 - **Compare → Save CSV** records sampled positions and distances in millimeters.
 
 Export before closing the tab. For a replacement part, check the critical dimensions against the original and inspect the slicer layers.

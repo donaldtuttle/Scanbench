@@ -25,6 +25,11 @@ const Formats = (() => {
         }
         a[n++]=x; a[n++]=y; a[n++]=z;
       },
+      preservePrecision() {
+        if(Type===Float64Array)return;
+        Type=Float64Array;
+        a=new Type(a);
+      },
       get count() { return n/3; },
       get data() { return a; },
       finish() { return n===a.length ? a : a.slice(0,n); }
@@ -61,7 +66,13 @@ const Formats = (() => {
       if (!/^[vf](?:\s|$)/.test(line)) return;
       const parts = line.split(/\s+/);
       if (parts[0]==='v') {
-        verts.push(asciiNumber(parts[1]),asciiNumber(parts[2]),asciiNumber(parts[3]));
+        const x=asciiNumber(parts[1]),y=asciiNumber(parts[2]),z=asciiNumber(parts[3]);
+        if(Math.fround(x)!==x||Math.fround(y)!==y||Math.fround(z)!==z){
+          if(!Number.isFinite(Math.fround(x))||!Number.isFinite(Math.fround(y))||!Number.isFinite(Math.fround(z)))
+            throw Error('OBJ coordinate outside numeric limits.');
+          verts.preservePrecision();
+        }
+        verts.push(x,y,z);
       } else {
         if (parts.length<4) throw Error('Incomplete OBJ face.');
         let a,b;
