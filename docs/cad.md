@@ -4,7 +4,7 @@
 
 ## Open a STEP assembly
 
-1. Download [Scanbench 2.0](../Scanbench.html), then open it in a current desktop browser. Choose **CAD → Try STEP assembly** for the example. Choose **Open STEP or OBJ** for your own model.
+1. Open [Scanbench](https://donaldtuttle.github.io/Scanbench/) or download [the standalone HTML](../Scanbench.html). Choose **CAD → Try STEP assembly** for the example. Choose **Open STEP or OBJ** for your own model.
 2. Enable the STEP reader. **Load from npm** requests the [occt-import-js 0.0.23 package](https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz). **Choose a saved .tgz** uses a local copy instead. Keep the package compressed.
 3. Click the bushing in the viewport or select it under **Parts**. Choose **Isolate selection** for a closer view. **Repair part** and **Refine part** edit just that part. Choose **Back to assembly** to inspect the whole model.
 4. Change **Linear deflection** or **Angular deflection** and choose **Retessellate from STEP**. Lower values generally sample curves more densely. This rebuilds every part from the original STEP file and replaces mesh edits. Undo restores the previous assembly.
@@ -25,7 +25,18 @@ Choose **CAD → Try finishes** before loading a model, or select **Try two part
 
 The working mesh shares vertices across finish boundaries within a part. Splitting those boundaries before repair would expose 228 edge segments per part in the example. Once exported separately, a finish mesh can have open borders. Keep the **By part** version for later repair.
 
-To load a multi-material OBJ, select the OBJ and its accompanying MTL together. Scanbench uses object names, or group names if there are no objects. A slash in an object name separates parent and child names. Each object has its own position indices, even when the input reuses them across objects. OBJ geometry is interpreted in millimeters. MTL support covers material names and diffuse RGB. Without a supplied MTL the names remain and the preview uses fallback colors.
+## Open an OBJ and its materials
+
+In 2.0.1 you can select the OBJ and MTL together or load them one at a time.
+
+1. If you downloaded a ZIP, extract it in Files. The OBJ contains the geometry and the material names assigned to its faces. The MTL supplies colors.
+2. In Scanbench, choose **CAD → Open STEP or OBJ** and select the OBJ. You may see a single placeholder color at first.
+3. Choose **Load MTL** near the OBJ filename and select the matching MTL. If your file picker still dims it, duplicate the MTL in Files and rename the copy from `parts.mtl` to `parts.mtl.txt`. Use **Load MTL** to select that copy.
+4. Check the color swatches on each part. **Undo** restores the previous colors. Mesh edits, part selection and material boundaries stay intact.
+
+**Load MTL** matches `newmtl` names to the OBJ’s `usemtl` assignments across all parts. Only matching diffuse colors (`Kd`) change. Unmatched colors stay as they were. If no diffuse colors match, check that you have the right library and that the material names match exactly, including capitalization.
+
+Scanbench uses object names, or group names if there are no objects. A slash in an object name separates parent and child names. Each object has its own position indices, even when the input reuses them across objects. OBJ geometry is interpreted in millimeters. MTL support covers material names and diffuse RGB. Without a supplied MTL the names remain and the preview uses fallback colors.
 
 ## What the polygon options mean
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C+dRr0Vyg8uKeTsjYKC5UbwdnQPF5IIJohxiKNEHDYI=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.0 • CAD and mesh repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MALFEuF7vRHgfKJv1++4691lVxxFWVajXTJSW0cKkNA=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.0.1 • CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -188,7 +188,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -216,7 +216,7 @@ aside{overflow:hidden}
 <footer><span class="row" style="color:#007363"><span class="dot"></span>Local files</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
 <dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
 <div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
-<input hidden type="file" id="files" multiple accept=".stl,.obj,.ply,.3mf,.step,.stp,.mtl">
+<input hidden type="file" id="files" multiple>
 <script type="text/plain" id="worker">
 // Geometry-only codecs. Coordinates are kept in source units (assumed mm).
 const Formats = (() => {
@@ -3971,7 +3971,8 @@ const CadObj=(()=>{
     let name;
     lines(text,'MTL',(key,s)=>{
       if(key==='newmtl'){
-        name=label(s);colors.set(name,fallback);
+        // A newmtl without Kd must not erase a color on a later import.
+        name=label(s);colors.set(name,null);
         if(colors.size>65536)throw Error('Too many materials.');
       }else if(key==='Kd'){
         if(!name)throw Error('Kd requires a material.');
@@ -4099,7 +4100,7 @@ const CadObj=(()=>{
     if(!parts.length)throw Error('No polygon faces in OBJ.');
     return parts.map(part=>finish(part,normals));
   }
-  return {read};
+  return {read,readColors};
 })();
 
 // OBJ faces keep references to the triangle corners that form their perimeter.
@@ -4522,6 +4523,7 @@ function work({op,a,b,opt}){
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
+    case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
@@ -5858,9 +5860,11 @@ function cadPanel(){
  return `<section>
   <div class="row end"><h2>CAD &amp; polygons</h2>${a?act('cadOpen','Open','open','mini'):''}</div>
   ${a?'<p class="cadLabel">'+cadEsc(a.filename)+'</p>':
-    '<p>Keep individual parts, finish assignments and sharp edges. Choose an OBJ and its MTL together.</p>'+
+    '<p>Open an OBJ with its MTL, or open the OBJ first and choose Load MTL for colors.</p>'+
     act('cadOpen','Open STEP or OBJ','open','primary wide')+
     '<div class="row fill">'+act('cadDemo','Try STEP assembly','','mini')+act('cadColors','Try finishes','','mini')+'</div>'}
+  ${a&&!step?`<div class="row end"><span class="cadLabel">${a.mtlName?cadEsc(a.mtlName):'Optional material colors'}</span>${act('cadMtl','Load MTL','open','mini')}</div>
+   ${a.mtlName?'':'<p>If the MTL is dimmed, add .txt to a copy of its name and select the copy.</p>'}`:''}
   </section>${cadAssemblyPanel()}
   ${step?`<section><h3>STEP tessellation</h3>
    ${ctl('Linear deflection','cadDeflection',cadDeflection,'mm',.005)}
@@ -5986,10 +5990,42 @@ async function cadStepImport(source,filename,replace=false){
  const {parts}=await execute('Tessellating STEP in millimeters…','cadStep',null,null,{...params,buf:source,wasm:StepReader.engine.wasm});
  cadEnter(parts,filename,source,params,replace);
 }
+// Match names on the current meshes. Reimporting the original OBJ here would
+// silently discard edits, selections and per-face material assignments.
+async function cadLoadMtl(file){
+ const session=doc,a=session.cad;
+ if(!a||a.source)throw Error('Open an OBJ first, then choose Load MTL in CAD.');
+ if(preview)throw Error('Apply or discard the current preview first.');
+ if(file.size>16*1024**2)throw Error('Choose an MTL up to 16 MiB.');
+ const mtl=await file.text();
+ if(doc!==session||preview)throw Error('The model changed. Choose Load MTL again.');
+ const {colors}=await execute('Reading material colors…','cadMtl',null,null,{mtl});
+ if(doc!==session)throw Error('The model changed. Choose Load MTL again.');
+ const used=new Set(),matched=new Set();
+ const parts=a.parts.map(part=>{
+   const materials=part.materials.map(material=>{
+     used.add(material.name);
+     const rgb=colors.get(material.name);
+     if(!rgb)return material;
+     matched.add(material.name);
+     return {...material,rgb};
+   });
+   return {...part,materials};
+ });
+ if(!matched.size)throw Error('No matching diffuse colors. Check the OBJ material names and MTL Kd values.');
+ const history='Loaded '+count(matched.size)+' of '+count(used.size)+' material colors';
+ commit({a:parts[a.selected],cad:{...a,parts,mtlName:file.name}},history);
+ refresh();tell(history+'.'+(matched.size<used.size?' Other colors are unchanged.':''));
+}
 async function cadFiles(files,what){
  const input=Array.from(files);
  if(!input.length||pending)return;
- const mtls=input.filter(f=>/\.mtl$/i.test(f.name)),models=input.filter(f=>!mtls.includes(f));
+ if(what==='mtl'){
+   if(input.length!==1||!/\.(mtl|txt)$/i.test(input[0].name))throw Error('Choose one .mtl file or its .txt copy.');
+   return cadLoadMtl(input[0]);
+ }
+ const mtls=input.filter(f=>/\.mtl(?:\.txt)?$/i.test(f.name)),models=input.filter(f=>!mtls.includes(f));
+ if(what!=='moving'&&input.length===1&&mtls.length)return cadLoadMtl(mtls[0]);
  if(models.length!==1||mtls.length>1||mtls.length&&!/\.obj$/i.test(models[0].name))
    throw Error('Choose one model. For OBJ you can include one matching MTL file.');
  const file=models[0],name=file.name;
@@ -6009,14 +6045,15 @@ async function cadFiles(files,what){
  const mtl=mtls[0]?await mtls[0].text():'';
  const {parts,m}=await execute('Indexing OBJ parts and materials…','cadObj',null,null,{buf,name,mtl,force:what==='cad'});
  if(parts){
-   cadEnter(parts,name,null,{});
-   if(!mtl)tell('Using default colors. Choose OBJ and MTL together for diffuse colors.');
+   cadEnter(parts,name,null,{mtlName:mtl?mtls[0].name:''});
+   if(!mtl)tell('Using default colors. Choose Load MTL to add material colors.');
  }else openGeometry(m,name);
 }
 async function cadAction(key,i){
  const a=doc.cad;
  switch(key){
    case 'cadOpen':chooseFile('cad');return;
+   case 'cadMtl':chooseFile('mtl');return;
    case 'cadReader':await cadReaderDialog();refresh();return;
    case 'cadDemo':case 'cadColors':{
      const bytes=s=>new TextEncoder().encode(s).buffer;
@@ -6304,7 +6341,8 @@ function guide(){
  dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open. Save results before closing the tab. Each export creates a new file.</p>
  <h3>CAD and polygon output</h3>
  <p>Choose CAD to try the STEP assembly or the two-part OBJ. Load the verified STEP reader from npm or select its saved package for offline work. Only the reader downloads. Model data stays local.</p>
- <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes. Extract the ZIP before opening the OBJ with its companion MTL.</p>
+ <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes.</p>
+ <p>Extract the ZIP first. Open the OBJ and MTL together, or open the OBJ and choose Load MTL. If Files dims the MTL, add .txt to a copy of its name and select that copy with Load MTL. Matching material names receive diffuse colors across all parts. Undo restores the previous colors.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
  <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
@@ -6326,8 +6364,12 @@ function guide(){
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
 function chooseFile(what){
- $('files').accept=what==='cad'?'.stp,.step,.obj,.mtl':what==='moving'?'.stl,.obj,.ply,.3mf':'.stp,.step,.obj,.mtl,.stl,.ply,.3mf';
- $('files').multiple=what!=='moving';actionFile=what;$('files').value='';$('files').click()}
+ // Leave accept unset. iOS Files can disable an unfamiliar extension even
+ // when it is explicitly listed. Validate after selection in cadFiles.
+ const input=$('files');
+ input.multiple=what!=='moving'&&what!=='mtl';
+ actionFile=what;input.value='';input.click();
+}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');

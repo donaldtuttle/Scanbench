@@ -257,7 +257,8 @@ function guide(){
  dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open. Save results before closing the tab. Each export creates a new file.</p>
  <h3>CAD and polygon output</h3>
  <p>Choose CAD to try the STEP assembly or the two-part OBJ. Load the verified STEP reader from npm or select its saved package for offline work. Only the reader downloads. Model data stays local.</p>
- <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes. Extract the ZIP before opening the OBJ with its companion MTL.</p>
+ <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes.</p>
+ <p>Extract the ZIP first. Open the OBJ and MTL together, or open the OBJ and choose Load MTL. If Files dims the MTL, add .txt to a copy of its name and select that copy with Load MTL. Matching material names receive diffuse colors across all parts. Undo restores the previous colors.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
  <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
@@ -279,8 +280,12 @@ function guide(){
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
 function chooseFile(what){
- $('files').accept=what==='cad'?'.stp,.step,.obj,.mtl':what==='moving'?'.stl,.obj,.ply,.3mf':'.stp,.step,.obj,.mtl,.stl,.ply,.3mf';
- $('files').multiple=what!=='moving';actionFile=what;$('files').value='';$('files').click()}
+ // Leave accept unset. iOS Files can disable an unfamiliar extension even
+ // when it is explicitly listed. Validate after selection in cadFiles.
+ const input=$('files');
+ input.multiple=what!=='moving'&&what!=='mtl';
+ actionFile=what;input.value='';input.click();
+}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
