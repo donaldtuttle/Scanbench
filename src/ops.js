@@ -70,7 +70,8 @@ function work({op,a,b,opt}){
       if(b?.f?.length)info.ref=Sections.line(b,opt);
       return {info};
     }
-    case 'smooth':return Quality.check(a,Smooth.run(a,opt));
+    case 'subdivide':case 'adaptive':return Remesh.run(a,op,opt);
+    case 'denoise':case 'smooth':return Quality.check(a,Smooth.run(a,opt));
     case 'reconstruct':return Quality.check(a,Reconstruct.run(a,opt));
     case 'symmetry':return {info:Symmetry.find(a,opt)};
     case 'compare':return Surface.compare(a,b,opt);

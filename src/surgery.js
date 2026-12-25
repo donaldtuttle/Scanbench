@@ -155,7 +155,7 @@ const Surgery = (() => {
     return root;
   }
 
-  function topology(mesh, keepLargest, onEdge) {
+  function topology(mesh, keepLargest, onEdge, onPair) {
     validate(mesh);
     const {p,f}=mesh, report={boundary:0, nonmanifold:0, degenerate:0, components:0, inconsistent:0};
     if (!f.length) {
@@ -199,6 +199,9 @@ const Surgery = (() => {
             report.boundary--;
             state[slot]=a===u ? 4 : 2;
             if (a===u) report.inconsistent++;
+            // Remeshing uses these oppositely oriented half-edges only after
+            // the whole mesh has passed the incidence and winding checks.
+            else if(onPair) onPair(prev,e);
           } else if (state[slot]!==3) {
             report.nonmanifold++;
             if (state[slot]===4) report.inconsistent--;
@@ -321,5 +324,5 @@ const Surgery = (() => {
     return {p:out, f:new Uint32Array(0)};
   }
 
-  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null)};
+  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge,onPair)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null,typeof onPair==='function'?onPair:null)};
 })();

@@ -12,12 +12,17 @@ Don proposed testing whether a repair could keep the mounting holes and slot ope
 
 The tests exposed a limitation of counting open edges. A cap can seal a bolt hole and leave a mesh with zero open edges. The rescan guidance highlights where another view or measurement can help resolve a missing wall. Joining rims or copying a wall from the opposite bore were separate experiments. The app does not perform either operation automatically.
 
+OpenAI Codex also assisted with the Refine controls, mesh operations and [bracket measurements](refine.md). Denoise exposes Scanbench’s existing constrained smoothing. The adaptive pass uses midpoint splits and limited planar edge flips. The references below give background on these families of methods.
+
 ## Methods and references
 
 These works explain the techniques behind the tools and experiments. The links in the first column lead to Scanbench’s implementation or documentation.
 
 | Task | Background |
 | --- | --- |
+| [Denoise a surface](../src/smooth.js) | G. Taubin (1995), [A Signal Processing Approach to Fair Surface Design](https://research.ibm.com/publications/signal-processing-approach-to-fair-surface-design) |
+| [Split neighboring triangles consistently](../src/remesh.js) | W. F. Mitchell, [30 Years of Newest Vertex Bisection](https://www.nist.gov/publications/30-years-newest-vertex-bisection), a survey including red and green refinement |
+| [Improve triangle shapes](../src/remesh.js) | M. Botsch and L. Kobbelt (2004), [A Remeshing Approach to Multiresolution Modeling](https://diglib.eg.org/items/eb9aa09f-d8f7-464a-bc41-4b5ea7b8136d) |
 | [Trace mesh boundaries](../src/holes.js) | P. Liepa (2003), [Filling Holes in Meshes](https://diglib.eg.org/items/bd5c3658-4de6-4336-a7bd-0baf4f5618ac) |
 | [Triangulate a flat or nearly flat rim](../src/cap.js) | D. Eberly, [Triangulation by Ear Clipping](https://www.geometrictools.com/Documentation/TriangulationByEarClipping.pdf) |
 | [Find a plane among noisy samples](../src/orient.js) | M. A. Fischler and R. C. Bolles (1981), [Random sample consensus (RANSAC)](https://doi.org/10.1145/358669.358692) |

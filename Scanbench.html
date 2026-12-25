@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.4 • Repair and rescan</title>
+<title>Scanbench 1.5 • Refine and repair</title>
 <!--
 MIT License
 
@@ -128,6 +128,17 @@ aside{overflow:hidden}
 @media(max-width:790px){nav{justify-content:flex-start}nav button.flat{padding:4px 8px;font-size:11px;flex:1}#legend{right:8px;top:50px;width:162px;font-size:10px;padding:5px 9px}#legend .spectrum{margin:3px 0}#title{display:none}nav .grow{display:none}.segments button{font-size:12px}}
 @media(max-width:470px){nav button.flat{font-size:10px;padding:3px 6px}.bar .frame button.flat{padding:3px 4px}.frame button svg{width:16px;height:16px}.frame{padding:2px}header{padding:0 6px}#export,#open{font-size:12px;gap:3px}#tip.guided{bottom:5px;font-size:10px}.logo svg{width:28px;height:28px}}
 
+/* Mesh refinement */
+.refMenu{display:grid;gap:5px}
+.refChoice{justify-content:space-between;min-height:34px;padding:7px 10px;text-align:left}
+.refChoice small{font-weight:450;color:var(--text);font-size:11px}
+.refCounts{font-size:12px;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:8px;background:#f6f9fb;padding:8px 11px}
+.refCounts>div{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:right;gap:4px;padding:3px 0}
+.refCounts>div>:first-child{text-align:left}
+.refCounts>div:first-child{color:var(--text);font-size:11px;font-weight:600}
+.refCounts>div:nth-child(2){font-size:13px;font-weight:600}
+.refCounts b:last-child{color:#00685a}
+@media(max-width:360px){.refChoice small{white-space:normal;text-align:right}.refCounts{padding:6px}}
 /* Repair tools */
 .rescan h3,.target b{color:#92204f}
 .rescan .target{background:#fff4f7;border-left:3px solid #b42762;border-radius:3px 8px 8px 3px;padding:10px 12px;display:grid;gap:6px;font-size:13px}
@@ -162,7 +173,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.4</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.5</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -1354,7 +1365,7 @@ const Surgery = (() => {
     return root;
   }
 
-  function topology(mesh, keepLargest, onEdge) {
+  function topology(mesh, keepLargest, onEdge, onPair) {
     validate(mesh);
     const {p,f}=mesh, report={boundary:0, nonmanifold:0, degenerate:0, components:0, inconsistent:0};
     if (!f.length) {
@@ -1398,6 +1409,9 @@ const Surgery = (() => {
             report.boundary--;
             state[slot]=a===u ? 4 : 2;
             if (a===u) report.inconsistent++;
+            // Remeshing uses these oppositely oriented half-edges only after
+            // the whole mesh has passed the incidence and winding checks.
+            else if(onPair) onPair(prev,e);
           } else if (state[slot]!==3) {
             report.nonmanifold++;
             if (state[slot]===4) report.inconsistent--;
@@ -1520,7 +1534,7 @@ const Surgery = (() => {
     return {p:out, f:new Uint32Array(0)};
   }
 
-  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null)};
+  return {mirror, clean, largest:mesh=>topology(mesh,true), audit:(mesh,onEdge,onPair)=>topology(mesh,false,typeof onEdge==='function'?onEdge:null,typeof onPair==='function'?onPair:null)};
 })();
 
 // Screen for pairs of triangles whose interiors cross. Does not test shared
@@ -2547,6 +2561,173 @@ const Smooth = (() => {
   return {run};
 })();
 
+// One conforming refinement pass. Each split is shared by both incident faces.
+// The old vertices keep their original coordinates and indices throughout.
+const Remesh=(()=>{
+  'use strict';
+  const MAX_FACES=2000000;
+  const next=e=>e%3===2?e-2:e+1;
+  const base=e=>e-e%3;
+  const len2=(p,a,b)=>{
+    a*=3;b*=3;
+    return (p[a]-p[b])**2+(p[a+1]-p[b+1])**2+(p[a+2]-p[b+2])**2;
+  };
+  function vector(p,a,b,c,v,k=0){
+    a*=3;b*=3;c*=3;
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],w=p[c+1]-p[a+1],t=p[c+2]-p[a+2];
+    v[k]=y*t-z*w;v[k+1]=z*u-x*t;v[k+2]=x*w-y*u;
+    return Math.hypot(v[k],v[k+1],v[k+2]);
+  }
+  function normals({p,f}){
+    const n=new Float64Array(f.length);
+    for(let i=0;i<f.length;i+=3){
+      const s=vector(p,f[i],f[i+1],f[i+2],n,i);
+      if(!s)throw Error('Remove zero-area triangles before remeshing.');
+      n[i]/=s;n[i+1]/=s;n[i+2]/=s;
+    }
+    return n;
+  }
+  const dot=(n,i,m,j)=>n[i]*m[j]+n[i+1]*m[j+1]+n[i+2]*m[j+2];
+  function links(mesh){
+    const twin=new Int32Array(mesh.f.length).fill(-1);
+    const report=Surgery.audit(mesh,null,(a,b)=>{twin[a]=b;twin[b]=a});
+    if(report.nonmanifold||report.inconsistent||report.degenerate)
+      throw Error('Resolve nonmanifold edges, winding conflicts or degenerate faces before refining triangles.');
+    return {twin,report};
+  }
+  function budget(n){
+    if(n>MAX_FACES)throw Error('This pass would exceed 2,000,000 triangles. Crop the scan or use less detail.');
+  }
+
+  // An angle on a shared edge marks both incident triangles. Refine their
+  // common edges and leave flat interiors and scan boundaries alone.
+  function plan(mesh,twin,n,adaptive,angle,minEdge){
+    const {p,f}=mesh,detail=new Uint8Array(f.length/3);
+    if(adaptive){
+      const threshold=Math.cos(angle*Math.PI/180);
+      for(let i=0;i<f.length;i++){
+        const j=twin[i];
+        if(j>i&&dot(n,base(i),n,base(j))<=threshold)
+          detail[Math.floor(i/3)]=detail[Math.floor(j/3)]=1;
+      }
+    }
+    const mid=new Int32Array(f.length).fill(-1);
+    let added=0,boundarySplits=0;
+    for(let e=0;e<f.length;e++){
+      const t=twin[e];
+      if(t>=0&&t<e)continue;
+      if(adaptive&&(t<0||!detail[Math.floor(e/3)]||!detail[Math.floor(t/3)]||
+                    len2(p,f[e],f[next(e)])<minEdge*minEdge))continue;
+      mid[e]=p.length/3+added++;
+      if(t<0)boundarySplits++;
+      else mid[t]=mid[e];
+    }
+    const faces=f.length/3+2*added-boundarySplits;
+    budget(faces);
+    return {mid,added,boundarySplits,faces};
+  }
+
+  function split({p:src,f:tri},normal,{mid,added,faces}){
+    const p=new Float32Array(src.length+3*added),f=new Uint32Array(3*faces);
+    p.set(src);
+    let cursor=src.length,write=0,source=0;
+    for(let e=0;e<tri.length;e++)if(3*mid[e]===cursor){
+      const a=3*tri[e],b=3*tri[next(e)];
+      let err2=0;
+      for(let k=0;k<3;k++){
+        const x=(src[a+k]+src[b+k])*.5;
+        p[cursor]=x;
+        err2+=(p[cursor++]-x)**2;
+      }
+      // An in-plane rounding error can bend a rim without changing a normal.
+      // Cap midpoint error at 0.01% of edge length and at one micron.
+      if(err2>Math.min(1e-6,1e-8*len2(src,tri[e],tri[next(e)])))
+        throw Error('Not enough coordinate precision for this split. Center the scan near the origin first.');
+    }
+    const v=new Float64Array(3);
+    function emit(a,b,c){
+      const size=vector(p,a,b,c,v);
+      if(!size||dot(v,0,normal,source)<.99999*size)
+        throw Error('A split would distort a triangle at this coordinate precision. Center the scan or use a coarser mesh.');
+      f[write++]=a;f[write++]=b;f[write++]=c;
+    }
+    // A cyclic rotation keeps winding consistent in every split pattern.
+    function one(a,b,c,x){emit(a,x,c);emit(x,b,c)}
+    function two(a,b,c,x,y){
+      emit(x,b,y);
+      if(len2(p,a,y)<=len2(p,x,c)){emit(a,x,y);emit(a,y,c)}
+      else{emit(a,x,c);emit(x,y,c)}
+    }
+    for(;source<tri.length;source+=3){
+      const i=source,a=tri[i],b=tri[i+1],c=tri[i+2],x=mid[i],y=mid[i+1],z=mid[i+2];
+      switch((x>=0)+2*(y>=0)+4*(z>=0)){
+        case 0:emit(a,b,c);break;
+        case 1:one(a,b,c,x);break;
+        case 2:one(b,c,a,y);break;
+        case 4:one(c,a,b,z);break;
+        case 3:two(a,b,c,x,y);break;
+        case 6:two(b,c,a,y,z);break;
+        case 5:two(c,a,b,z,x);break;
+        case 7:emit(a,x,z);emit(x,b,y);emit(z,y,c);emit(x,y,z);break;
+      }
+    }
+    if(write!==f.length||cursor!==p.length)throw Error('Unexpected split count.');
+    return {p,f};
+  }
+
+  // Consider disjoint pairs only. A new diagonal must lie in a convex,
+  // coplanar quad and improve the worse triangle's normalized area. Neither
+  // the common edge of a crease nor any boundary is a candidate.
+  function improve(m,oldVertices){
+    const {p,f}=m,{twin}=links(m),n=normals(m);
+    const used=new Uint8Array(f.length/3),v=new Float64Array(3);
+    function score(a,b,c,i){
+      const s=vector(p,a,b,c,v);
+      if(!s||dot(v,0,n,i)<(1-1e-12)*s)return 0;
+      return s/(len2(p,a,b)+len2(p,b,c)+len2(p,c,a));
+    }
+    let flips=0;
+    for(let e=0;e<f.length;e++){
+      const t=twin[e];
+      if(t<=e)continue;
+      const i=base(e),j=base(t);
+      if(used[i/3]||used[j/3]||dot(n,i,n,j)<1-1e-13)continue;
+      const a=f[e],b=f[next(e)],c=f[next(next(e))],d=f[next(next(t))];
+      if(c<oldVertices&&d<oldVertices)continue;
+      const before=Math.min(score(a,b,c,i),score(b,a,d,i));
+      const after=Math.min(score(c,d,b,i),score(d,c,a,i));
+      if(after<=before*1.01)continue;
+      f[i]=c;f[i+1]=d;f[i+2]=b;f[j]=d;f[j+1]=c;f[j+2]=a;
+      used[i/3]=used[j/3]=1;
+      flips++;
+    }
+    return flips;
+  }
+
+  function run(a,op,{angle=5,minEdge=1}={}){
+    if(!a.f.length)throw Error('Open a triangle mesh first.');
+    const adaptive=op==='adaptive';
+    if(adaptive&&(!Number.isFinite(angle)||angle<=0||angle>=180||
+       !Number.isFinite(minEdge)||minEdge<0))throw Error('Use a detail angle between 0 and 180° and a nonnegative split threshold.');
+    budget(a.f.length/3*(adaptive?1:4));
+    const {report:old,twin}=links(a);
+    old.crossings=Crossings.check(a).crossings;
+    if(old.crossings)throw Error('Resolve existing triangle crossings before subdividing or remeshing.');
+    const n=normals(a),planInfo=plan(a,twin,n,adaptive,angle,minEdge);
+    const m=split(a,n,planInfo);
+    const flips=adaptive&&planInfo.added?improve(m,a.p.length/3):0;
+    const now=Surgery.audit(m);
+    now.crossings=Crossings.check(m).crossings;
+    if(now.boundary!==old.boundary+planInfo.boundarySplits||now.components!==old.components||
+       now.nonmanifold||now.inconsistent||now.degenerate||now.crossings)
+      throw Error('The refined mesh failed an edge or crossing check. No changes applied.');
+    m.box=bounds(m);
+    return {m,info:{old,now,added:planInfo.added,boundarySplits:planInfo.boundarySplits,flips}};
+  }
+  return {run};
+})();
+
 // Local regression of planes, parallel planes and circular cylinders.
 // Fits use the original positions throughout. Only an interior patch is edited.
 const Reconstruct = (() => {
@@ -3366,6 +3547,28 @@ const Rescan = (() => {
     return {kind,label,why,how,at};
   }
 
+  // Midpoint subdivision turns each long side of a missing wall into many
+  // short collinear segments. Test the straight runs as well as the raw edges.
+  // This descriptor never changes the actual rim, indices or fill geometry.
+  function crossesWall(edges,perimeter){
+    if(edges.length<8)return false;
+    const sizes=edges.map(e=>e.len).sort((a,b)=>a-b);
+    const cut=Math.max(sizes[Math.floor(sizes.length/2)]*2.5,.115*perimeter);
+    const long=edges.filter(e=>e.len>cut);
+    return long.some(a=>long.some(b=>dot(a.d,b.d)<-.92*a.len*b.len));
+  }
+  function straightRuns(pts,edges){
+    const corners=pts.filter((_,i)=>{
+      const a=edges[(i+edges.length-1)%edges.length],b=edges[i];
+      return dot(a.d,b.d)<=(1-1e-8)*a.len*b.len;
+    });
+    if(corners.length===pts.length)return edges;
+    return corners.map((a,i)=>{
+      const d=sub(corners[(i+1)%corners.length],a);
+      return {d,len:length(d),corner:a};
+    });
+  }
+
   // Perimeter weighting keeps a densely sampled corner from pulling the
   // estimated center away from the feature. The area normal follows the loop.
   function describe(p,loop){
@@ -3383,26 +3586,33 @@ const Rescan = (() => {
     const area=length(normal);
     if(!(area>0))return {c,local:'review'};
     const n=normal.map(x=>x/area);
-    let lo=Infinity,hi=-Infinity,max=0,mean=0,sum=0;
+    let lo=Infinity,hi=-Infinity,max=0;
     for(const a of pts){
       const v=sub(a,c),t=dot(v,n),r=length(v);
       lo=Math.min(lo,t);hi=Math.max(hi,t);max=Math.max(max,r);
-      mean+=r;sum+=r*r;
     }
-    mean/=pts.length;
     const diameter=2*max,depth=hi-lo;
-    const cv=Math.sqrt(Math.max(0,sum/pts.length-mean*mean))/mean;
+    function regular(samples){
+      if(samples.length<8)return false;
+      let mean=0,sum=0;
+      for(const a of samples){
+        const r=length(sub(a,c));
+        mean+=r;sum+=r*r;
+      }
+      mean/=samples.length;
+      return Math.sqrt(Math.max(0,sum/samples.length-mean*mean))/mean<=.045;
+    }
     const desc={c,n,diameter,depth};
     // A missing sector can pass the capper's flatness check. Detect long
     // transversals independently, including on arbitrarily rotated parts.
-    if(edges.length>=8){
-      const sizes=edges.map(e=>e.len).sort((a,b)=>a-b);
-      const cut=Math.max(sizes[Math.floor(sizes.length/2)]*2.5,.115*loop.perimeter);
-      const long=edges.filter(e=>e.len>cut);
-      if(long.some(a=>long.some(b=>dot(a.d,b.d)<-.92*a.len*b.len)))desc.local='wall';
-    }
+    const runs=edges.length>=8?straightRuns(pts,edges):edges;
+    if(crossesWall(edges,loop.perimeter)||(runs!==edges&&crossesWall(runs,loop.perimeter)))
+      desc.local='wall';
     if(!desc.local&&depth>.085*diameter)desc.local='bent';
-    if(!desc.local&&pts.length>=8&&cv<=.045&&2*Math.PI*area/loop.perimeter**2>.85)desc.local='round';
+    // Chord midpoints lie closer to the center of a coarse circular rim.
+    // Keep the original corner test as well as the measured sample test.
+    if(!desc.local&&2*Math.PI*area/loop.perimeter**2>.85&&
+       (regular(pts)||(runs!==edges&&regular(runs.map(e=>e.corner)))))desc.local='round';
     return desc;
   }
 
@@ -3558,7 +3768,8 @@ function work({op,a,b,opt}){
       if(b?.f?.length)info.ref=Sections.line(b,opt);
       return {info};
     }
-    case 'smooth':return Quality.check(a,Smooth.run(a,opt));
+    case 'subdivide':case 'adaptive':return Remesh.run(a,op,opt);
+    case 'denoise':case 'smooth':return Quality.check(a,Smooth.run(a,opt));
     case 'reconstruct':return Quality.check(a,Reconstruct.run(a,opt));
     case 'symmetry':return {info:Symmetry.find(a,opt)};
     case 'compare':return Surface.compare(a,b,opt);
@@ -4007,6 +4218,7 @@ class Viewer {
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
    const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
+   const wire=!!state.wire,stroke=.45*s+.5;
    if(heat){
      if(this.fields?.length!==len)this.fields=new Float32Array(len);
      this.fields.fill(NaN);
@@ -4054,6 +4266,17 @@ class Viewer {
        const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
+       // A barycentric weight times its projected altitude is distance to
+       // the opposite edge in screen samples. Fade subpixel triangles so
+       // dense patches stay readable until the user zooms in.
+       let ha,hd,he,ink;
+       if(wire){
+         const area2=Math.abs(nz);
+         ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
+         hd=area2/Math.sqrt(L*L+M*M);
+         he=area2/Math.sqrt(U*U+V*V);
+         ink=.75*Math.min(1,area2/(10*s*s));
+       }
        let q0=0,q1=0,q2=0,correction=0;
        if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
          // Piecewise linear field on the three subtriangles sharing the centroid.
@@ -4073,7 +4296,19 @@ class Viewer {
               const light=.8+.19*tone;
               r=swatch[0]*light;gg=swatch[1]*light;bb=swatch[2]*light;
             }
-            let o=4*t;rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;rgba[o+3]=255;
+            // Shade only the depth-tested sample. Never write lines through
+            // nearer surfaces or modify depth, hit testing or heat readings.
+            const o=4*t;
+            rgba[o+3]=255;
+            if(wire){
+              const dist=Math.min((1-j-k)*ha,j*hd,k*he);
+              if(dist<stroke){
+                const alpha=ink*Math.min(1,stroke-dist);
+                rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;
+                continue;
+              }
+            }
+            rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;
          }
        }
      }
@@ -4099,12 +4334,15 @@ class Viewer {
 let refTool=0,refAxis=0,refPasses=3,refAngle=40,refBand=.3,refLimit=.08,fitLimit=.15,fitAngle=25,reach=0;
 let proposal=null,refDisplay=2,comparePair=0,reverseMap=0,mapTol=.25,mapResult=null;
 let symTol=.5,suggestion=null,sectionAxis=0,lineAt=null,lineResult=null,probeTimer=0;
-const shapes=['smooth','plane','parallel','fillet'],names=['Smooth','Plane','Parallel','Fillet'];
+let refDetail=5,refSplit=1,refWire=true;
+const shapes=['denoise','plane','parallel','fillet','subdivide','adaptive'];
+const names=['Denoise','Plane','Parallel','Fillet','Subdivide','Adaptive Remesh'];
 const pinKey=()=>which?'pinB':'pinA', reference=()=>doc[pinKey()];
 const dat=(name,val)=>`<div class="row end small"><span>${name}</span><b>${val}</b></div>`;
 const ctl=(name,id,v,unit='mm',step=.01)=>`<div class="row end"><label for="${id}" class="label">${name}</label><div style="width:126px">${field(id,v,unit,step)}</div></div>`;
 const guidedPick=()=>['','Click near the center of one flat face','Pick a point on each of the two flat walls','Pick start, middle and end across the arc'][refTool];
 function newProject(){
+  refDetail=5;refSplit=1;refWire=true;
   refTool=0;refAxis=0;refPasses=3;refAngle=40;refBand=.3;refLimit=.08;fitLimit=.15;fitAngle=25;reach=0;
   sectionAxis=0;mapTol=.25;symTol=.5;distance=2;voxel=.25;tol=.3;kStd=2;
 }
@@ -4124,7 +4362,7 @@ function editShape(m){
  return obj;
 }
 function displayHeat(){
- if(tab==='Refine'&&proposal&&refDisplay===2)return {values:proposal.values,cap:proposal.cap,label:'Vertex movement'};
+ if(tab==='Refine'&&proposal?.values&&refDisplay===2)return {values:proposal.values,cap:proposal.cap,label:'Vertex movement'};
  if(tab==='Compare'&&mapResult)return {values:mapResult.values,centers:mapResult.centers,cap:mapResult.tol*2,label:'Absolute distance'};
  return null;
 }
@@ -4157,38 +4395,87 @@ function symHTML(){
  '<p>Check the intended side. A broken part may fit better across its thickness.</p>':
  '<p>Align to XYZ first. This sets the plane only. Choose the intact side below.</p>'}</div></div>`;
 }
+function refineTools(){
+ const primary=[0,4,5].map((i,j)=>`<button data-action="refTool-${i}" class="refChoice${refTool===i?' active':''}" aria-label="${names[i]}" aria-pressed="${refTool===i}">
+   <span>${names[i]}</span><small>${['Same triangle count','4× triangles','By local bend'][j]}</small></button>`).join('');
+ const fits=[1,2,3].map(i=>act('refTool-'+i,names[i],'',refTool===i?'active':'')).join('');
+ return `<section><div class="refMenu">${primary}</div>
+ <div class="segments" role="group" aria-label="Fit surfaces">${fits}</div>
+ ${metrics?note(metrics,'good'):''}</section>`;
+}
+function refCounts(a,b){
+ const row=(label,key)=>`<div><span>${label}</span><b>${count(a[key].length/3)}</b><b>${count(b[key].length/3)}</b></div>`;
+ return `<div class="refCounts"><div><span>Mesh</span><span>Before</span><span>After</span></div>
+ ${row('Triangles','f')}${row('Vertices','p')}</div>`;
+}
+function refPreview(m,d){
+ const topology=refTool>=4,pick=refTool>0&&!topology;
+ const label=names[refTool]+(pick?' fit':'');
+ const changed=topology?d.added:d.changed;
+ const hasProblems=d.now.crossings||d.now.nonmanifold||d.now.degenerate||d.now.boundary||d.now.inconsistent||d.now.components!==1;
+ let caution='';
+ if(d.worse)caution=note('A mesh check got worse. Discard and lower the movement limit.','warn');
+ else if(!changed)caution=note(topology?
+   'No edges met both settings. Try a smaller detail angle or split threshold. Use Subdivide for flat areas.':
+   'No vertices changed. The surface may be flat or protected. Check the selection and settings.');
+ else if(hasProblems)caution=note('Mesh warnings remain. Check the open edges and inspect the geometry before export.','warn');
+ else caution=note('Edge and crossing checks passed. Compare critical dimensions before printing.','good');
+ const details=topology?
+   dat('Edges split',count(d.added))+(refTool===5?dat('Diagonals flipped',count(d.flips)):'')+
+   dat('Open edges',count(d.old.boundary)+' → '+count(d.now.boundary))+
+   (d.boundarySplits?'<p>Splitting open edges adds segments along the same rims. The gaps stay open.</p>':'')+
+   '<p>Original vertices stay fixed. Zoom in and switch views to compare triangle density.</p>':
+   dat('Moved vertices',count(d.changed))+dat('Maximum move',fmt(d.max,5)+' mm')+dat('RMS move · all vertices',fmt(d.globalRms,5)+' mm')+
+   (pick?dat('Selected vertices',count(d.selected))+dat('Fit RMS · mm',fmt(d.before,4)+' → '+fmt(d.after,4)):dat('Locked vertices',count(d.locked)))+
+   (d.spacing!=null?dat('Target spacing',fmt(d.spacing,4)+' mm')+dat('Original plane angle',fmt(d.angleBefore,2)+'°')+note('Check for intentional taper before making these walls parallel.','warn'):'')+
+   (d.radius!=null?dat('Target radius',fmt(d.radius,4)+' mm'):'')+
+   '<p>Triangle count stays constant. Motion shows how far the vertices move in this edit.</p>';
+ return `<section><h3>${label} preview</h3>
+ ${refCounts(m,proposal.m)}
+ ${seg('refView',topology?['Before','After']:['Before','After','Motion'],refDisplay)}
+ ${topology?seg('refWire',['Shaded','Wireframe'],Number(refWire)):''}
+ ${details}
+ ${dat('Crossing pairs',count(d.old.crossings)+' → '+count(d.now.crossings))}
+ ${caution}
+ ${act('applyFit','Apply edit','check','primary wide',!!d.worse||!changed)}
+ ${pick?act('adjustFit','Adjust with same picks','','wide'):''}
+ ${act('stop','Discard preview','','wide')}</section>`;
+}
 function refHTML(){
- const m=fixed(),d=proposal?.info;
+ const m=fixed();
  if(!m.f.length)return '<section>'+note('Surface tools need triangles. Open a meshed OBJ, STL, PLY or simple 3MF. Keep the original point cloud for comparison.')+'</section>';
- if(d){
-   const label=refTool===0?'Denoise':names[refTool]+' fit';
-   const hasProblems=d.now.crossings||d.now.nonmanifold||d.now.degenerate||d.now.boundary||d.now.inconsistent||d.now.components!==1;
-   return `<section><h3>${label} preview</h3>${seg('refView',['Before','After','Motion'],refDisplay)}
-   <p>Motion shows displacement from the last edit. Hover over the map for an interpolated reading.</p>
-   ${dat('Moved vertices',count(d.changed))+dat('Maximum move',fmt(d.max,5)+' mm')+dat('RMS move · all vertices',fmt(d.globalRms,5)+' mm')}
-   ${refTool===0?dat('Locked vertices',count(d.locked)):dat('Selected vertices',count(d.selected))+dat('Fit RMS · mm',fmt(d.before,4)+' → '+fmt(d.after,4))}
-   ${d.spacing!=null?dat('Target spacing',fmt(d.spacing,4)+' mm')+dat('Original plane angle',fmt(d.angleBefore,2)+'°')+note('Check for intentional taper before making these walls parallel.','warn'):''}
-   ${d.radius!=null?dat('Target radius',fmt(d.radius,4)+' mm'):''}
-   ${dat('Crossing pairs',count(d.old.crossings)+' → '+count(d.now.crossings))}
-   ${d.worse?note('A mesh check got worse. Discard and lower the movement limit.','warn'):!d.changed?note('No vertices changed. Try a different region or angle.'):hasProblems?note('The preview still has mesh warnings. Inspect the geometry before export.','warn'):note('Edge and crossing checks passed. Compare critical dimensions before printing.','good')}
-   ${act('applyFit','Apply edit','check','primary wide',!!d.worse||!d.changed)}
-   ${refTool?act('adjustFit','Adjust with same picks','','wide'):''}${act('stop','Discard preview','','wide')}</section>`;
+ if(proposal)return refPreview(m,proposal.info);
+ const pick=refTool>0&&refTool<4;
+ let settings='';
+ if(refTool===0){
+   settings=`<p>Reduce surface noise by moving vertices. Sharp edges and open boundaries stay fixed. Triangle count stays the same.</p>
+    ${ctl('Passes · 1 to 8','refPasses',refPasses,'×',1)}
+    ${ctl('Lock edges above','refAngle',refAngle,'°',1)}
+    ${ctl('Max movement','refLimit',refLimit)}
+    <p>The movement limit covers all passes combined. A larger angle lets more edges move.</p>`;
+ }else if(refTool===4){
+   settings=`<p>Split every triangle into four at the edge midpoints. This adds editable vertices and keeps the existing facets and creases.</p>
+    ${dat('Triangles this pass',count(m.f.length/3)+' → '+count(m.f.length/3*4))}`;
+ }else if(refTool===5){
+   settings=`<p>Split edges around bends and creases. Keep original vertices and open rims fixed. Improve triangle shapes on flat patches.</p>
+    ${ctl('Detail angle','refDetail',refDetail,'°',1)}
+    ${ctl('Split edges ≥','refSplit',refSplit,'mm',.1)}
+    <p>Lower either setting to include more detail. The length threshold applies to the original edges.</p>`;
+ }else{
+   settings=['','<p>Fit one connected patch to a plane.</p>','<p>Fit two walls to a shared normal. Orbit between picks.</p>','<p>Fit a circular fillet along a world axis. Choose its length direction.</p>'][refTool]+
+     (refTool===3?'<h3>Fillet axis</h3>'+seg('refAxis',axes,refAxis):'')+
+     (mode==='fitPick'?note(guidedPick()+'. &nbsp; <b>'+points.length+' / '+refTool+'</b>')+pickButtons():
+      act('fitPick','Pick '+(refTool===1?'a surface':refTool===2?'two walls':'an arc'),'pick','wide'))+
+     ctl('Fit band','refBand',refBand,'mm',.05)+ctl('Normal tolerance','fitAngle',fitAngle,'°',1)+
+     ctl(refTool===3?'Axial reach':'Local radius','reach',reach,'mm',1)+ctl('Max movement','fitLimit',fitLimit)+
+     '<p>Zero reach uses the full connected region. Sharp borders stay fixed.</p>';
  }
- const pick=refTool>0;
- return `<section>${seg('refTool',names,refTool)}
- ${!pick?'<p>Reduce scan noise with normal-based smoothing. Boundary vertices and sharp edges are protected.</p>':
- ['','<p>Fit one connected patch to a plane. Pick near the center of a face.</p>','<p>Fit two walls to a shared normal. Choose a point on each wall. Orbit between picks.</p>','<p>Fit a circular fillet along a world axis. Choose its length direction, then pick three points across the curve.</p>'][refTool]}
- ${refTool===3?'<h3>Fillet axis</h3>'+seg('refAxis',axes,refAxis):''}
- ${pick?(mode==='fitPick'?note(guidedPick()+'. &nbsp; <b>'+points.length+' / '+refTool+'</b>')+pickButtons():
- act('fitPick','Pick '+(refTool===1?'a surface':refTool===2?'two walls':'an arc'),'pick','wide')):''}
- </section><section><h3>${pick?'Surface fit':'Edge protection'}</h3>
- ${!pick?ctl('Passes · 1 to 8','refPasses',refPasses,'×',1)+ctl('Lock edges above','refAngle',refAngle,'°',1):
- ctl('Fit band','refBand',refBand,'mm',.05)+ctl('Normal tolerance','fitAngle',fitAngle,'°',1)+ctl(refTool===3?'Axial reach':'Local radius','reach',reach,'mm',1)}
- ${ctl('Max movement',pick?'fitLimit':'refLimit',pick?fitLimit:refLimit)}
- ${pick?'<p>Zero reach uses the full connected region. Start small near contact surfaces. Sharp borders stay fixed.</p>':'<p>The movement limit covers all passes combined. A larger angle lets more edges move.</p>'}
- ${act('tryFit','Preview '+(pick?'surface fit':'smoothing'),'eye','primary wide',pick&&points.length!==refTool)}
- </section><section><h3>Reference</h3><p>${reference()?'Compare uses the pinned geometry. Pin again there to start a new baseline.':'Applying this edit will save the current geometry as a reference for Compare.'}</p>
- ${metrics?note(metrics,'good'):''}${reference()?act('jumpMap','Compare against reference','','wide'):''}</section>`;
+ return refineTools()+`<section>${settings}
+ ${act('tryFit','Preview '+(pick?'surface fit':names[refTool]),'eye','primary wide',pick&&points.length!==refTool)}
+ </section><section>
+ ${reference()?act('jumpMap','Compare against reference','','wide'):'<p>Applying an edit pins this mesh for comparison.</p>'}
+ ${act('intactDemo','Try intact bracket','Refine','wide')}
+ </section>`;
 }
 function compareInputs(){
  if(comparePair&&!doc.b)comparePair=0;
@@ -4244,6 +4531,8 @@ function studioInput(id,x){
  switch(id){
  case 'mapTol':if(Number.isFinite(x))mapTol=x;mapResult=null;break;
  case 'offset':case 'slider':case 'symTol':if(id==='symTol'&&Number.isFinite(x))symTol=x;suggestion=null;break;
+ case 'refDetail':refDetail=x;return;
+ case 'refSplit':refSplit=x;return;
  case 'refPasses':refPasses=x;return;
  case 'refAngle':refAngle=x;return;
  case 'refLimit':refLimit=x;return;
@@ -4280,17 +4569,32 @@ async function studioAction(key,i){
   clearTools();suggestion=r;axis=r.axis;offset=r.offset;
   refresh();tell('Suggested '+axes[axis]+' plane at '+fmt(offset,4)+' mm. Verify the side to keep.');return;
  }
- case 'refTool':refTool=i;points=[];mode='';metrics='';break;
- case 'refAxis':refAxis=i;points=[];mode='';break;
+ case 'intactDemo':{
+   if((!doc.demo||undo.length||redo.length||doc.b)&&!confirm('Open the intact practice bracket and clear this session? Export unsaved work first.'))return;
+   const tool=refTool;
+   newProject();clearTools();refTool=tool;undo=[];redo=[];which=0;axis=0;show=2;side=-1;offset=0;
+   const a=demoMesh(false);a.box=bounds(a);
+   doc={a,b:null,name:'Intact bracket',other:'',demo:true,history:'Refine example'};
+   if(refTool>0&&refTool<4)mode='fitPick';
+   view.cam('Iso');refresh(true,true);return;
+ }
+ case 'refTool':refTool=i;points=[];mode=i>0&&i<4?'fitPick':'';metrics='';break;
+ case 'refAxis':refAxis=i;points=[];mode='fitPick';break;
+ case 'refWire':refWire=!!i;break;
  case 'fitPick':points=[];mode='fitPick';break;
  case 'refView':refDisplay=i;break;
  case 'tryFit':{
+   if(refTool>=4){
+     const opt=refTool===5?{angle:num('refDetail',0),minEdge:num('refSplit',-Number.MIN_VALUE)}:{};
+     const out=await execute('Refining triangles and checking edges…',shapes[refTool],m,null,opt);
+     proposal=out;preview=out.m;refDisplay=1;points=[];mode='';refresh(false,true);return;
+   }
    const local=!!refTool,limit=num(local?'fitLimit':'refLimit',0);
    const params=local?{axis:refAxis,type:shapes[refTool],points,reach:num('reach',-Number.MIN_VALUE),tol:num('refBand',0),angle:num('fitAngle',0),limit}:
         {passes:num('refPasses',0),angle:num('refAngle',0),limit};
    if(local&&points.length!==refTool)throw Error(guidedPick());
    if(local&&params.angle>=90)throw Error('Normal tolerance must be below 90°.');
-   const out=await execute(local?'Fitting and checking surface…':'Smoothing and checking mesh…',local?'reconstruct':'smooth',m,null,params);
+   const out=await execute(local?'Fitting and checking surface…':'Smoothing and checking mesh…',local?'reconstruct':'denoise',m,null,params);
    proposal={...out,cap:limit,picks:points};points=[];mode='';refDisplay=2;preview=out.m;refresh(false,true);return;
  }
  case 'adjustFit':{
@@ -4299,9 +4603,12 @@ async function studioAction(key,i){
    refresh(false,true);return;
  }
  case 'applyFit':{
-   if(!proposal||proposal.info.worse||!proposal.info.changed)return;
-   const r=proposal.info;commit(editShape(proposal.m),refTool?names[refTool]+' fit applied':'Smoothed surface');
-   metrics=count(r.changed)+' vertices moved by up to '+fmt(r.max,5)+' mm. Review the deviation map.';
+   if(!proposal||proposal.info.worse)return;
+   const r=proposal.info,topology=refTool>=4;
+   if(!(topology?r.added:r.changed))return;
+   const summary=count(m.f.length/3)+' → '+count(proposal.m.f.length/3)+' triangles';
+   commit(editShape(proposal.m),names[refTool]+' applied');
+   metrics=summary+(topology?'. Original vertices stayed fixed.':'. '+count(r.changed)+' vertices moved by up to '+fmt(r.max,5)+' mm.');
    audit=r.now;refresh(false,true);tell('Edit applied. The reference is available in Compare.');return;
  }
  case 'jumpMap':case 'regMap':{
@@ -4367,7 +4674,7 @@ function extraGuide(){
  return `<h3>Precision and symmetry</h3>
  <p>After matching the scans, use Fine surface fit on a fixed triangle mesh. Check coverage and RMS together. Use Align both for an aligned pair. Find on X estimates a mirror offset by matching reflected samples. Check all axes may favor the thinner direction. Verify the plane and retained side in Top view.</p>
  <h3>Refine a surface</h3>
- <p>Smooth protects sharp transitions. Plane fits a connected patch. Parallel fits two patches with a shared normal. Fillet fits a circular arc along the selected world axis. These tools move existing mesh vertices within a limit per edit. They cannot recover missing material or make a parametric solid. Review Motion, Before and After before applying.</p>
+ <p>Denoise moves vertices while protecting sharp transitions and open edges. Subdivide splits every triangle into four. Adaptive Remesh splits edges near bends, then improves diagonals on flat patches. Neither density tool can infer new curvature. Switch between Before and After with Wireframe enabled. Plane fits a connected patch. Parallel fits two patches with a shared normal. Fillet fits a circular arc along the selected world axis. The three surface fits move existing mesh vertices within a limit per edit. They cannot recover missing material or make a parametric solid. Review Motion, Before and After before applying.</p>
  <h3>Check the result</h3>
  <p>Compare can pin a reference for each scan. The first local fit, relaxation or mirror repair pins a reference automatically. Registration and coordinate changes transform the corresponding pin too. A combined model needs a new pin. Use the arrows to measure both directions. Warm colors show larger distances. Red saturates at twice the tolerance. Save CSV records the sample coordinates and absolute distances in mm.</p>
  <p>In Inspect, choose Section gauge. Locate the line on the surface or enter the two coordinates in mm. Choose an interval between consecutive intersections to highlight it. Check that the endpoints are on the intended faces. Recheck any flagged or grazing section at a small offset.</p>`;
@@ -4762,7 +5069,7 @@ function scene(){
  const plane=tab==='Mirror'?{axis,offset,side}:null;
  const rims=tab==='Repair'&&repair?drawRims:null;
  const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
- return {items,plane,rims,patchStart,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ return {items,plane,rims,patchStart,wire:tab==='Refine'&&!!proposal&&refTool>=4&&refWire,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
@@ -4784,7 +5091,7 @@ function updateStatus(){
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
@@ -4797,7 +5104,7 @@ const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','und
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];

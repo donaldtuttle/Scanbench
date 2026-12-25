@@ -179,6 +179,7 @@ class Viewer {
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
    const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
+   const wire=!!state.wire,stroke=.45*s+.5;
    if(heat){
      if(this.fields?.length!==len)this.fields=new Float32Array(len);
      this.fields.fill(NaN);
@@ -226,6 +227,17 @@ class Viewer {
        const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
+       // A barycentric weight times its projected altitude is distance to
+       // the opposite edge in screen samples. Fade subpixel triangles so
+       // dense patches stay readable until the user zooms in.
+       let ha,hd,he,ink;
+       if(wire){
+         const area2=Math.abs(nz);
+         ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
+         hd=area2/Math.sqrt(L*L+M*M);
+         he=area2/Math.sqrt(U*U+V*V);
+         ink=.75*Math.min(1,area2/(10*s*s));
+       }
        let q0=0,q1=0,q2=0,correction=0;
        if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
          // Piecewise linear field on the three subtriangles sharing the centroid.
@@ -245,7 +257,19 @@ class Viewer {
               const light=.8+.19*tone;
               r=swatch[0]*light;gg=swatch[1]*light;bb=swatch[2]*light;
             }
-            let o=4*t;rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;rgba[o+3]=255;
+            // Shade only the depth-tested sample. Never write lines through
+            // nearer surfaces or modify depth, hit testing or heat readings.
+            const o=4*t;
+            rgba[o+3]=255;
+            if(wire){
+              const dist=Math.min((1-j-k)*ha,j*hd,k*he);
+              if(dist<stroke){
+                const alpha=ink*Math.min(1,stroke-dist);
+                rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;
+                continue;
+              }
+            }
+            rgba[o]=r;rgba[o+1]=gg;rgba[o+2]=bb;
          }
        }
      }

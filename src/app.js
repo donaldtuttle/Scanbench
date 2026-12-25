@@ -76,7 +76,7 @@ function scene(){
  const plane=tab==='Mirror'?{axis,offset,side}:null;
  const rims=tab==='Repair'&&repair?drawRims:null;
  const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
- return {items,plane,rims,patchStart,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
+ return {items,plane,rims,patchStart,wire:tab==='Refine'&&!!proposal&&refTool>=4&&refWire,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
 }
 function fitView(){view.fit(scene().items.map(o=>o.mesh))}
 function paint(fast=false){
@@ -98,7 +98,7 @@ function updateStatus(){
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  $('tip').className=mode?'guided':'';
- $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?'Switch between Before, After and Motion':(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
@@ -111,7 +111,7 @@ const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','und
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];

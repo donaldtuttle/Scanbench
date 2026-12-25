@@ -1,4 +1,4 @@
-# Hole repair in Scanbench 1.4
+# Hole repair in Scanbench
 
 [Back to the workshop](../README.md) · [Worker](../src/holes.js) · [Triangulation](../src/cap.js) · [Controls](../src/repair.js)
 
@@ -22,7 +22,7 @@ Use **Repair → Try missing walls** for the example or **Repair → Find holes*
 1. **Trace the rim.** The topology audit reports edges that have just one incident face. The worker traces each loop in the direction opposite to that face. A junction with several possible continuations remains unresolved. The rim must have a single connected fan of faces at each vertex.
 2. **Project and triangulate.** The rim’s area vector defines a local plane. Ear clipping chooses diagonals in the projected polygon, favoring compact triangles. The resulting indices refer to the original three-dimensional coordinates. A simple rim of *n* vertices receives *n − 2* triangles. The cap can be faceted.
 3. **Check contact.** The worker tests proposed triangles against the scan, including contacts and coplanar overlaps near the cap. It checks selected caps against one another at preview time. A conflict rejects the batch. Select a smaller set to isolate the problem.
-4. **Check for ambiguity.** The [rescan rules](../src/rescan.js) compare rim positions, normals and sizes. They also look for opposed long edges, large depth changes and nearly circular rims. A failed mesh check flags a rim for review. Untraced edges are grouped by connectivity. Manual selection and both batch selectors skip flagged regions. The fill command repeats the geometry checks and rejects a batch that contains a flagged rim.
+4. **Check for ambiguity.** The [rescan rules](../src/rescan.js) compare rim positions, normals and sizes. They also look for opposed long edges, large depth changes and nearly circular rims. After subdivision, the detector also checks consecutive straight segments together so that splitting an edge does not hide a long wall edge or an approximately round opening. A failed mesh check flags a rim for review. Untraced edges are grouped by connectivity. Manual selection and both batch selectors skip flagged regions. The fill command repeats the geometry checks and rejects a batch that contains a flagged rim.
 5. **Verify the preview.** Open edges must fall by exactly the number of selected rim edges. Counts of connected components, degenerate triangles, inconsistent windings, nonmanifold edges and crossing pairs must stay unchanged. Pre-existing faults can remain.
 6. **Apply or discard.** A preview uses a new mesh. Applying it creates one undo step. The previous surface is pinned for comparison if that layer had no reference yet. Saving as STL triggers a separate check of the encoded geometry and its connectivity on reimport.
 

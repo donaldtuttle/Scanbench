@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.4 • Repair and rescan</title>
+<title>Scanbench 1.5 • Refine and repair</title>
 <!-- SCANBENCH_LICENSE -->
 <style>
 *{box-sizing:border-box}
@@ -106,6 +106,17 @@ aside{overflow:hidden}
 @media(max-width:790px){nav{justify-content:flex-start}nav button.flat{padding:4px 8px;font-size:11px;flex:1}#legend{right:8px;top:50px;width:162px;font-size:10px;padding:5px 9px}#legend .spectrum{margin:3px 0}#title{display:none}nav .grow{display:none}.segments button{font-size:12px}}
 @media(max-width:470px){nav button.flat{font-size:10px;padding:3px 6px}.bar .frame button.flat{padding:3px 4px}.frame button svg{width:16px;height:16px}.frame{padding:2px}header{padding:0 6px}#export,#open{font-size:12px;gap:3px}#tip.guided{bottom:5px;font-size:10px}.logo svg{width:28px;height:28px}}
 
+/* Mesh refinement */
+.refMenu{display:grid;gap:5px}
+.refChoice{justify-content:space-between;min-height:34px;padding:7px 10px;text-align:left}
+.refChoice small{font-weight:450;color:var(--text);font-size:11px}
+.refCounts{font-size:12px;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:8px;background:#f6f9fb;padding:8px 11px}
+.refCounts>div{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:right;gap:4px;padding:3px 0}
+.refCounts>div>:first-child{text-align:left}
+.refCounts>div:first-child{color:var(--text);font-size:11px;font-weight:600}
+.refCounts>div:nth-child(2){font-size:13px;font-weight:600}
+.refCounts b:last-child{color:#00685a}
+@media(max-width:360px){.refChoice small{white-space:normal;text-align:right}.refCounts{padding:6px}}
 /* Repair tools */
 .rescan h3,.target b{color:#92204f}
 .rescan .target{background:#fff4f7;border-left:3px solid #b42762;border-radius:3px 8px 8px 3px;padding:10px 12px;display:grid;gap:6px;font-size:13px}
@@ -140,7 +151,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.4</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.5</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>

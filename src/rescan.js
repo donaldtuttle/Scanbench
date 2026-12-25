@@ -26,6 +26,28 @@ const Rescan = (() => {
     return {kind,label,why,how,at};
   }
 
+  // Midpoint subdivision turns each long side of a missing wall into many
+  // short collinear segments. Test the straight runs as well as the raw edges.
+  // This descriptor never changes the actual rim, indices or fill geometry.
+  function crossesWall(edges,perimeter){
+    if(edges.length<8)return false;
+    const sizes=edges.map(e=>e.len).sort((a,b)=>a-b);
+    const cut=Math.max(sizes[Math.floor(sizes.length/2)]*2.5,.115*perimeter);
+    const long=edges.filter(e=>e.len>cut);
+    return long.some(a=>long.some(b=>dot(a.d,b.d)<-.92*a.len*b.len));
+  }
+  function straightRuns(pts,edges){
+    const corners=pts.filter((_,i)=>{
+      const a=edges[(i+edges.length-1)%edges.length],b=edges[i];
+      return dot(a.d,b.d)<=(1-1e-8)*a.len*b.len;
+    });
+    if(corners.length===pts.length)return edges;
+    return corners.map((a,i)=>{
+      const d=sub(corners[(i+1)%corners.length],a);
+      return {d,len:length(d),corner:a};
+    });
+  }
+
   // Perimeter weighting keeps a densely sampled corner from pulling the
   // estimated center away from the feature. The area normal follows the loop.
   function describe(p,loop){
@@ -43,26 +65,33 @@ const Rescan = (() => {
     const area=length(normal);
     if(!(area>0))return {c,local:'review'};
     const n=normal.map(x=>x/area);
-    let lo=Infinity,hi=-Infinity,max=0,mean=0,sum=0;
+    let lo=Infinity,hi=-Infinity,max=0;
     for(const a of pts){
       const v=sub(a,c),t=dot(v,n),r=length(v);
       lo=Math.min(lo,t);hi=Math.max(hi,t);max=Math.max(max,r);
-      mean+=r;sum+=r*r;
     }
-    mean/=pts.length;
     const diameter=2*max,depth=hi-lo;
-    const cv=Math.sqrt(Math.max(0,sum/pts.length-mean*mean))/mean;
+    function regular(samples){
+      if(samples.length<8)return false;
+      let mean=0,sum=0;
+      for(const a of samples){
+        const r=length(sub(a,c));
+        mean+=r;sum+=r*r;
+      }
+      mean/=samples.length;
+      return Math.sqrt(Math.max(0,sum/samples.length-mean*mean))/mean<=.045;
+    }
     const desc={c,n,diameter,depth};
     // A missing sector can pass the capper's flatness check. Detect long
     // transversals independently, including on arbitrarily rotated parts.
-    if(edges.length>=8){
-      const sizes=edges.map(e=>e.len).sort((a,b)=>a-b);
-      const cut=Math.max(sizes[Math.floor(sizes.length/2)]*2.5,.115*loop.perimeter);
-      const long=edges.filter(e=>e.len>cut);
-      if(long.some(a=>long.some(b=>dot(a.d,b.d)<-.92*a.len*b.len)))desc.local='wall';
-    }
+    const runs=edges.length>=8?straightRuns(pts,edges):edges;
+    if(crossesWall(edges,loop.perimeter)||(runs!==edges&&crossesWall(runs,loop.perimeter)))
+      desc.local='wall';
     if(!desc.local&&depth>.085*diameter)desc.local='bent';
-    if(!desc.local&&pts.length>=8&&cv<=.045&&2*Math.PI*area/loop.perimeter**2>.85)desc.local='round';
+    // Chord midpoints lie closer to the center of a coarse circular rim.
+    // Keep the original corner test as well as the measured sample test.
+    if(!desc.local&&2*Math.PI*area/loop.perimeter**2>.85&&
+       (regular(pts)||(runs!==edges&&regular(runs.map(e=>e.corner)))))desc.local='round';
     return desc;
   }
 
