@@ -27,6 +27,12 @@ async function run(op,a,b,opt) {
  assert.equal((await run('holes',patch)).info.loops.length,0);
  console.log('PASS • Two selected holes, 30 → 0 open edges, 26 new faces, all original vertices and STL checks preserved.');
  const broken=demo(),whole=demo(false);
+ for(const op of ['denoise','subdivide','adaptive']){
+   const {m:refined}=await run(op,whole,null,{});
+   assert.deepEqual((await run('preflight',refined)).info.audit,closed);
+   assert.deepEqual((await run('audit',refined)).info,closed);
+ }
+ console.log('PASS • All three Refine modes transferred and reimported through STL with clean checks.');
  const {m:res}=await run('mirror',broken,null,{axis:0,side:-1,offset:0});
  function pts(g){return Array.from({length:g.p.length/3},(_,i)=>g.p.slice(i*3,3*i+3).join(',')).sort()}
  assert.deepEqual(pts(res),pts(whole));

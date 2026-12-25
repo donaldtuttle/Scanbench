@@ -47,10 +47,16 @@ Choose **Save rescan list** before leaving Repair. The CSV lists the active laye
 
 A cap spans the existing edges. If the gap wraps around a corner or follows a curved profile, another scan may preserve its shape better. [See the repair limits](repair.md#limits).
 
+## Refine a surface
+
+Choose **Denoise** to reduce noise and check **Motion** for displacement in millimeters. Choose **Subdivide** for an even fourfold increase in triangle count, or **Adaptive Remesh** to add triangles near bends. Switch **Before** and **After** in **Wireframe** to see the edge layout. **Discard preview** lets you compare another method against the same original. **Apply edit** adds one undo step.
+
+[See the defaults and bracket results](refine.md). Density changes alone cannot recover detail that was never scanned.
+
 ## Check the result
 
 Use **Refine** to limit movement when smoothing or fitting a face. Use **Compare** to check the edited surface against a pinned reference. In **Inspect**, check the mesh topology, wall thickness, mounting gap and other critical dimensions.
 
 Zero open edges alone cannot confirm a printable solid. Review nonmanifold edges, winding conflicts, disconnected surfaces and crossing triangles. **Export → STL** checks connectivity again after joining identical positions. Inspect the slicer layers and verify the fit against the original part.
 
-Export your work before closing the tab. The geometry files omit textures, materials and edit history.
+Export your work before closing the tab. The app reads OBJ as a single set of positions and triangles. Part names, material assignments, UVs, textures and edit history do not survive export. Keep the source files.

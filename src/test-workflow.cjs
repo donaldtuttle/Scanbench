@@ -44,6 +44,57 @@ const fit=(m,n,e=1e-4)=>assert.ok(Math.abs(m-n)<e,m+' vs '+n);
 const select=(x,y)=>api.pick(...view.project([x,y,14]));
 (async()=>{
  const expected={boundary:0, nonmanifold:0, degenerate:0, components:1, inconsistent:0};
+ // Check Refine on a fresh copy of the same bracket for each pass.
+ setTab('Refine');
+ assert.match(h,/Denoise/);assert.match(h,/Adaptive Remesh/);assert.match(h,/Subdivide/);
+ await go('intactDemo');
+ const intact=get().doc.a;
+ assert.equal(intact.f.length/3,6860);
+ for(const [tool,name,n] of [[0,'Denoise',6860],[4,'Subdivide',27440],[5,'Adaptive Remesh',21218]]){
+   await go('refTool-'+tool);
+   assert.ok(h.includes('Preview '+name));
+   await go('tryFit');
+   const proposed=get().preview;
+   assert.equal(proposed.f.length/3,n);
+   assert.ok(h.includes('<span>Triangles</span><b>6,860</b><b>'+n.toLocaleString('en-US')+'</b>'));
+   assert.equal(api.scene().wire,tool!==0);
+   assert.equal(!!api.scene().heat,tool===0);
+   assert.throws(()=>api.chooseExport(intact,'scan'),/discard/);
+   if(tool===0)showExample('ref-denoise');
+   else{
+     showExample(tool===4?'ref-subdivide':'ref-adaptive');
+     const pixels=view.image.data.slice(),depth=view.zbuf.slice();
+     await go('refWire-0');
+     assert.equal(api.scene().wire,false);
+     assert.notDeepEqual(view.image.data,pixels);
+     assert.deepEqual(view.zbuf,depth);
+     await go('refWire-1');
+   }
+   await go('refView-0');
+   assert.equal(api.scene().items[0].mesh,intact);
+   assert.equal(els.faces.textContent,'6,860 triangles');
+   if(tool===4)showExample('ref-original');
+   await go('refView-1');
+   assert.equal(api.scene().items[0].mesh,proposed);
+   assert.equal(els.faces.textContent,n.toLocaleString('en-US')+' triangles');
+   await go('applyFit');
+   assert.equal(get().doc.a,proposed);assert.equal(get().doc.pinA,intact);
+   assert.equal(get().preview,null);assert.equal(api.scene().wire,false);
+   api.historyStep(true);assert.equal(get().doc.a,intact);
+   api.historyStep(false);assert.equal(get().doc.a,proposed);
+   api.historyStep(true);
+ }
+ await go('refTool-5');els.refSplit.value=1000;
+ await go('tryFit');assert.match(h,/No edges met both settings/);
+ assert.match(h,/data-action="applyFit"[^>]*disabled/);await go('applyFit');
+ assert.equal(get().doc.a,intact);await go('stop');
+ await go('refTool-1');assert.equal(get().mode,'fitPick');
+ view.cam('Top');api.refresh(true);select(-26,-25);assert.equal(get().points.length,1);
+ await go('refTool-4');assert.equal(get().points.length,0);
+ await go('tryFit');await go('stop');assert.equal(get().doc.a,intact);
+ assert.equal(get().preview,null);assert.equal(api.scene().wire,false);
+ await go('demo');
+ console.log('PASS • Denoise, Subdivide and Adaptive Remesh with counts, wire visibility, depth, motion, preview, pin, apply, undo, redo and no-op.');
  // Interactive repair on the real embedded example, plus both layers of a pair.
  setTab('Repair');assert.match(h,/Fill holes \/ Close mesh/);
  await go('findHoles');assert.match(h,/No open edges/);

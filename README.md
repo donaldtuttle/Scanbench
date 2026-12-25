@@ -1,10 +1,10 @@
 # Scanbench
 
-**By Don Tuttle** · OpenAI Codex assisted with the sidewall tests and repair guidance. [Credits and references](docs/credits.md)
+**By Don Tuttle** · OpenAI Codex assisted with the repair and refinement tools and tests. [Credits and references](docs/credits.md)
 
 How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on a bracket with two missing patches. Scanbench highlights the broken edges in orange and previews the new triangles in teal. The bolt holes and center slot stay open.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 1.4](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all six versions](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 1.5](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all seven versions](CHANGELOG.md)
 
 | Find holes · 30 open edges | Preview close mesh · 0 open edges |
 | :--- | :--- |
@@ -33,6 +33,18 @@ Choose **Repair → Try missing walls**. The scanner missed the inside of a smal
 
 For your own mesh, choose **Repair → Find holes**. Check every proposed patch against the part. [How the warnings work](docs/repair.md#where-to-rescan).
 
+## Compare three ways to refine a mesh
+
+Choose **Refine → Try intact bracket** in the [1.5 download](Scanbench.html). Preview each tool with its default settings. Use **Discard preview** between tests so each starts from the same mesh.
+
+| Tool | Before → after | What to look for |
+| --- | ---: | --- |
+| Denoise | 6,860 → 6,860 | **Motion** shows which vertices moved. The triangle count stays the same. |
+| Subdivide | 6,860 → 27,440 | **Wireframe** shows four smaller triangles for every original triangle. |
+| Adaptive Remesh | 6,860 → 21,218 | Look near the bends and compare the long triangles on the flat top. |
+
+All three kept the six bores and center slot clear. [See the wireframe, sharp-edge checks and limits](docs/refine.md).
+
 ## Reproduce the labeled bracket
 
 The [labeled-bracket example](examples/labeled-bracket/README.md) exports the
@@ -48,7 +60,7 @@ Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your g
 
 - **Register** matches two passes of the same part. **Align** squares the part to XYZ.
 - **Mirror** rebuilds a broken side from the intact half. **Repair → Find holes** lets you select individual gaps.
-- **Refine** smooths or fits a surface. **Compare** shows how far it moved. **Inspect** checks dimensions and mesh topology.
+- **Refine** reduces noise, adds triangles or fits a surface. **Compare** shows how far it moved. **Inspect** checks dimensions and mesh topology.
 
 [See which gaps can be filled](docs/repair.md) and when to scan the surface again.
 

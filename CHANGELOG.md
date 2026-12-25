@@ -6,6 +6,12 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [1.5](versions/Scanbench-1.5.html) · Compare surface motion and triangle density
+
+**Refine → Try intact bracket** opens the reference part. Denoise shows vertex motion. Subdivide and Adaptive Remesh show the new edges in wireframe. Preview counts compare both triangles and vertices. Repair now checks straight runs along subdivided rims when recognizing missing walls and possible drilled openings.
+
+[Refine guide](docs/refine.md) · [Mesh operations](src/remesh.js) · [Bracket checks](src/test-refine-bracket.cjs) · [Credits](docs/credits.md)
+
 ## [1.4](versions/Scanbench-1.4.html) · Find out where to rescan
 
 **Repair → Try missing walls** highlights a missing bore wall and a partial wall. Click a dashed magenta outline for a close view, the reason for the warning and a suggested scan angle. Export the locations as CSV. Individual and batch fills leave these areas open.
