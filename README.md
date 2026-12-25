@@ -1,5 +1,7 @@
 # Scanbench
 
+**By Don Tuttle** · OpenAI Codex assisted with the sidewall tests and repair guidance. [Credits and references](docs/credits.md)
+
 How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on a bracket with two missing patches. Scanbench highlights the broken edges in orange and previews the new triangles in teal. The bolt holes and center slot stay open.
 
 **[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Download Scanbench 1.3](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all five versions](CHANGELOG.md)
@@ -48,6 +50,8 @@ Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your g
 Export before closing the tab. For a replacement part, check the critical dimensions against the original and inspect the slicer layers.
 
 ## Contributing and reuse
+
+[Project credits and prior work](docs/credits.md) cover the practice bracket, AI assistance, mesh repair and scan alignment.
 
 [Report an issue](https://github.com/donaldtuttle/Scanbench/issues) or [read the contributor guide](CONTRIBUTING.md) to build the offline edition and check a change.
 
