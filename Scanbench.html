@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MALFEuF7vRHgfKJv1++4691lVxxFWVajXTJSW0cKkNA=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.0.1 • CAD and mesh repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I6PXT1WuKmENnbcZbdLPWLKL16PXmn+SQ8j+8HHkU7M=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.0.2 • CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -181,6 +181,11 @@ aside{overflow:hidden}
 .cadChips span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere;max-width:100%}
 .cadCounts{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tint);padding:10px 0;border-radius:8px;color:#32685f}
 .cadCounts div{text-align:center;font-size:11px}.cadCounts b{display:block;font-size:16px;color:#075f57}
+.cadViewControls{display:grid;grid-template-columns:minmax(0,1fr) 40px 40px;gap:6px}
+.cadViewControls button{min-height:40px;padding:4px;font-size:19px;touch-action:manipulation}
+.cadViewControls .cadWire{font-size:12px;white-space:normal}
+.cadViewControls .cadWire[aria-pressed="true"]{background:#193b52;border-color:#193b52;color:white}
+@media(pointer:coarse){.cadViewControls{grid-template-columns:minmax(0,1fr) 44px 44px}.cadViewControls button{min-height:44px}}
 #readerStatus{color:#884706;overflow-wrap:anywhere}
 @media(max-width:1060px){#panel .mini{font-size:11px;padding:5px 6px}}
 @media(max-width:790px){nav{overflow-x:auto}nav button.flat{flex-shrink:0}}
@@ -188,7 +193,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0.1</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0.2</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -4979,7 +4984,7 @@ class Viewer {
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
    const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
-   const wire=!!state.wire,stroke=.45*s+.5;
+   const wire=!!state.wire;
    if(heat){
      if(this.fields?.length!==len)this.fields=new Float32Array(len);
      this.fields.fill(NaN);
@@ -5030,20 +5035,22 @@ class Viewer {
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        // A barycentric weight times its projected altitude is distance to
-       // the opposite edge in screen samples. Fade subpixel triangles so
-       // dense patches stay readable until the user zooms in.
-       let ha,hd,he,ink;
+       // the opposite edge in screen samples. Limit line weight on narrow
+       // facets without fading edges to zero on densely tessellated models.
+       let ha,hd,he,ink,stroke,lightInk;
        if(wire){
          const area2=Math.abs(nz);
          ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
          hd=area2/Math.sqrt(L*L+M*M);
          he=area2/Math.sqrt(U*U+V*V);
+         stroke=Math.min(.67*s+.5,.5+.27*Math.min(ha,hd,he));
+         lightInk=.2126*r+.7152*gg+.0722*bb<120;
          if(mask){
            if(!mask[i+1])ha=Infinity;
            if(!mask[i+2])hd=Infinity;
            if(!mask[i])he=Infinity;
          }
-         ink=.75*Math.min(1,area2/(10*s*s));
+         ink=.43+.50*Math.min(1,area2/(10*s*s));
        }
        let q0=0,q1=0,q2=0,correction=0;
        if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
@@ -5072,7 +5079,9 @@ class Viewer {
               const dist=Math.min(ha===Infinity?Infinity:(1-j-k)*ha,hd===Infinity?Infinity:j*hd,he===Infinity?Infinity:k*he);
               if(dist<stroke){
                 const alpha=ink*Math.min(1,stroke-dist);
-                rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;
+                rgba[o]=r+((lightInk?245:6)-r)*alpha;
+                rgba[o+1]=gg+((lightInk?251:18)-gg)*alpha;
+                rgba[o+2]=bb+((lightInk?255:32)-bb)*alpha;
                 continue;
               }
             }
@@ -5810,14 +5819,14 @@ const StepReader=(()=>{
 
 // Session-only display preferences. Assembly geometry and the selection live in
 // the undoable document. The verified reader never sees data from an online URL.
-let cadMode=2,cadSplit=false,cadWire=true,cadSolo=false,cadReview=null;
+let cadMode=2,cadSplit=false,cadWire=false,cadSolo=false,cadReview=null;
 let cadAngle=11.25,cadDeflection=.02;
 const cadModes=['triangles','quads','polygons'];
 const cadEsc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const cadColor=rgb=>'rgb('+rgb.map(x=>Math.round(x*255)).join(',')+')';
 const cadSafeTabs=['CAD','Refine','Repair','Inspect','Compare'];
 function cadReset(){
- cadReview=null;cadSolo=false;cadWire=true;cadMode=2;cadSplit=false;
+ cadReview=null;cadSolo=false;cadWire=false;cadMode=2;cadSplit=false;
  cadDeflection=.02;cadAngle=11.25;
 }
 function cadValid(){
@@ -5830,6 +5839,18 @@ function cadScene(){
 }
 function cadCount(){
  return doc.cad?doc.cad.parts.reduce((n,m)=>n+m.f.length/3,0):fixed().f.length/3;
+}
+function cadWireLabel(){
+ return cadValid()?'Output wireframe':'Triangle wireframe';
+}
+function cadViewControls(){
+ const label=cadWireLabel();
+ const caption=(cadWire?'Hide ':'Show ')+label.toLowerCase();
+ return `<div class="cadViewControls">
+   <button data-action="cadWire" class="cadWire" aria-label="${label}" aria-pressed="${cadWire}">${caption}</button>
+   <button data-action="cadZoom-0" aria-label="Zoom out" title="Zoom out">−</button>
+   <button data-action="cadZoom-1" aria-label="Zoom in" title="Zoom in">+</button>
+ </div>`;
 }
 function cadAssemblyPanel(){
  const a=doc.cad;
@@ -5880,7 +5901,7 @@ function cadPanel(){
    ${c?`<div class="cadCounts"><div><b>${count(c.triangles)}</b>Triangles</div><div><b>${count(c.quads)}</b>Quads</div><div><b>${count(c.ngons)}</b>N-gons</div></div>
    <div class="row end small"><b>${count(total)} faces</b><span>${count(c.objects)} ${c.objects===1?'object':'objects'} · ${count(n)} input tris</span></div>`:''}
    ${r?.crossings?note(count(r.crossings)+' crossing triangle pairs in the assembly. Check fit and tessellation before using the output.','warn'):''}
-   ${seg('cadWire',['Shaded',c?'Output wireframe':'Triangle wireframe'],+cadWire)}
+   ${n?cadViewControls():''}
    ${!n?note('Open a triangle mesh or STEP model to preview polygons.'):
    n>(cadMode?250000:1000000)?note(cadMode?'Switch to Triangles or reduce the input to 250,000 triangles.':'Use coarser settings to stay below 1,000,000 triangles.','warn'):
    c?act('cadSave',r.crossings?'Save ZIP with crossings':'Save OBJ + MTL · ZIP','save','primary wide'):act('cadPreview','Preview polygon output','eye','primary wide')}
@@ -6064,7 +6085,18 @@ async function cadAction(key,i){
    case 'cadRetess':return cadStepImport(a.source,a.filename,true);
    case 'cadGroup':cadSplit=!!i;break;
    case 'cadMode':cadMode=i;break;
-   case 'cadWire':cadWire=!!i;break;
+   case 'cadWire':{
+     // Toggle in place so touch users keep the same scroll position.
+     if(!cadCount())return;
+     cadWire=!cadWire;
+     const button=$('panel').querySelector('[data-action="cadWire"]');
+     if(button){
+       button.setAttribute('aria-pressed',String(cadWire));
+       button.textContent=(cadWire?'Hide ':'Show ')+cadWireLabel().toLowerCase();
+     }
+     updateStatus();paint();return;
+   }
+   case 'cadZoom':view.zoom(view.w/2,view.h/2,i?1.5:1/1.5);paint();return;
    case 'cadSolo':cadSolo=!!i;refresh(true);return;
    case 'cadPart':return cadSelect(i);
    case 'cadRefine':return cadTab('Refine');
@@ -6192,14 +6224,15 @@ function updateStatus(){
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
  const selection=$('cadSelection');
- selection.hidden=!(tab==='CAD'&&doc.cad);
+ selection.hidden=tab!=='CAD'||!tot('f');
  if(!selection.hidden){
-   selection.textContent=(cadSolo?'Isolated':'Selected')+' · '+doc.a.name;
+   const display=cadWire?cadWireLabel():'Shaded';
+   selection.textContent=display+(doc.cad?' · '+(cadSolo?'Isolated':'Selected')+' · '+doc.a.name:'');
    selection.title=selection.textContent;
  }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
- if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll to zoom';
+ if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll or use + and − to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);

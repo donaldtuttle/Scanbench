@@ -13,7 +13,8 @@ example = root / 'examples' / 'cad'
 
 def verify(browser, width, height):
     page = browser.new_page(viewport=dict(width=width, height=height),
-                            is_mobile=width < 500, has_touch=width < 500, accept_downloads=True)
+                            is_mobile=width < 500, has_touch=width < 500,
+                            device_scale_factor=3 if width < 500 else 1, accept_downloads=True)
     page.set_default_timeout(15000)
     errors, network = [], []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -36,8 +37,56 @@ def verify(browser, width, height):
         assert chooser.value.is_multiple() == (action != 'cadMtl')
         chooser.value.set_files(files)
 
-    def export(objects, faces=None):
-        act('cadPreview')
+    def wire_check():
+        # Compare only canvas pixels. A label or button changing by itself
+        # must not satisfy the test. Exercise actual taps on the phone layout.
+        def pixels():
+            return page.locator('#world').evaluate("""async canvas => {
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                return canvas.toDataURL();
+            }""")
+
+        def press(key):
+            button = panel.locator(f'[data-action="{key}"]')
+            if width < 500:
+                button.tap()
+            else:
+                button.click()
+
+        toggle = panel.locator('[data-action="cadWire"]')
+        badge = page.locator('#cadSelection')
+        expect(toggle).to_have_text('Show triangle wireframe')
+        expect(toggle).to_have_attribute('aria-pressed', 'false')
+        shaded = pixels()
+        press('cadWire')
+        expect(badge).to_contain_text('Triangle wireframe')
+        expect(toggle).to_have_text('Hide triangle wireframe')
+        triangles = pixels()
+        assert triangles != shaded
+        press('cadWire')
+        expect(badge).to_contain_text('Shaded')
+        assert pixels() == shaded
+        press('cadPreview')
+        expect(toggle).to_have_text('Hide output wireframe')
+        expect(badge).to_contain_text('Output wireframe')
+        output = pixels()
+        assert output != triangles and output != shaded
+        press('cadWire')
+        expect(toggle).to_have_text('Show output wireframe')
+        assert pixels() == shaded
+        press('cadWire')
+        expect(toggle).to_have_attribute('aria-pressed', 'true')
+        assert pixels() == output
+        press('cadZoom-1')
+        assert pixels() != output
+        press('cadZoom-0')
+        expect(panel.locator('[data-action="cadSave"]')).to_be_visible()
+
+    def export(objects, faces=None, check_wire=False):
+        if check_wire:
+            wire_check()
+        else:
+            act('cadPreview')
         with page.expect_download() as saving:
             act('cadSave')
         with ZipFile(BytesIO(saving.value.path().read_bytes())) as z:
@@ -59,7 +108,7 @@ def verify(browser, width, height):
     pick.set_input_files(dict(name='reader.tgz', mimeType='application/gzip', buffer=archive))
     expect(panel).to_contain_text('1,056 tris')
     expect(panel).to_contain_text('512 tris')
-    saved = export(2, 850)
+    saved = export(2, 850, check_wire=True)
     assert b'o Fixture/Plate' in saved[0]['buffer'] and b'o Fixture/Bushing' in saved[0]['buffer']
     assert saved[1]['buffer'].count(b'newmtl ') == 2
     act('cadMode-0')
@@ -92,7 +141,7 @@ def verify(browser, width, height):
     expect(panel).to_contain_text('No open edges')
     upload([example / 'parts-source.obj', example / 'parts.mtl'])
     expect(panel).to_contain_text('Amber')
-    paired = export(2)
+    paired = export(2, check_wire=True)
     for entry in (example / 'parts.mtl').read_bytes().split(b'\n\n'):
         assert entry.strip() in paired[1]['buffer']
 
@@ -129,7 +178,7 @@ def verify(browser, width, height):
     expect(panel).to_contain_text('108 tris')
     export(6)
     assert not errors and not network, (errors, network)
-    print(f'PASS {width} × {height}, STEP, OBJ, paired and separate MTL, .txt fallback, reader verification, isolated edits, undo, ZIP, offline')
+    print(f'PASS {width} × {height}, CAD wireframe pixels, zoom, STEP, OBJ, paired and separate MTL, .txt fallback, reader verification, isolated edits, undo, ZIP, offline')
     page.close()
 
 

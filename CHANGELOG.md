@@ -6,6 +6,10 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.0.2](versions/Scanbench-2.0.2.html) · CAD wireframe controls
+
+CAD opens shaded. One button switches the wireframe on and off, and a label in the viewport identifies the active view. Output preview shows just the exported edges. Lines switch between light and dark to stay visible against material colors. Use **+** and **−** beside the button to inspect closely spaced edges on a phone.
+
 ## [2.0.1](versions/Scanbench-2.0.1.html) · Load OBJ materials separately
 
 The model picker now shows all files and Scanbench checks the selection after you choose it. Open an OBJ, then use **Load MTL** to add colors without replacing the mesh. A plain-text copy also works if a file provider dims the MTL. [iPhone and iPad workflow](docs/cad.md#open-an-obj-and-its-materials)
