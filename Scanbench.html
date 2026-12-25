@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Scanbench 1.5 • Refine and repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C+dRr0Vyg8uKeTsjYKC5UbwdnQPF5IIJohxiKNEHDYI=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.0 • CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -169,15 +169,30 @@ aside{overflow:hidden}
 .patchSummary span{font-weight:600;font-size:17px;color:#213c58}
 @media(max-height:805px) and (min-width:791px){nav button.flat{min-height:48px;gap:2px;padding:4px}}
 @media(max-width:1030px){.rimChoice{font-size:11px;gap:4px}.rimChoice small{font-size:10px}}
+#cadSelection{position:absolute;top:68px;left:18px;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#162c40e8;border-radius:6px;font-size:12px;color:white;padding:5px 10px;pointer-events:none}
+@media(max-width:790px){#cadSelection{top:47px;left:8px;font-size:11px}}
+/* The part list keeps object names in text and material colors in swatches. */
+.cadTree{position:relative;display:grid;gap:4px;max-height:156px;overflow:auto}
+.cadPart{display:grid;grid-template-columns:11px minmax(0,1fr) auto;text-align:left;padding:6px 9px}
+.cadPart span,.cadLabel,.cadPath{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.cadPath,.cadPart small{color:var(--text);font-size:11px;font-weight:500}
+.cadChip{display:inline-block;width:11px;height:11px;flex-shrink:0;border-radius:3px;box-shadow:inset 0 0 0 1px #182c4422}
+.cadChips{display:flex;gap:6px 10px;flex-wrap:wrap;font-size:12px;color:var(--text)}
+.cadChips span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere;max-width:100%}
+.cadCounts{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tint);padding:10px 0;border-radius:8px;color:#32685f}
+.cadCounts div{text-align:center;font-size:11px}.cadCounts b{display:block;font-size:16px;color:#075f57}
+#readerStatus{color:#884706;overflow-wrap:anywhere}
+@media(max-width:1060px){#panel .mini{font-size:11px;padding:5px 6px}}
+@media(max-width:790px){nav{overflow-x:auto}nav button.flat{flex-shrink:0}}
 </style>
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">1.5</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
- <span class="split"></span><button id="open" data-icon="open">Open scan</button><button class="primary" id="export" data-icon="save">Export</button>
+ <span class="split"></span><button id="open" data-icon="open">Open</button><button class="primary" id="export" data-icon="save">Export</button>
 </header>
 <main>
  <nav id="nav" aria-label="Tools"></nav>
@@ -192,15 +207,16 @@ aside{overflow:hidden}
      <button class="flat" id="fit" data-icon="fit" title="Fit view (F)"></button>
     </div>
   </div>
+  <div id="cadSelection" hidden aria-live="polite"></div>
   <div id="probe" hidden></div><div id="legend" hidden></div>
   <div id="tip"></div><div hidden role="status" id="notice"></div>
  </div>
  <aside><div id="panel"></div><div id="dims"></div></aside>
 </main>
-<footer><span class="row" style="color:#007363"><span class="dot"></span>Local only</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
+<footer><span class="row" style="color:#007363"><span class="dot"></span>Local files</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
 <dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
 <div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
-<input hidden type="file" id="files" accept=".stl,.obj,.ply,.3mf">
+<input hidden type="file" id="files" multiple accept=".stl,.obj,.ply,.3mf,.step,.stp,.mtl">
 <script type="text/plain" id="worker">
 // Geometry-only codecs. Coordinates are kept in source units (assumed mm).
 const Formats = (() => {
@@ -228,6 +244,11 @@ const Formats = (() => {
           next.set(a); a=next;
         }
         a[n++]=x; a[n++]=y; a[n++]=z;
+      },
+      preservePrecision() {
+        if(Type===Float64Array)return;
+        Type=Float64Array;
+        a=new Type(a);
       },
       get count() { return n/3; },
       get data() { return a; },
@@ -265,7 +286,13 @@ const Formats = (() => {
       if (!/^[vf](?:\s|$)/.test(line)) return;
       const parts = line.split(/\s+/);
       if (parts[0]==='v') {
-        verts.push(asciiNumber(parts[1]),asciiNumber(parts[2]),asciiNumber(parts[3]));
+        const x=asciiNumber(parts[1]),y=asciiNumber(parts[2]),z=asciiNumber(parts[3]);
+        if(Math.fround(x)!==x||Math.fround(y)!==y||Math.fround(z)!==z){
+          if(!Number.isFinite(Math.fround(x))||!Number.isFinite(Math.fround(y))||!Number.isFinite(Math.fround(z)))
+            throw Error('OBJ coordinate outside numeric limits.');
+          verts.preservePrecision();
+        }
+        verts.push(x,y,z);
       } else {
         if (parts.length<4) throw Error('Incomplete OBJ face.');
         let a,b;
@@ -673,7 +700,7 @@ const ThreeMF = (() => {
     check(id===built,'build item does not match the mesh');
     return {p,f};
   }
-  return {async parse(input){return mesh(await unpack(input))}};
+  return {checksum,async parse(input){return mesh(await unpack(input))}};
 })();
 
 // R is a row-major orthonormal frame. Coordinates in that frame are R * point + t.
@@ -1721,15 +1748,18 @@ function relaxFolds(mesh) {
 async function stlPreflight(a){
  const blob=Formats.exportFile(a,'stl'), m=Formats.parse(await blob.arrayBuffer(),'roundtrip.stl');
  if(m.f.length!==a.f.length)throw Error('STL triangle count changed during validation.');
+ let maxRounding=0;
  for(let j=0;j<a.f.length;j++){
    const i=a.f[j]*3,k=m.f[j]*3;
-   if(a.p[i]!==m.p[k] || a.p[i+1]!==m.p[k+1] || a.p[i+2]!==m.p[k+2])
+   for(let h=0;h<3;h++)if(Math.fround(a.p[i+h])!==m.p[k+h])
      throw Error('Triangle positions or winding changed during validation.');
+   if(a.p instanceof Float64Array)maxRounding=Math.max(maxRounding,
+     Math.hypot(a.p[i]-m.p[k],a.p[i+1]-m.p[k+1],a.p[i+2]-m.p[k+2]));
  }
  const source=Surgery.audit(a),out=Surgery.audit(m);
  const audit={...out,crossings:Crossings.check(m).crossings};
  const box=bounds(m);
- return {blob,info:{source,audit,box,triangles:m.f.length/3,sourceVertices:a.p.length/3,stlVertices:m.p.length/3}};
+ return {blob,info:{source,audit,box,...(maxRounding?{maxRounding}:{}),triangles:m.f.length/3,sourceVertices:a.p.length/3,stlVertices:m.p.length/3}};
 }
 
 // Directed unsigned deviation. Every sampled vertex and optional triangle
@@ -2628,8 +2658,15 @@ const Remesh=(()=>{
     return {mid,added,boundarySplits,faces};
   }
 
-  function split({p:src,f:tri},normal,{mid,added,faces}){
-    const p=new Float32Array(src.length+3*added),f=new Uint32Array(3*faces);
+  function split({p:src,f:tri,mat,patch,normals:corner},normal,{mid,added,faces}){
+    // Do not round new assembly midpoints back to float32. A separately
+    // refined contact cylinder can otherwise cut into the untouched part.
+    const Positions=mat||patch||src instanceof Float64Array?Float64Array:Float32Array;
+    const p=new Positions(src.length+3*added),f=new Uint32Array(3*faces);
+    const out={p,f};
+    if(mat)out.mat=new Uint32Array(faces);
+    if(patch)out.patch=new Uint32Array(faces);
+    if(corner)out.normals=new Float32Array(3*f.length);
     p.set(src);
     let cursor=src.length,write=0,source=0;
     for(let e=0;e<tri.length;e++)if(3*mid[e]===cursor){
@@ -2646,10 +2683,30 @@ const Remesh=(()=>{
         throw Error('Not enough coordinate precision for this split. Center the scan near the origin first.');
     }
     const v=new Float64Array(3);
+    // Midpoints share a position across faces but may have different shading
+    // on each side. Interpolate the source triangle's own corner normals.
+    function shade(id,offset){
+      let i=source;
+      while(i<source+3&&tri[i]!==id&&mid[i]!==id)i++;
+      if(i===source+3)throw Error('Missing parent corner.');
+      const a=3*i,b=3*next(i),dest=out.normals;
+      if(tri[i]===id){
+        for(let k=0;k<3;k++)dest[offset+k]=corner[a+k];
+      }else{
+        const x=corner[a]+corner[b],y=corner[a+1]+corner[b+1],z=corner[a+2]+corner[b+2];
+        const len=Math.hypot(x,y,z);
+        if(len>1e-10){
+          dest[offset]=x/len;dest[offset+1]=y/len;dest[offset+2]=z/len;
+        }else for(let k=0;k<3;k++)dest[offset+k]=normal[source+k];
+      }
+    }
     function emit(a,b,c){
       const size=vector(p,a,b,c,v);
       if(!size||dot(v,0,normal,source)<.99999*size)
         throw Error('A split would distort a triangle at this coordinate precision. Center the scan or use a coarser mesh.');
+      if(mat)out.mat[write/3]=mat[source/3];
+      if(patch)out.patch[write/3]=patch[source/3];
+      if(corner){shade(a,3*write);shade(b,3*write+3);shade(c,3*write+6)}
       f[write++]=a;f[write++]=b;f[write++]=c;
     }
     // A cyclic rotation keeps winding consistent in every split pattern.
@@ -2673,15 +2730,20 @@ const Remesh=(()=>{
       }
     }
     if(write!==f.length||cursor!==p.length)throw Error('Unexpected split count.');
-    return {p,f};
+    return out;
   }
 
   // Consider disjoint pairs only. A new diagonal must lie in a convex,
   // coplanar quad and improve the worse triangle's normalized area. Neither
   // the common edge of a crease nor any boundary is a candidate.
   function improve(m,oldVertices){
-    const {p,f}=m,{twin}=links(m),n=normals(m);
+    const {p,f,mat,patch,normals:corner}=m,{twin}=links(m),n=normals(m);
     const used=new Uint8Array(f.length/3),v=new Float64Array(3);
+    const scratch=corner?new Float32Array(18):null;
+    function match(a,b){
+      for(let k=0;k<3;k++)if(corner[3*a+k]!==corner[3*b+k])return false;
+      return true;
+    }
     function score(a,b,c,i){
       const s=vector(p,a,b,c,v);
       if(!s||dot(v,0,n,i)<(1-1e-12)*s)return 0;
@@ -2693,11 +2755,23 @@ const Remesh=(()=>{
       if(t<=e)continue;
       const i=base(e),j=base(t);
       if(used[i/3]||used[j/3]||dot(n,i,n,j)<1-1e-13)continue;
+      // Flipping between different labels moves their border. Never move
+      // the material, CAD face or hard normal seam even on a flat region.
+      if((mat&&mat[i/3]!==mat[j/3])||(patch&&patch[i/3]!==patch[j/3]))continue;
+      if(corner&&(!match(e,next(t))||!match(next(e),t)))continue;
       const a=f[e],b=f[next(e)],c=f[next(next(e))],d=f[next(next(t))];
       if(c<oldVertices&&d<oldVertices)continue;
       const before=Math.min(score(a,b,c,i),score(b,a,d,i));
       const after=Math.min(score(c,d,b,i),score(d,c,a,i));
       if(after<=before*1.01)continue;
+      if(corner){
+        const C=next(next(e)),D=next(next(t));
+        let k=0;
+        for(const id of [C,D,next(e),D,C,e]){
+          scratch[k++]=corner[3*id];scratch[k++]=corner[3*id+1];scratch[k++]=corner[3*id+2];
+        }
+        corner.set(scratch.subarray(0,9),3*i);corner.set(scratch.subarray(9),3*j);
+      }
       f[i]=c;f[i+1]=d;f[i+2]=b;f[j]=d;f[j+1]=c;f[j+2]=a;
       used[i/3]=used[j/3]=1;
       flips++;
@@ -2711,6 +2785,19 @@ const Remesh=(()=>{
     if(adaptive&&(!Number.isFinite(angle)||angle<=0||angle>=180||
        !Number.isFinite(minEdge)||minEdge<0))throw Error('Use a detail angle between 0 and 180° and a nonnegative split threshold.');
     budget(a.f.length/3*(adaptive?1:4));
+    for(const key of ['mat','patch']){
+      if(a[key]!=null&&(!(a[key] instanceof Uint32Array)||a[key].length*3!==a.f.length))
+        throw Error('Expected one '+key+' ID per triangle.');
+    }
+    if(a.normals!=null){
+      const n=a.normals;
+      if(!(n instanceof Float32Array)||n.length!==3*a.f.length)
+        throw Error('Expected one XYZ normal per corner.');
+      for(let i=0;i<n.length;i+=3){
+        const len=Math.hypot(n[i],n[i+1],n[i+2]);
+        if(!Number.isFinite(len)||!len)throw Error('Invalid corner normal.');
+      }
+    }
     const {report:old,twin}=links(a);
     old.crossings=Crossings.check(a).crossings;
     if(old.crossings)throw Error('Resolve existing triangle crossings before subdividing or remeshing.');
@@ -3696,6 +3783,666 @@ const Rescan = (() => {
   return {assess,junctions};
 })();
 
+// Adapter for occt-import-js 0.0.23. ReadStepFile returns positions already
+// placed in assembly space. Keep the geometry of every occurrence separate.
+const CadStep=(()=>{
+  'use strict';
+  const MAX_BYTES=64*1024*1024, MAX_PARTS=4096, MAX_MESH=2000000;
+  const fail=message=>{throw Error('STEP import. '+message)};
+  function label(s){
+    if(s==null)return '';
+    if(typeof s!=='string'||s.length>2048)fail('Invalid or oversized part name.');
+    return s.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+  }
+  const array=a=>Array.isArray(a)||ArrayBuffer.isView(a)&&Number.isSafeInteger(a.length);
+
+  // Quantity_Color channels in this binding are linear. Return display sRGB.
+  function srgb(x){
+    if(!Number.isFinite(x)||x<0||x>1)fail('Invalid surface colour.');
+    return x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055;
+  }
+  function finishes(mesh,name,count){
+    const ranges=mesh.brep_faces;
+    if(!Array.isArray(ranges)||!ranges.length||ranges.length>count)
+      fail('Missing or incomplete CAD face ranges.');
+    const mat=new Uint32Array(count),patch=new Uint32Array(count);
+    const materials=[],ids=new Map();
+    let cursor=0;
+    for(let j=0;j<ranges.length;j++){
+      const face=ranges[j];
+      if(face?.first!==cursor||!Number.isSafeInteger(face.last)||face.last<cursor||face.last>=count)
+        fail('Incomplete CAD face tessellation. Try a different tolerance.');
+      const c=face.color??mesh.color;
+      if(c!=null&&(!array(c)||c.length!==3))fail('Invalid surface colour.');
+      const rgb=c==null?[.72,.74,.77]:[srgb(c[0]),srgb(c[1]),srgb(c[2])];
+      const key=rgb.join(',');
+      if(!ids.has(key)){
+        if(materials.length>=4096)fail('More than 4,096 colours on one part.');
+        ids.set(key,materials.length);
+        materials.push({name:name+' finish '+(materials.length+1),rgb});
+      }
+      const end=face.last+1;
+      mat.fill(ids.get(key),cursor,end);
+      patch.fill(j,cursor,end);
+      cursor=end;
+    }
+    if(cursor!==count)fail('Incomplete CAD face ranges.');
+    return {materials,mat,patch};
+  }
+
+  // A face has its own vertex and normal arrays. Index equal positions only
+  // within this mesh, keeping each original corner normal across a crease.
+  // Use an open-addressed integer table to avoid a string per input vertex.
+  function indexed(xyz,idx,ns){
+    const count=xyz.length/3;
+    let size=8;
+    while(size<2*count)size*=2;
+    const slots=new Uint32Array(size),map=new Uint32Array(count),mask=size-1;
+    const p=new Float32Array(xyz.length),bits=new Uint32Array(p.buffer);
+    const f=new Uint32Array(idx.length),normals=new Float32Array(3*idx.length);
+    let used=0;
+    for(let k=0;k<idx.length;k++){
+      const v=idx[k];
+      if(!Number.isSafeInteger(v)||v<0||v>=count)fail('Invalid triangle index.');
+      const i=3*v;
+      if(!map[v]){
+        const t=3*used;
+        for(let d=0;d<3;d++){
+          const x=xyz[i+d];
+          if(!Number.isFinite(x)||!Number.isFinite(Math.fround(x)))fail('Invalid coordinate.');
+          p[t+d]=x||0;
+        }
+        let h=Math.imul(bits[t],73856093)^Math.imul(bits[t+1],19349663)^Math.imul(bits[t+2],83492791);
+        h=Math.imul(h^(h>>>16),0x7feb352d);
+        let s=(h^(h>>>15))&mask,probes=0;
+        while(slots[s]){
+          if(++probes>512)fail('Too many nearly coincident positions. Recenter or simplify the model.');
+          const j=slots[s]-1,o=3*j;
+          if(xyz[i]===xyz[o]&&xyz[i+1]===xyz[o+1]&&xyz[i+2]===xyz[o+2]){
+            map[v]=map[j];break;
+          }
+          s=(s+1)&mask;
+        }
+        if(!map[v]){slots[s]=v+1;map[v]=++used;}
+      }
+      f[k]=map[v]-1;
+    }
+    for(let i=0;i<f.length;i+=3){
+      const a=3*f[i],b=3*f[i+1],c=3*f[i+2];
+      const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+      const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+      const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u,len=Math.hypot(nx,ny,nz);
+      if(!len)fail('A triangle collapsed at scan precision. Recenter the part or use a coarser mesh.');
+      for(let k=i;k<i+3;k++){
+        const q=3*idx[k],o=3*k;
+        let dx=nx,dy=ny,dz=nz,s=len;
+        if(ns){
+          const m=Math.hypot(ns[q],ns[q+1],ns[q+2]);
+          if(!Number.isFinite(ns[q])||!Number.isFinite(ns[q+1])||!Number.isFinite(ns[q+2])||!Number.isFinite(m))
+            fail('Invalid corner normal.');
+          if(m){dx=ns[q];dy=ns[q+1];dz=ns[q+2];s=m;}
+        }
+        normals[o]=dx/s;normals[o+1]=dy/s;normals[o+2]=dz/s;
+      }
+    }
+    return {p:p.slice(0,3*used),f,normals};
+  }
+
+  function read(occt,bytes,{deflection=.02,angle=11.25}={}){
+    if(typeof occt?.ReadStepFile!=='function')fail('The CAD engine is unavailable.');
+    if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>MAX_BYTES)
+      fail('Choose a nonempty STEP file up to 64 MiB.');
+    const text=new TextDecoder();
+    if(!/^\s*ISO-10303-21\s*;/i.test(text.decode(bytes.subarray(0,1024)))||
+       !/END-ISO-10303-21\s*;/i.test(text.decode(bytes.subarray(-4096))))
+      fail('Expected a complete, uncompressed STEP Part 21 file.');
+    if(!Number.isFinite(deflection)||deflection<.0001||!Number.isFinite(angle)||angle<.1||angle>=180)
+      fail('Use a deflection of at least 0.0001 mm and an angle from 0.1° to below 180°.');
+    let result;
+    try{
+      result=occt.ReadStepFile(bytes,{linearUnit:'millimeter',linearDeflectionType:'absolute_value',
+        linearDeflection:deflection,angularDeflection:angle*Math.PI/180});
+    }catch{fail('The CAD engine could not tessellate this file. Try a smaller model or coarser mesh.');}
+    if(!result?.success||!Array.isArray(result.meshes)||!result.meshes.length)
+      fail('No supported tessellated surfaces were found.');
+    const {meshes}=result,parts=[],seen=new Set();
+    if(meshes.length>MAX_PARTS)fail('More than 4,096 parts.');
+    let vertices=0,triangles=0,nodes=0;
+    function visit(node,path,depth){
+      if(depth>64||++nodes>65536)fail('Assembly hierarchy too large or deeply nested.');
+      if(!Array.isArray(node?.children)||!Array.isArray(node.meshes))fail('Invalid assembly hierarchy.');
+      const local=label(node.name),branch=local?[...path,local]:path;
+      for(const id of node.meshes){
+        if(!Number.isSafeInteger(id)||!meshes[id]||seen.has(id))fail('Invalid assembly mesh reference.');
+        seen.add(id);
+        const mesh=meshes[id],name=label(mesh.name)||local||'Part '+(id+1);
+        const xyz=mesh.attributes?.position?.array,idx=mesh.index?.array,ns=mesh.attributes?.normal?.array;
+        if(!array(xyz)||!array(idx)||!idx.length||idx.length%3||!xyz.length||xyz.length%3||
+           (ns!=null&&(!array(ns)||ns.length!==xyz.length)))fail('Invalid CAD mesh arrays.');
+        vertices+=xyz.length/3;triangles+=idx.length/3;
+        if(vertices>MAX_MESH||triangles>MAX_MESH)fail('Over 2,000,000 source vertices or triangles. Use a coarser mesh.');
+        const ancestors=local&&local!==name?branch:path;
+        parts.push({name,path:ancestors.slice(),...finishes(mesh,name,idx.length/3),...indexed(xyz,idx,ns)});
+      }
+      for(const child of node.children)visit(child,branch,depth+1);
+    }
+    visit(result.root,[],0);
+    if(seen.size!==meshes.length)fail('Incomplete assembly hierarchy.');
+    return parts;
+  }
+  return {read};
+})();
+
+// OBJ assembly reader. Each object has its own position indices. A change of
+// material, UV or normal never breaks the shared edges within the object.
+// Only caller-supplied text is read. Paths and texture references stay inert.
+const CadObj=(()=>{
+  'use strict';
+  const fallback=[.22,.47,.69],maxPoints=12000000,maxTriangles=4000000;
+  function lines(text,format,visit){
+    if(typeof text!=='string'||text.length>268435456)throw Error('Expected '+format+' text up to 256 Mi characters.');
+    let tail='',row=0;
+    for(const match of text.matchAll(/[^\r\n]+|\r\n?|\n/g)){
+      const value=match[0];
+      if(value[0]==='\n'||value[0]==='\r'){row++;continue}
+      if(tail.length+value.length>1048576)throw Error(format+' line too long.');
+      const chunk=value.split('#',1)[0].trim();
+      if(chunk.endsWith('\\')){tail+=chunk.slice(0,-1)+' ';continue}
+      const line=(tail+chunk).trim();
+      tail='';
+      if(!line)continue;
+      const i=line.search(/\s/);
+      try{visit(i<0?line:line.slice(0,i),i<0?'':line.slice(i).trim())}
+      catch(e){throw Error(format+' line '+(row+1)+'. '+e.message)}
+    }
+    if(tail)throw Error('Truncated '+format+' continuation.');
+  }
+  function label(s){
+    if(!s||s.length>2048||/[\x00-\x1f\x7f]/.test(s))throw Error('Invalid object, group or material name.');
+    return s;
+  }
+  function numeric(token){
+    if(token.length>256||!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(token)||
+       !Number.isFinite(Math.fround(+token)))throw Error('Invalid numeric value.');
+    return Number(token);
+  }
+  function readColors(text){
+    const colors=new Map();
+    let name;
+    lines(text,'MTL',(key,s)=>{
+      if(key==='newmtl'){
+        name=label(s);colors.set(name,fallback);
+        if(colors.size>65536)throw Error('Too many materials.');
+      }else if(key==='Kd'){
+        if(!name)throw Error('Kd requires a material.');
+        const rgb=s.split(/\s+/);
+        if(rgb[0]==='spectral'||rgb[0]==='xyz')return;
+        if(rgb.length===1)rgb.push(rgb[0],rgb[0]);
+        if(rgb.length!==3)throw Error('Expected diffuse RGB.');
+        colors.set(name,rgb.map(v=>Math.min(1,Math.max(0,numeric(v)))));
+      }
+    });
+    return colors;
+  }
+  function index(s,n,kind){
+    if(!/^[+-]?\d+$/.test(s)||!Number.isSafeInteger(+s)||+s===0||Math.abs(+s)>n)
+      throw Error('Invalid '+kind+' index.');
+    return +s>0?+s-1:n+(+s);
+  }
+  function object(name){
+    const path=name.split('/').map(v=>v.trim()).filter(Boolean);
+    return {name:path.pop()||name,path,ids:new Map(),p:[],f:[],mat:[],materials:[],palette:new Map(),vn:null};
+  }
+  function geometric(p,i,j,k,checkOnly=false){
+    const a=3*i,b=3*j,c=3*k;
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;
+    if(!nx&&!ny&&!nz)throw Error('Zero-area triangle at import precision.');
+    if(!checkOnly)return unit(nx,ny,nz);
+  }
+  function finish({name,path,p,f,mat,materials,vn},normals){
+    const Positions=p.some(v=>Math.fround(v)!==v)?Float64Array:Float32Array;
+    const part={name,path,p:new Positions(p),f:new Uint32Array(f),mat:new Uint32Array(mat),materials};
+    if(!vn)return part;
+    // OBJ can mix explicit and absent corner normals. Use only the affected
+    // face's geometric normal for missing corners. Never smooth a material seam.
+    const out=part.normals=new Float32Array(3*f.length);
+    for(let i=0;i<f.length;i+=3){
+      let normal;
+      for(let j=i;j<i+3;j++){
+        const k=3*vn[j];
+        if(k>=0){
+          out[3*j]=normals[k];out[3*j+1]=normals[k+1];out[3*j+2]=normals[k+2];
+        }else{
+          if(!normal)normal=geometric(p,f[i],f[i+1],f[i+2]);
+          out.set(normal,3*j);
+        }
+      }
+    }
+    return part;
+  }
+  function unit(x,y,z){
+    const length=Math.hypot(x,y,z);
+    if(!length)throw Error('Zero length normal or degenerate face.');
+    return [x/length,y/length,z/length];
+  }
+  function read(objText,mtlText=''){
+    const colors=readColors(mtlText),p=[],normals=[],groups=new Map(),parts=[];
+    let tex=0,target,explicit=false,name='Object',material='Default';
+    let triangles=0,positions=0,polygonWork=0,materials=0;
+    lines(objText,'OBJ',(key,s)=>{
+      if(key==='v'||key==='vn'||key==='vt'){
+        const args=s.split(/\s+/);
+        if(key==='vt'){
+          if(args.length>3)throw Error('Invalid texture coordinates.');
+          args.forEach(numeric);
+          if(++tex>maxPoints)throw Error('Too many texture coordinates.');
+          return;
+        }
+        if(args.length<3||args.length>8||(key==='vn'&&args.length!==3))throw Error('Expected XYZ.');
+        const [x,y,z]=args.map(numeric);
+        if(key==='v')p.push(x,y,z);
+        else normals.push(...unit(x,y,z));
+        if(p.length>3*maxPoints||normals.length>3*maxPoints)throw Error('Too many positions or normals.');
+      }else if(key==='o'){
+        explicit=true;target=null;name=label(s||'Object '+(parts.length+1));
+      }else if(key==='g'&&!explicit){
+        name=label(s||'Object');target=groups.get(name);
+      }else if(key==='usemtl'){
+        material=label(s);
+      }else if(key==='f'){
+        const tokens=s.split(/\s+/);
+        if(tokens.length<3||tokens.length>1024)throw Error('A face needs 3 to 1,024 corners.');
+        triangles+=tokens.length-2;
+        if(tokens.length>3)polygonWork+=tokens.length**2;
+        if(triangles>maxTriangles||polygonWork>100000000)throw Error('Too many faces. Split or triangulate the OBJ first.');
+        if(!target){
+          if(parts.length>=4096)throw Error('Too many objects.');
+          target=object(name);parts.push(target);
+          if(!explicit)groups.set(name,target);
+        }
+        const t=target,ids=[],vn=[];
+        for(const token of tokens){
+          const fields=token.split('/');
+          if(fields.length>3||!fields.at(-1))throw Error('Invalid face corner.');
+          const i=index(fields[0],p.length/3,'position');
+          if(fields[1])index(fields[1],tex,'texture');
+          const normal=fields[2]?index(fields[2],normals.length/3,'normal'):-1;
+          if(!t.ids.has(i)){
+            if(++positions>maxPoints)throw Error('Too many part positions.');
+            t.ids.set(i,t.ids.size);t.p.push(p[3*i],p[3*i+1],p[3*i+2]);
+          }
+          ids.push(t.ids.get(i));vn.push(normal);
+        }
+        if(!t.palette.has(material)){
+          if(++materials>65536)throw Error('Too many part materials.');
+          t.palette.set(material,t.materials.length);
+          t.materials.push({name:material,rgb:(colors.get(material)||fallback).slice()});
+        }
+        const mat=t.palette.get(material);
+        if(!t.vn&&vn.some(v=>v>=0))t.vn=new Array(t.f.length).fill(-1);
+        if(ids.length===3){
+          geometric(t.p,ids[0],ids[1],ids[2],true);
+          t.f.push(...ids);t.mat.push(mat);
+          if(t.vn)t.vn.push(...vn);
+        }else{
+          // The capper checks crossing edges and projects a simple loop into
+          // its own oriented plane before ear clipping. Keep each corner normal.
+          const tris=Cap.triangulate(t.p,ids);
+          const lookup=t.vn?new Map(ids.map((v,k)=>[v,vn[k]])):null;
+          for(const id of tris){t.f.push(id);if(t.vn)t.vn.push(lookup.get(id))}
+          for(let j=0;j<tris.length;j+=3)t.mat.push(mat);
+        }
+      }
+    });
+    if(!parts.length)throw Error('No polygon faces in OBJ.');
+    return parts.map(part=>finish(part,normals));
+  }
+  return {read};
+})();
+
+// OBJ faces keep references to the triangle corners that form their perimeter.
+// Removing a diagonal changes neither the positions nor the working mesh.
+const CadExport=(()=>{
+  'use strict';
+  const next=i=>i%3===2?i-2:i+1;
+  const flat=Math.cos(.001*Math.PI/180),planeMM=1e-5;
+  const same=(n,a,b)=>n[3*a]===n[3*b]&&n[3*a+1]===n[3*b+1]&&n[3*a+2]===n[3*b+2];
+  function normal(p,a,b,c){
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u,d=Math.hypot(nx,ny,nz);
+    if(!d)throw Error('Degenerate CAD triangle. Check the source tessellation.');
+    return [nx/d,ny/d,nz/d];
+  }
+
+  // Pair only two reversed half-edges. A third incident triangle invalidates
+  // the earlier pair too. Material, patch and normal seams always stay visible.
+  function twins({p,f,mat,patch,normals}){
+    const n=p.length/3,first=new Map(),mate=new Int32Array(f.length).fill(-1);
+    for(let i=0;i<f.length;i++){
+      const a=f[i],b=f[next(i)],key=Math.min(a,b)*n+Math.max(a,b);
+      const j=first.get(key);
+      if(j===undefined){first.set(key,i);continue}
+      if(j<0)continue;
+      if(mate[j]>=0){
+        mate[mate[j]]=-1;mate[j]=-1;first.set(key,-1);continue;
+      }
+      const t=Math.floor(i/3),u=Math.floor(j/3);
+      if(a===b||f[j]!==b||f[next(j)]!==a||mat[t]!==mat[u]||
+         (patch&&patch[t]!==patch[u])||
+         (normals&&(!same(normals,i,next(j))||!same(normals,next(i),j)))){
+        first.set(key,-1);continue;
+      }
+      mate[i]=j;mate[j]=i;
+    }
+    return mate;
+  }
+
+  function group(part,mode,wire){
+    const {p,f}=part,n=f.length/3;
+    const mate=twins(part),owner=new Uint32Array(n),rings=new Array(n);
+    for(let i=0;i<n;i++)owner[i]=i;
+    const root=i=>owner[Math.floor(i/3)];
+    const loop=i=>rings[i]?.loop||[3*i,3*i+1,3*i+2];
+    const allows=(i,v)=>!rings[i]||rings[i].apices.includes(v);
+    function proposal(i,j,a,b){
+      const left=loop(a),right=loop(b);
+      if(left.length+right.length>10)return; // at most eight output corners
+      // A common apex makes fan triangulation reproduce *every* original
+      // oriented triangle. A join along multiple edges cannot be a candidate.
+      const apices=[f[i],f[j]].filter(v=>allows(a,v)&&allows(b,v));
+      if(!apices.length)return;
+      const ring=[];
+      for(const [face,edge] of [[left,i],[right,j]]){
+        const k=face.indexOf(edge);
+        for(let h=1;h<face.length;h++)ring.push(face[(k+h)%face.length]);
+      }
+      const ids=ring.map(c=>f[c]),m=ring.length;
+      if(new Set(ids).size!==m)return;
+      const start=ids.indexOf(apices[0]);
+      const nodes=ring.slice(start).concat(ring.slice(0,start)),pt=nodes.map(c=>3*f[c]);
+      const [nx,ny,nz]=normal(p,pt[0],pt[1],pt[2]);
+      for(let h=3;h<m;h++){
+        const q=pt[h],o=pt[0];
+        if(Math.abs(nx*(p[q]-p[o])+ny*(p[q+1]-p[o+1])+nz*(p[q+2]-p[o+2]))>planeMM)return;
+        const [x,y,z]=normal(p,o,pt[h-1],q);
+        if(nx*x+ny*y+nz*z<flat)return;
+      }
+      // Every other point must be strictly inside each oriented edge.
+      // This rejects concavity, collinearity and self-intersection.
+      let score=1;
+      for(let h=0;h<m;h++){
+        const q=pt[h],r=pt[(h+1)%m],prev=pt[(h+m-1)%m];
+        const x=p[r]-p[q],y=p[r+1]-p[q+1],z=p[r+2]-p[q+2];
+        const ex=ny*z-nz*y,ey=nz*x-nx*z,ez=nx*y-ny*x;
+        for(const t of pt){
+          if(t===q||t===r)continue;
+          const u=p[t]-p[q],v=p[t+1]-p[q+1],w=p[t+2]-p[q+2];
+          const area=ex*u+ey*v+ez*w;
+          if(!(area>0))return;
+          if(t===prev)score=Math.min(score,area/Math.sqrt((x*x+y*y+z*z)*(u*u+v*v+w*w)));
+        }
+        if(score<=1e-6)return;
+      }
+      return {loop:nodes,apices,score};
+    }
+    // Favor corners closest to right angles. Bound the number of rounds
+    // and store candidate edge IDs instead of copying every possible face.
+    const scores=new Float32Array(f.length),used=new Uint8Array(n);
+    for(let pass=1;pass<=(mode==='quads'?1:5);pass++){
+      const edges=[];
+      for(let i=0;i<f.length;i++){
+        const j=mate[i];if(j<=i||!wire[i])continue;
+        const a=root(i),b=root(j);
+        if(a===b||(pass>1&&!rings[a]&&!rings[b]))continue;
+        const candidate=proposal(i,j,a,b);
+        if(candidate){scores[i]=candidate.score;edges.push(i)}
+      }
+      if(!edges.length)break;
+      edges.sort((a,b)=>scores[b]-scores[a]||a-b);
+      for(const i of edges){
+        const j=mate[i],a=root(i),b=root(j);
+        if(used[a]===pass||used[b]===pass)continue;
+        const merged=proposal(i,j,a,b);
+        used[a]=used[b]=pass;
+        // Every constituent triangle still has its base on this perimeter.
+        for(const k of merged.loop)owner[Math.floor(k/3)]=a;
+        rings[a]=merged;rings[b]=undefined;
+        wire[i]=wire[j]=0;
+      }
+    }
+    return {owner,rings};
+  }
+
+  // Appending bounded chunks avoids keeping a separate string per line.
+  function writer(){
+    let block='',size=0;
+    const chunks=[];
+    return {
+      add(line){
+        size+=line.length+1;
+        if(size>192*1024*1024)throw Error('OBJ package is too large. Export fewer parts or use coarser tessellation.');
+        block+=line+'\n';
+        if(block.length>=65536){chunks.push(block);block=''}
+      },
+      finish(){return chunks.join('')+block}
+    };
+  }
+  const clean=(s,fallback)=>String(s||'').slice(0,128).replace(/[^\p{L}\p{N}_.-]+/gu,'_').replace(/^[_.-]+|[_.-]+$/g,'')||fallback;
+  function names(){
+    const seen=new Map();
+    return base=>{
+      let id=base,i=seen.get(base)||1;
+      while(seen.has(id))id=base+'_'+(++i);
+      seen.set(base,i);seen.set(id,1);
+      return id;
+    };
+  }
+  const triple=(p,j)=>p[j]+' '+p[j+1]+' '+p[j+2];
+  function prepare(parts,{mode='polygons',split=false}={}){
+    if(!['triangles','quads','polygons'].includes(mode))throw Error('Choose triangles, quads or polygons.');
+    if(!parts?.length)throw Error('No parts to export.');
+    const max=mode==='triangles'?1000000:250000;
+    let total=0,points=0;
+    for(const {p,f,mat,patch,normals} of parts){
+      if(!p?.length||p.length%3||!f?.length||f.length%3||
+         (mat&&mat.length!==f.length/3)||(patch&&patch.length!==f.length/3)||
+         (normals&&normals.length!==3*f.length))throw Error('Invalid part or corner data.');
+      total+=f.length/3;points+=p.length/3;
+      if(total>max||points>3000000)throw Error('Export limit reached. Use fewer parts or coarser tessellation.');
+      if(!p.every(Number.isFinite)||!f.every(i=>Number.isInteger(i)&&i>=0&&i<p.length/3))throw Error('Bad position or triangle index.');
+      if(normals)for(let k=0;k<normals.length;k+=3){
+        const len=normals[k]**2+normals[k+1]**2+normals[k+2]**2;
+        if(!Number.isFinite(len)||!len)throw Error('Invalid corner normal.');
+      }
+    }
+    const obj=writer(),mtl=writer(),wires=[],counts={triangles:0,quads:0,ngons:0,objects:0};
+    const objectName=names(),materialName=names(),library=new Map();
+    obj.add('# Scanbench | millimeters');obj.add('mtllib Scanbench.mtl');
+    mtl.add('# Scanbench | diffuse RGB');
+    let nv=0,nn=0,usedMaterials=0;
+    for(const part of parts){
+      const {p,f,normals}=part,n=f.length/3,mat=part.mat||new Uint32Array(n);
+      const materials=part.materials?.length?part.materials:[{name:'Default',rgb:[.6,.65,.7]}];
+      const labels=new Map(),groups=new Map();
+      const base=[...(part.path||[]).map(s=>clean(s,'')).filter(Boolean),clean(part.name,'Part')].join('/');
+      if(base.length>1800)throw Error('Assembly path too long. Shorten the part or parent names.');
+      for(const id of mat){
+        if(labels.has(id))continue;
+        if(++usedMaterials>65536)throw Error('Export fewer than 65,537 part materials at a time.');
+        const entry=materials[id];
+        if(!Number.isInteger(id)||!entry||entry.rgb?.length!==3||
+           !entry.rgb.every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw Error('Invalid material index or RGB.');
+        const key=JSON.stringify([entry.name,...entry.rgb]);
+        if(!library.has(key)){
+          const label=materialName(clean(entry.name,'Finish'));
+          library.set(key,label);mtl.add('newmtl '+label);mtl.add('Kd '+triple(entry.rgb,0));mtl.add('');
+        }
+        labels.set(id,library.get(key));
+      }
+      const wire=new Uint8Array(f.length).fill(1);wires.push(wire);
+      const shape=mode==='triangles'?null:group({...part,mat},mode,wire);
+      const face=i=>shape?.rings[i]?.loop||[3*i,3*i+1,3*i+2];
+      for(let i=0;i<n;i++){
+        if(shape&&shape.owner[i]!==i)continue;
+        const id=split?mat[i]:-1;
+        if(!groups.has(id))groups.set(id,[]);
+        groups.get(id).push(i);
+      }
+      // Previous object indices are always below the two running offsets.
+      // This duplicates seam vertices only when splitting by finish.
+      const vi=new Uint32Array(p.length/3),ni=normals&&new Uint32Array(p.length/3),nc=normals&&new Uint32Array(p.length/3);
+      for(const [id,faces] of groups){
+        const v0=nv,n0=nn;
+        if(counts.objects>=4096)throw Error('Export up to 4,096 objects. Use fewer parts or turn off material splitting.');
+        obj.add('o '+objectName(split?base+'__'+labels.get(id):base));counts.objects++;
+        const position=v=>{vi[v]=++nv;obj.add('v '+triple(p,3*v))};
+        if(!split)for(let v=0;v<vi.length;v++)position(v);
+        else for(const i of faces)for(const k of face(i))if(vi[f[k]]<=v0)position(f[k]);
+        let current=-1;
+        for(const i of faces){
+          if(current!==mat[i]){current=mat[i];obj.add('usemtl '+labels.get(current))}
+          const loop=face(i),sides=loop.length;
+          counts[sides===3?'triangles':sides===4?'quads':'ngons']++;
+          if(!normals){
+            obj.add('vn '+normal(p,3*f[loop[0]],3*f[loop[1]],3*f[loop[2]]).join(' '));nn++;
+          }
+          let line='f';
+          for(const k of loop){
+            const v=f[k];
+            if(normals&&(ni[v]<=n0||!same(normals,nc[v],k))){
+              ni[v]=++nn;nc[v]=k;obj.add('vn '+triple(normals,3*k));
+            }
+            line+=' '+vi[v]+'//'+(normals?ni[v]:nn);
+          }
+          obj.add(line);
+        }
+      }
+    }
+    return {obj:obj.finish(),mtl:mtl.finish(),counts,wires};
+  }
+  return {prepare};
+})();
+
+// OBJ, assembly-aware packaging and optional STEP work run off the UI thread.
+const CadWorker=(()=>{
+  'use strict';
+  function assembled(parts){
+    if(!parts.length||parts.length>4096)throw Error('Expected 1 to 4,096 mesh parts.');
+    for(const m of parts)m.box=bounds(m);
+    return {parts};
+  }
+  async function step({buf,wasm,deflection,angle}){
+    // Only the verified, user-enabled package is added to this worker.
+    if(typeof occtimportjs!=='function'||!wasm)throw Error('Enable the STEP reader first.');
+    const occt=await occtimportjs({wasmBinary:wasm});
+    return assembled(CadStep.read(occt,new Uint8Array(buf),{deflection,angle}));
+  }
+  function obj({buf,name,mtl,force}){
+    const text=new TextDecoder().decode(buf);
+    if(!/^\s*f[ \t]/m.test(text)||(!force&&!mtl&&!/^[ \t]*(?:(?:o|g|vn|mtllib|usemtl)[ \t]|f(?:[ \t]+[^ \t\r\n#]+){4}|f[ \t]+[^\r\n]*\\[ \t]*$)/m.test(text))){
+      const m=Formats.parse(buf,name);m.box=bounds(m);return {m};
+    }
+    return assembled(CadObj.read(text,mtl));
+  }
+  // Store two fixed UTF-8 filenames in a ZIP so browsers only need one download.
+  function zip(entries){
+    const enc=new TextEncoder(),blocks=[],central=[];
+    let start=0,size=0;
+    for(const [name,text] of entries){
+      const id=enc.encode(name),data=enc.encode(text);
+      const header=new Uint8Array(30+id.length),index=new Uint8Array(46+id.length);
+      const h=new DataView(header.buffer),d=new DataView(index.buffer);
+      h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);
+      h.setUint16(6,0x800,true);h.setUint16(12,33,true);
+      h.setUint32(14,ThreeMF.checksum(data),true);
+      h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);
+      h.setUint16(26,id.length,true);header.set(id,30);
+      d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);
+      index.set(header.subarray(4,30),6);d.setUint32(42,start,true);index.set(id,46);
+      blocks.push(header,data);central.push(index);
+      start+=header.length+data.length;size+=index.length;
+    }
+    const end=new Uint8Array(22),e=new DataView(end.buffer);
+    e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);
+    e.setUint32(12,size,true);e.setUint32(16,start,true);
+    return new Blob([...blocks,...central,end],{type:'application/zip'});
+  }
+  function output(parts,opt){
+    const {obj,mtl,wires,counts}=CadExport.prepare(parts,opt);
+    let crossings=0;
+    if(parts.length>1){
+      // Reassemble positions without welding. A clean per-part audit can still
+      // miss crossings at a mating surface after editing only one occurrence.
+      const p=new Float64Array(parts.reduce((n,a)=>n+a.p.length,0));
+      const f=new Uint32Array(parts.reduce((n,a)=>n+a.f.length,0));
+      let base=0,pos=0;
+      for(const part of parts){
+        p.set(part.p,base);
+        for(const id of part.f)f[pos++]=id+base/3;
+        base+=part.p.length;
+      }
+      crossings=Crossings.check({p,f}).crossings;
+    }
+    return {wires,counts,crossings,blob:zip([['Scanbench.obj',obj],['Scanbench.mtl',mtl]])};
+  }
+  // Keep unaffected authored normals. When an edit moves a face, recompute
+  // each affected corner group from its incident area vectors. Corners with
+  // the same vertex but different source normals stay distinct.
+  function updateNormals(src,m){
+    const {p,f}=m,n=src.f.length;
+    if(f.length<n||!src.f.every((v,k)=>v===f[k]))throw Error('Cannot map normals across this edit.');
+    const dst=m.normals=new Float32Array(3*f.length);
+    dst.set(src.normals);
+    function cross(i){
+      const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3;
+      const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+      const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+      return [y*w-z*v,z*u-x*w,x*v-y*u];
+    }
+    if(f.length>n){
+      // Hole fill appends triangles without moving any old vertices.
+      for(let i=n;i<f.length;i+=3){
+        const q=cross(i),s=Math.hypot(...q);
+        if(!s)throw Error('A new face has no surface normal.');
+        const normal=q.map(x=>x/s);
+        for(let k=i;k<i+3;k++)dst.set(normal,3*k);
+      }
+      return;
+    }
+    const first=new Int32Array(p.length/3).fill(-1),next=new Int32Array(n);
+    const changed=new Uint8Array(n/3);
+    for(let j=0;j<n;j++){
+      const v=f[j],i=v*3;
+      next[j]=first[v];first[v]=j;
+      if(p[i]!==src.p[i]||p[i+1]!==src.p[i+1]||p[i+2]!==src.p[i+2])changed[Math.floor(j/3)]=1;
+    }
+    const groups=new Map();
+    for(const start of first){
+      let affected=false;
+      for(let i=start;i>=0;i=next[i])if(changed[Math.floor(i/3)]){affected=true;break}
+      if(!affected)continue;
+      groups.clear();
+      for(let i=start;i>=0;i=next[i]){
+        const k=i*3,key=dst[k]+','+dst[k+1]+','+dst[k+2];
+        const g=groups.get(key)||{sum:[0,0,0],ids:[],moved:false};
+        const q=cross(i-i%3);
+        for(let d=0;d<3;d++)g.sum[d]+=q[d];
+        g.ids.push(k);g.moved||=!!changed[Math.floor(i/3)];groups.set(key,g);
+      }
+      for(const g of groups.values()){
+        const len=Math.hypot(...g.sum);
+        if(!g.moved||!len)continue;
+        const q=g.sum.map(x=>x/len);
+        for(const k of g.ids)dst.set(q,k);
+      }
+    }
+  }
+  return {obj,step,output,updateNormals};
+})();
+
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -3774,6 +4521,8 @@ function work({op,a,b,opt}){
     case 'symmetry':return {info:Symmetry.find(a,opt)};
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
+    case 'cadObj':return CadWorker.obj(opt);
+    case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
@@ -3801,12 +4550,20 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
  self.onmessage=async e=>{
   try{
    let out;
-   if(e.data.op==='preflight')out=await stlPreflight(e.data.a);
+   if(e.data.op==='cadStep')out=await CadWorker.step(e.data.opt);
+   else if(e.data.op==='preflight')out=await stlPreflight(e.data.a);
    else if(e.data.op==='load' && /\.3mf$/i.test(e.data.opt.name)){
      const m=await ThreeMF.parse(e.data.opt.buf);
      m.box=bounds(m);out={m};
    }else out=work(e.data);
+   if(out.m&&e.data.a?.mat&&e.data.a.normals&&['denoise','smooth','reconstruct','relax','fillHoles'].includes(e.data.op))
+     CadWorker.updateNormals(e.data.a,out.m);
    const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
+   for(const key of ['mat','patch','normals'])if(out.m?.[key])buffers.push(out.m[key].buffer);
+   for(const part of out.parts||[])for(const key of ['p','f','mat','patch','normals']){
+     if(part[key])buffers.push(part[key].buffer);
+   }
+   for(const mask of out.wires||[])buffers.push(mask.buffer);
    if(out.values)buffers.push(out.values.buffer);
    if(out.centers)buffers.push(out.centers.buffer);
    self.postMessage(out,buffers)}
@@ -3817,6 +4574,7 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
 </script>
 <script>
 (()=>{
+const cadExamples={"step": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Open CASCADE Model'),'2;1');\nFILE_NAME('Open CASCADE Shape Model','2026-12-25T10:28:28',('Author'),(\n    'Open CASCADE'),'Open CASCADE STEP processor 7.8','Open CASCADE 7.8'\n  ,'Unknown');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n#1 = APPLICATION_PROTOCOL_DEFINITION('international standard',\n  'automotive_design',2000,#2);\n#2 = APPLICATION_CONTEXT(\n  'core data for automotive mechanical design processes');\n#3 = SHAPE_DEFINITION_REPRESENTATION(#4,#10);\n#4 = PRODUCT_DEFINITION_SHAPE('','',#5);\n#5 = PRODUCT_DEFINITION('design','',#6,#9);\n#6 = PRODUCT_DEFINITION_FORMATION('','',#7);\n#7 = PRODUCT('Fixture','Fixture','',(#8));\n#8 = PRODUCT_CONTEXT('',#2,'mechanical');\n#9 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');\n#10 = SHAPE_REPRESENTATION('',(#11,#15,#19),#23);\n#11 = AXIS2_PLACEMENT_3D('',#12,#13,#14);\n#12 = CARTESIAN_POINT('',(0.,0.,0.));\n#13 = DIRECTION('',(0.,0.,1.));\n#14 = DIRECTION('',(1.,0.,-0.));\n#15 = AXIS2_PLACEMENT_3D('',#16,#17,#18);\n#16 = CARTESIAN_POINT('',(0.,0.,0.));\n#17 = DIRECTION('',(0.,0.,1.));\n#18 = DIRECTION('',(1.,0.,-0.));\n#19 = AXIS2_PLACEMENT_3D('',#20,#21,#22);\n#20 = CARTESIAN_POINT('',(-22.,0.,0.));\n#21 = DIRECTION('',(0.,0.,1.));\n#22 = DIRECTION('',(1.,0.,-0.));\n#23 = ( GEOMETRIC_REPRESENTATION_CONTEXT(3) \nGLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#27)) GLOBAL_UNIT_ASSIGNED_CONTEXT(\n(#24,#25,#26)) REPRESENTATION_CONTEXT('Context #1',\n  '3D Context with UNIT and UNCERTAINTY') );\n#24 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );\n#25 = ( NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.) );\n#26 = ( NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT() );\n#27 = UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#24,\n  'distance_accuracy_value','confusion accuracy');\n#28 = PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#7));\n#29 = SHAPE_DEFINITION_REPRESENTATION(#30,#36);\n#30 = PRODUCT_DEFINITION_SHAPE('','',#31);\n#31 = PRODUCT_DEFINITION('design','',#32,#35);\n#32 = PRODUCT_DEFINITION_FORMATION('','',#33);\n#33 = PRODUCT('Plate','Plate','',(#34));\n#34 = PRODUCT_CONTEXT('',#2,'mechanical');\n#35 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');\n#36 = ADVANCED_BREP_SHAPE_REPRESENTATION('',(#11,#37),#1199);\n#37 = MANIFOLD_SOLID_BREP('',#38);\n#38 = CLOSED_SHELL('',(#39,#159,#541,#591,#645,#922,#949,#976,#1003,\n    #1030,#1037,#1064,#1111,#1138,#1165,#1172));\n#39 = ADVANCED_FACE('',(#40),#54,.F.);\n#40 = FACE_BOUND('',#41,.F.);\n#41 = EDGE_LOOP('',(#42,#77,#105,#133));\n#42 = ORIENTED_EDGE('',*,*,#43,.F.);\n#43 = EDGE_CURVE('',#44,#46,#48,.T.);\n#44 = VERTEX_POINT('',#45);\n#45 = CARTESIAN_POINT('',(-30.,-8.,6.));\n#46 = VERTEX_POINT('',#47);\n#47 = CARTESIAN_POINT('',(-30.,8.,6.));\n#48 = SURFACE_CURVE('',#49,(#53,#65),.PCURVE_S1.);\n#49 = LINE('',#50,#51);\n#50 = CARTESIAN_POINT('',(-30.,-12.,6.));\n#51 = VECTOR('',#52,1.);\n#52 = DIRECTION('',(0.,1.,0.));\n#53 = PCURVE('',#54,#59);\n#54 = PLANE('',#55);\n#55 = AXIS2_PLACEMENT_3D('',#56,#57,#58);\n#56 = CARTESIAN_POINT('',(-30.,-12.,0.));\n#57 = DIRECTION('',(1.,0.,0.));\n#58 = DIRECTION('',(0.,0.,1.));\n#59 = DEFINITIONAL_REPRESENTATION('',(#60),#64);\n#60 = LINE('',#61,#62);\n#61 = CARTESIAN_POINT('',(6.,0.));\n#62 = VECTOR('',#63,1.);\n#63 = DIRECTION('',(0.,-1.));\n#64 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#65 = PCURVE('',#66,#71);\n#66 = PLANE('',#67);\n#67 = AXIS2_PLACEMENT_3D('',#68,#69,#70);\n#68 = CARTESIAN_POINT('',(-30.,-12.,6.));\n#69 = DIRECTION('',(0.,0.,1.));\n#70 = DIRECTION('',(1.,0.,0.));\n#71 = DEFINITIONAL_REPRESENTATION('',(#72),#76);\n#72 = LINE('',#73,#74);\n#73 = CARTESIAN_POINT('',(0.,0.));\n#74 = VECTOR('',#75,1.);\n#75 = DIRECTION('',(0.,1.));\n#76 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#77 = ORIENTED_EDGE('',*,*,#78,.F.);\n#78 = EDGE_CURVE('',#79,#44,#81,.T.);\n#79 = VERTEX_POINT('',#80);\n#80 = CARTESIAN_POINT('',(-30.,-8.,0.));\n#81 = SURFACE_CURVE('',#82,(#86,#93),.PCURVE_S1.);\n#82 = LINE('',#83,#84);\n#83 = CARTESIAN_POINT('',(-30.,-8.,0.));\n#84 = VECTOR('',#85,1.);\n#85 = DIRECTION('',(0.,0.,1.));\n#86 = PCURVE('',#54,#87);\n#87 = DEFINITIONAL_REPRESENTATION('',(#88),#92);\n#88 = LINE('',#89,#90);\n#89 = CARTESIAN_POINT('',(0.,-4.));\n#90 = VECTOR('',#91,1.);\n#91 = DIRECTION('',(1.,0.));\n#92 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#93 = PCURVE('',#94,#99);\n#94 = CYLINDRICAL_SURFACE('',#95,4.);\n#95 = AXIS2_PLACEMENT_3D('',#96,#97,#98);\n#96 = CARTESIAN_POINT('',(-26.,-8.,0.));\n#97 = DIRECTION('',(0.,0.,1.));\n#98 = DIRECTION('',(-1.,-0.,0.));\n#99 = DEFINITIONAL_REPRESENTATION('',(#100),#104);\n#100 = LINE('',#101,#102);\n#101 = CARTESIAN_POINT('',(0.,0.));\n#102 = VECTOR('',#103,1.);\n#103 = DIRECTION('',(0.,1.));\n#104 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#105 = ORIENTED_EDGE('',*,*,#106,.T.);\n#106 = EDGE_CURVE('',#79,#107,#109,.T.);\n#107 = VERTEX_POINT('',#108);\n#108 = CARTESIAN_POINT('',(-30.,8.,0.));\n#109 = SURFACE_CURVE('',#110,(#114,#121),.PCURVE_S1.);\n#110 = LINE('',#111,#112);\n#111 = CARTESIAN_POINT('',(-30.,-12.,0.));\n#112 = VECTOR('',#113,1.);\n#113 = DIRECTION('',(0.,1.,0.));\n#114 = PCURVE('',#54,#115);\n#115 = DEFINITIONAL_REPRESENTATION('',(#116),#120);\n#116 = LINE('',#117,#118);\n#117 = CARTESIAN_POINT('',(0.,0.));\n#118 = VECTOR('',#119,1.);\n#119 = DIRECTION('',(0.,-1.));\n#120 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#121 = PCURVE('',#122,#127);\n#122 = PLANE('',#123);\n#123 = AXIS2_PLACEMENT_3D('',#124,#125,#126);\n#124 = CARTESIAN_POINT('',(-30.,-12.,0.));\n#125 = DIRECTION('',(0.,0.,1.));\n#126 = DIRECTION('',(1.,0.,0.));\n#127 = DEFINITIONAL_REPRESENTATION('',(#128),#132);\n#128 = LINE('',#129,#130);\n#129 = CARTESIAN_POINT('',(0.,0.));\n#130 = VECTOR('',#131,1.);\n#131 = DIRECTION('',(0.,1.));\n#132 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#133 = ORIENTED_EDGE('',*,*,#134,.T.);\n#134 = EDGE_CURVE('',#107,#46,#135,.T.);\n#135 = SURFACE_CURVE('',#136,(#140,#147),.PCURVE_S1.);\n#136 = LINE('',#137,#138);\n#137 = CARTESIAN_POINT('',(-30.,8.,0.));\n#138 = VECTOR('',#139,1.);\n#139 = DIRECTION('',(0.,0.,1.));\n#140 = PCURVE('',#54,#141);\n#141 = DEFINITIONAL_REPRESENTATION('',(#142),#146);\n#142 = LINE('',#143,#144);\n#143 = CARTESIAN_POINT('',(0.,-20.));\n#144 = VECTOR('',#145,1.);\n#145 = DIRECTION('',(1.,0.));\n#146 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#147 = PCURVE('',#148,#153);\n#148 = CYLINDRICAL_SURFACE('',#149,4.);\n#149 = AXIS2_PLACEMENT_3D('',#150,#151,#152);\n#150 = CARTESIAN_POINT('',(-26.,8.,0.));\n#151 = DIRECTION('',(0.,0.,1.));\n#152 = DIRECTION('',(-1.,-0.,0.));\n#153 = DEFINITIONAL_REPRESENTATION('',(#154),#158);\n#154 = LINE('',#155,#156);\n#155 = CARTESIAN_POINT('',(-0.,0.));\n#156 = VECTOR('',#157,1.);\n#157 = DIRECTION('',(-0.,1.));\n#158 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#159 = ADVANCED_FACE('',(#160,#359,#394,#506),#66,.T.);\n#160 = FACE_BOUND('',#161,.T.);\n#161 = EDGE_LOOP('',(#162,#163,#187,#215,#248,#276,#305,#333));\n#162 = ORIENTED_EDGE('',*,*,#43,.F.);\n#163 = ORIENTED_EDGE('',*,*,#164,.T.);\n#164 = EDGE_CURVE('',#44,#165,#167,.T.);\n#165 = VERTEX_POINT('',#166);\n#166 = CARTESIAN_POINT('',(-26.,-12.,6.));\n#167 = SURFACE_CURVE('',#168,(#173,#180),.PCURVE_S1.);\n#168 = CIRCLE('',#169,4.);\n#169 = AXIS2_PLACEMENT_3D('',#170,#171,#172);\n#170 = CARTESIAN_POINT('',(-26.,-8.,6.));\n#171 = DIRECTION('',(0.,0.,1.));\n#172 = DIRECTION('',(0.,-1.,0.));\n#173 = PCURVE('',#66,#174);\n#174 = DEFINITIONAL_REPRESENTATION('',(#175),#179);\n#175 = CIRCLE('',#176,4.);\n#176 = AXIS2_PLACEMENT_2D('',#177,#178);\n#177 = CARTESIAN_POINT('',(4.,4.));\n#178 = DIRECTION('',(0.,-1.));\n#179 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#180 = PCURVE('',#94,#181);\n#181 = DEFINITIONAL_REPRESENTATION('',(#182),#186);\n#182 = LINE('',#183,#184);\n#183 = CARTESIAN_POINT('',(-4.712388980385,6.));\n#184 = VECTOR('',#185,1.);\n#185 = DIRECTION('',(1.,0.));\n#186 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#187 = ORIENTED_EDGE('',*,*,#188,.T.);\n#188 = EDGE_CURVE('',#165,#189,#191,.T.);\n#189 = VERTEX_POINT('',#190);\n#190 = CARTESIAN_POINT('',(26.,-12.,6.));\n#191 = SURFACE_CURVE('',#192,(#196,#203),.PCURVE_S1.);\n#192 = LINE('',#193,#194);\n#193 = CARTESIAN_POINT('',(-30.,-12.,6.));\n#194 = VECTOR('',#195,1.);\n#195 = DIRECTION('',(1.,0.,0.));\n#196 = PCURVE('',#66,#197);\n#197 = DEFINITIONAL_REPRESENTATION('',(#198),#202);\n#198 = LINE('',#199,#200);\n#199 = CARTESIAN_POINT('',(0.,0.));\n#200 = VECTOR('',#201,1.);\n#201 = DIRECTION('',(1.,0.));\n#202 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#203 = PCURVE('',#204,#209);\n#204 = PLANE('',#205);\n#205 = AXIS2_PLACEMENT_3D('',#206,#207,#208);\n#206 = CARTESIAN_POINT('',(-30.,-12.,0.));\n#207 = DIRECTION('',(0.,1.,0.));\n#208 = DIRECTION('',(0.,0.,1.));\n#209 = DEFINITIONAL_REPRESENTATION('',(#210),#214);\n#210 = LINE('',#211,#212);\n#211 = CARTESIAN_POINT('',(6.,0.));\n#212 = VECTOR('',#213,1.);\n#213 = DIRECTION('',(0.,1.));\n#214 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#215 = ORIENTED_EDGE('',*,*,#216,.F.);\n#216 = EDGE_CURVE('',#217,#189,#219,.T.);\n#217 = VERTEX_POINT('',#218);\n#218 = CARTESIAN_POINT('',(30.,-8.,6.));\n#219 = SURFACE_CURVE('',#220,(#225,#236),.PCURVE_S1.);\n#220 = CIRCLE('',#221,4.);\n#221 = AXIS2_PLACEMENT_3D('',#222,#223,#224);\n#222 = CARTESIAN_POINT('',(26.,-8.,6.));\n#223 = DIRECTION('',(-0.,-0.,-1.));\n#224 = DIRECTION('',(0.,-1.,0.));\n#225 = PCURVE('',#66,#226);\n#226 = DEFINITIONAL_REPRESENTATION('',(#227),#235);\n#227 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#228,#229,#230,#231,#232,#233\n,#234),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#228 = CARTESIAN_POINT('',(56.,0.));\n#229 = CARTESIAN_POINT('',(49.071796769724,0.));\n#230 = CARTESIAN_POINT('',(52.535898384862,6.));\n#231 = CARTESIAN_POINT('',(56.,12.));\n#232 = CARTESIAN_POINT('',(59.464101615138,6.));\n#233 = CARTESIAN_POINT('',(62.928203230276,6.217248937901E-15));\n#234 = CARTESIAN_POINT('',(56.,0.));\n#235 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#236 = PCURVE('',#237,#242);\n#237 = CYLINDRICAL_SURFACE('',#238,4.);\n#238 = AXIS2_PLACEMENT_3D('',#239,#240,#241);\n#239 = CARTESIAN_POINT('',(26.,-8.,0.));\n#240 = DIRECTION('',(0.,0.,1.));\n#241 = DIRECTION('',(1.,0.,-0.));\n#242 = DEFINITIONAL_REPRESENTATION('',(#243),#247);\n#243 = LINE('',#244,#245);\n#244 = CARTESIAN_POINT('',(4.712388980385,6.));\n#245 = VECTOR('',#246,1.);\n#246 = DIRECTION('',(-1.,0.));\n#247 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#248 = ORIENTED_EDGE('',*,*,#249,.T.);\n#249 = EDGE_CURVE('',#217,#250,#252,.T.);\n#250 = VERTEX_POINT('',#251);\n#251 = CARTESIAN_POINT('',(30.,8.,6.));\n#252 = SURFACE_CURVE('',#253,(#257,#264),.PCURVE_S1.);\n#253 = LINE('',#254,#255);\n#254 = CARTESIAN_POINT('',(30.,-12.,6.));\n#255 = VECTOR('',#256,1.);\n#256 = DIRECTION('',(0.,1.,0.));\n#257 = PCURVE('',#66,#258);\n#258 = DEFINITIONAL_REPRESENTATION('',(#259),#263);\n#259 = LINE('',#260,#261);\n#260 = CARTESIAN_POINT('',(60.,0.));\n#261 = VECTOR('',#262,1.);\n#262 = DIRECTION('',(0.,1.));\n#263 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#264 = PCURVE('',#265,#270);\n#265 = PLANE('',#266);\n#266 = AXIS2_PLACEMENT_3D('',#267,#268,#269);\n#267 = CARTESIAN_POINT('',(30.,-12.,0.));\n#268 = DIRECTION('',(1.,0.,0.));\n#269 = DIRECTION('',(0.,0.,1.));\n#270 = DEFINITIONAL_REPRESENTATION('',(#271),#275);\n#271 = LINE('',#272,#273);\n#272 = CARTESIAN_POINT('',(6.,0.));\n#273 = VECTOR('',#274,1.);\n#274 = DIRECTION('',(0.,-1.));\n#275 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#276 = ORIENTED_EDGE('',*,*,#277,.T.);\n#277 = EDGE_CURVE('',#250,#278,#280,.T.);\n#278 = VERTEX_POINT('',#279);\n#279 = CARTESIAN_POINT('',(26.,12.,6.));\n#280 = SURFACE_CURVE('',#281,(#286,#293),.PCURVE_S1.);\n#281 = CIRCLE('',#282,4.);\n#282 = AXIS2_PLACEMENT_3D('',#283,#284,#285);\n#283 = CARTESIAN_POINT('',(26.,8.,6.));\n#284 = DIRECTION('',(0.,0.,1.));\n#285 = DIRECTION('',(0.,-1.,0.));\n#286 = PCURVE('',#66,#287);\n#287 = DEFINITIONAL_REPRESENTATION('',(#288),#292);\n#288 = CIRCLE('',#289,4.);\n#289 = AXIS2_PLACEMENT_2D('',#290,#291);\n#290 = CARTESIAN_POINT('',(56.,20.));\n#291 = DIRECTION('',(0.,-1.));\n#292 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#293 = PCURVE('',#294,#299);\n#294 = CYLINDRICAL_SURFACE('',#295,4.);\n#295 = AXIS2_PLACEMENT_3D('',#296,#297,#298);\n#296 = CARTESIAN_POINT('',(26.,8.,0.));\n#297 = DIRECTION('',(0.,0.,1.));\n#298 = DIRECTION('',(1.,0.,-0.));\n#299 = DEFINITIONAL_REPRESENTATION('',(#300),#304);\n#300 = LINE('',#301,#302);\n#301 = CARTESIAN_POINT('',(-1.570796326795,6.));\n#302 = VECTOR('',#303,1.);\n#303 = DIRECTION('',(1.,0.));\n#304 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#305 = ORIENTED_EDGE('',*,*,#306,.F.);\n#306 = EDGE_CURVE('',#307,#278,#309,.T.);\n#307 = VERTEX_POINT('',#308);\n#308 = CARTESIAN_POINT('',(-26.,12.,6.));\n#309 = SURFACE_CURVE('',#310,(#314,#321),.PCURVE_S1.);\n#310 = LINE('',#311,#312);\n#311 = CARTESIAN_POINT('',(-30.,12.,6.));\n#312 = VECTOR('',#313,1.);\n#313 = DIRECTION('',(1.,0.,0.));\n#314 = PCURVE('',#66,#315);\n#315 = DEFINITIONAL_REPRESENTATION('',(#316),#320);\n#316 = LINE('',#317,#318);\n#317 = CARTESIAN_POINT('',(0.,24.));\n#318 = VECTOR('',#319,1.);\n#319 = DIRECTION('',(1.,0.));\n#320 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#321 = PCURVE('',#322,#327);\n#322 = PLANE('',#323);\n#323 = AXIS2_PLACEMENT_3D('',#324,#325,#326);\n#324 = CARTESIAN_POINT('',(-30.,12.,0.));\n#325 = DIRECTION('',(0.,1.,0.));\n#326 = DIRECTION('',(0.,0.,1.));\n#327 = DEFINITIONAL_REPRESENTATION('',(#328),#332);\n#328 = LINE('',#329,#330);\n#329 = CARTESIAN_POINT('',(6.,0.));\n#330 = VECTOR('',#331,1.);\n#331 = DIRECTION('',(0.,1.));\n#332 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#333 = ORIENTED_EDGE('',*,*,#334,.F.);\n#334 = EDGE_CURVE('',#46,#307,#335,.T.);\n#335 = SURFACE_CURVE('',#336,(#341,#352),.PCURVE_S1.);\n#336 = CIRCLE('',#337,4.);\n#337 = AXIS2_PLACEMENT_3D('',#338,#339,#340);\n#338 = CARTESIAN_POINT('',(-26.,8.,6.));\n#339 = DIRECTION('',(-0.,-0.,-1.));\n#340 = DIRECTION('',(0.,-1.,0.));\n#341 = PCURVE('',#66,#342);\n#342 = DEFINITIONAL_REPRESENTATION('',(#343),#351);\n#343 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#344,#345,#346,#347,#348,#349\n,#350),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#344 = CARTESIAN_POINT('',(4.,16.));\n#345 = CARTESIAN_POINT('',(-2.928203230276,16.));\n#346 = CARTESIAN_POINT('',(0.535898384862,22.));\n#347 = CARTESIAN_POINT('',(4.,28.));\n#348 = CARTESIAN_POINT('',(7.464101615138,22.));\n#349 = CARTESIAN_POINT('',(10.928203230276,16.));\n#350 = CARTESIAN_POINT('',(4.,16.));\n#351 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#352 = PCURVE('',#148,#353);\n#353 = DEFINITIONAL_REPRESENTATION('',(#354),#358);\n#354 = LINE('',#355,#356);\n#355 = CARTESIAN_POINT('',(1.570796326795,6.));\n#356 = VECTOR('',#357,1.);\n#357 = DIRECTION('',(-1.,0.));\n#358 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#359 = FACE_BOUND('',#360,.T.);\n#360 = EDGE_LOOP('',(#361));\n#361 = ORIENTED_EDGE('',*,*,#362,.T.);\n#362 = EDGE_CURVE('',#363,#363,#365,.T.);\n#363 = VERTEX_POINT('',#364);\n#364 = CARTESIAN_POINT('',(-25.,-7.347880794884E-16,6.));\n#365 = SURFACE_CURVE('',#366,(#371,#382),.PCURVE_S1.);\n#366 = CIRCLE('',#367,3.);\n#367 = AXIS2_PLACEMENT_3D('',#368,#369,#370);\n#368 = CARTESIAN_POINT('',(-22.,0.,6.));\n#369 = DIRECTION('',(0.,0.,-1.));\n#370 = DIRECTION('',(-1.,0.,0.));\n#371 = PCURVE('',#66,#372);\n#372 = DEFINITIONAL_REPRESENTATION('',(#373),#381);\n#373 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#374,#375,#376,#377,#378,#379\n,#380),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#374 = CARTESIAN_POINT('',(5.,12.));\n#375 = CARTESIAN_POINT('',(5.,17.196152422707));\n#376 = CARTESIAN_POINT('',(9.5,14.598076211353));\n#377 = CARTESIAN_POINT('',(14.,12.));\n#378 = CARTESIAN_POINT('',(9.5,9.401923788647));\n#379 = CARTESIAN_POINT('',(5.,6.803847577293));\n#380 = CARTESIAN_POINT('',(5.,12.));\n#381 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#382 = PCURVE('',#383,#388);\n#383 = CYLINDRICAL_SURFACE('',#384,3.);\n#384 = AXIS2_PLACEMENT_3D('',#385,#386,#387);\n#385 = CARTESIAN_POINT('',(-22.,0.,6.));\n#386 = DIRECTION('',(0.,0.,-1.));\n#387 = DIRECTION('',(-1.,0.,0.));\n#388 = DEFINITIONAL_REPRESENTATION('',(#389),#393);\n#389 = LINE('',#390,#391);\n#390 = CARTESIAN_POINT('',(0.,0.));\n#391 = VECTOR('',#392,1.);\n#392 = DIRECTION('',(1.,0.));\n#393 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#394 = FACE_BOUND('',#395,.T.);\n#395 = EDGE_LOOP('',(#396,#427,#453,#482));\n#396 = ORIENTED_EDGE('',*,*,#397,.F.);\n#397 = EDGE_CURVE('',#398,#400,#402,.T.);\n#398 = VERTEX_POINT('',#399);\n#399 = CARTESIAN_POINT('',(-9.,3.,6.));\n#400 = VERTEX_POINT('',#401);\n#401 = CARTESIAN_POINT('',(-9.,-3.,6.));\n#402 = SURFACE_CURVE('',#403,(#408,#415),.PCURVE_S1.);\n#403 = CIRCLE('',#404,3.);\n#404 = AXIS2_PLACEMENT_3D('',#405,#406,#407);\n#405 = CARTESIAN_POINT('',(-9.,0.,6.));\n#406 = DIRECTION('',(0.,0.,1.));\n#407 = DIRECTION('',(-0.,-1.,0.));\n#408 = PCURVE('',#66,#409);\n#409 = DEFINITIONAL_REPRESENTATION('',(#410),#414);\n#410 = CIRCLE('',#411,3.);\n#411 = AXIS2_PLACEMENT_2D('',#412,#413);\n#412 = CARTESIAN_POINT('',(21.,12.));\n#413 = DIRECTION('',(0.,-1.));\n#414 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#415 = PCURVE('',#416,#421);\n#416 = CYLINDRICAL_SURFACE('',#417,3.);\n#417 = AXIS2_PLACEMENT_3D('',#418,#419,#420);\n#418 = CARTESIAN_POINT('',(-9.,0.,66.0000002));\n#419 = DIRECTION('',(0.,-0.,1.));\n#420 = DIRECTION('',(0.,-1.,0.));\n#421 = DEFINITIONAL_REPRESENTATION('',(#422),#426);\n#422 = LINE('',#423,#424);\n#423 = CARTESIAN_POINT('',(-6.28318530718,-60.0000002));\n#424 = VECTOR('',#425,1.);\n#425 = DIRECTION('',(1.,-0.));\n#426 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#427 = ORIENTED_EDGE('',*,*,#428,.T.);\n#428 = EDGE_CURVE('',#398,#429,#431,.T.);\n#429 = VERTEX_POINT('',#430);\n#430 = CARTESIAN_POINT('',(9.,3.,6.));\n#431 = SURFACE_CURVE('',#432,(#436,#442),.PCURVE_S1.);\n#432 = LINE('',#433,#434);\n#433 = CARTESIAN_POINT('',(-19.5,3.,6.));\n#434 = VECTOR('',#435,1.);\n#435 = DIRECTION('',(1.,0.,-0.));\n#436 = PCURVE('',#66,#437);\n#437 = DEFINITIONAL_REPRESENTATION('',(#438),#441);\n#438 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#439,#440),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(10.5,28.5),.PIECEWISE_BEZIER_KNOTS.);\n#439 = CARTESIAN_POINT('',(21.,15.));\n#440 = CARTESIAN_POINT('',(39.,15.));\n#441 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#442 = PCURVE('',#443,#448);\n#443 = PLANE('',#444);\n#444 = AXIS2_PLACEMENT_3D('',#445,#446,#447);\n#445 = CARTESIAN_POINT('',(-9.,3.,66.0000002));\n#446 = DIRECTION('',(0.,-1.,0.));\n#447 = DIRECTION('',(1.,0.,0.));\n#448 = DEFINITIONAL_REPRESENTATION('',(#449),#452);\n#449 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#450,#451),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(10.5,28.5),.PIECEWISE_BEZIER_KNOTS.);\n#450 = CARTESIAN_POINT('',(0.,-60.0000002));\n#451 = CARTESIAN_POINT('',(18.,-60.0000002));\n#452 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#453 = ORIENTED_EDGE('',*,*,#454,.F.);\n#454 = EDGE_CURVE('',#455,#429,#457,.T.);\n#455 = VERTEX_POINT('',#456);\n#456 = CARTESIAN_POINT('',(9.,-3.,6.));\n#457 = SURFACE_CURVE('',#458,(#463,#470),.PCURVE_S1.);\n#458 = CIRCLE('',#459,3.);\n#459 = AXIS2_PLACEMENT_3D('',#460,#461,#462);\n#460 = CARTESIAN_POINT('',(9.,0.,6.));\n#461 = DIRECTION('',(0.,-0.,1.));\n#462 = DIRECTION('',(0.,1.,0.));\n#463 = PCURVE('',#66,#464);\n#464 = DEFINITIONAL_REPRESENTATION('',(#465),#469);\n#465 = CIRCLE('',#466,3.);\n#466 = AXIS2_PLACEMENT_2D('',#467,#468);\n#467 = CARTESIAN_POINT('',(39.,12.));\n#468 = DIRECTION('',(0.,1.));\n#469 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#470 = PCURVE('',#471,#476);\n#471 = CYLINDRICAL_SURFACE('',#472,3.);\n#472 = AXIS2_PLACEMENT_3D('',#473,#474,#475);\n#473 = CARTESIAN_POINT('',(9.,0.,66.0000002));\n#474 = DIRECTION('',(0.,0.,1.));\n#475 = DIRECTION('',(0.,1.,0.));\n#476 = DEFINITIONAL_REPRESENTATION('',(#477),#481);\n#477 = LINE('',#478,#479);\n#478 = CARTESIAN_POINT('',(-6.28318530718,-60.0000002));\n#479 = VECTOR('',#480,1.);\n#480 = DIRECTION('',(1.,-0.));\n#481 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#482 = ORIENTED_EDGE('',*,*,#483,.T.);\n#483 = EDGE_CURVE('',#455,#400,#484,.T.);\n#484 = SURFACE_CURVE('',#485,(#489,#495),.PCURVE_S1.);\n#485 = LINE('',#486,#487);\n#486 = CARTESIAN_POINT('',(-10.5,-3.,6.));\n#487 = VECTOR('',#488,1.);\n#488 = DIRECTION('',(-1.,0.,0.));\n#489 = PCURVE('',#66,#490);\n#490 = DEFINITIONAL_REPRESENTATION('',(#491),#494);\n#491 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#492,#493),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(-19.5,-1.5),.PIECEWISE_BEZIER_KNOTS.);\n#492 = CARTESIAN_POINT('',(39.,9.));\n#493 = CARTESIAN_POINT('',(21.,9.));\n#494 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#495 = PCURVE('',#496,#501);\n#496 = PLANE('',#497);\n#497 = AXIS2_PLACEMENT_3D('',#498,#499,#500);\n#498 = CARTESIAN_POINT('',(9.,-3.,66.0000002));\n#499 = DIRECTION('',(0.,1.,0.));\n#500 = DIRECTION('',(-1.,0.,0.));\n#501 = DEFINITIONAL_REPRESENTATION('',(#502),#505);\n#502 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#503,#504),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(-19.5,-1.5),.PIECEWISE_BEZIER_KNOTS.);\n#503 = CARTESIAN_POINT('',(0.,-60.0000002));\n#504 = CARTESIAN_POINT('',(18.,-60.0000002));\n#505 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#506 = FACE_BOUND('',#507,.T.);\n#507 = EDGE_LOOP('',(#508));\n#508 = ORIENTED_EDGE('',*,*,#509,.T.);\n#509 = EDGE_CURVE('',#510,#510,#512,.T.);\n#510 = VERTEX_POINT('',#511);\n#511 = CARTESIAN_POINT('',(19.,-7.347880794884E-16,6.));\n#512 = SURFACE_CURVE('',#513,(#518,#529),.PCURVE_S1.);\n#513 = CIRCLE('',#514,3.);\n#514 = AXIS2_PLACEMENT_3D('',#515,#516,#517);\n#515 = CARTESIAN_POINT('',(22.,0.,6.));\n#516 = DIRECTION('',(0.,0.,-1.));\n#517 = DIRECTION('',(-1.,0.,0.));\n#518 = PCURVE('',#66,#519);\n#519 = DEFINITIONAL_REPRESENTATION('',(#520),#528);\n#520 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#521,#522,#523,#524,#525,#526\n,#527),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#521 = CARTESIAN_POINT('',(49.,12.));\n#522 = CARTESIAN_POINT('',(49.,17.196152422707));\n#523 = CARTESIAN_POINT('',(53.5,14.598076211353));\n#524 = CARTESIAN_POINT('',(58.,12.));\n#525 = CARTESIAN_POINT('',(53.5,9.401923788647));\n#526 = CARTESIAN_POINT('',(49.,6.803847577293));\n#527 = CARTESIAN_POINT('',(49.,12.));\n#528 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#529 = PCURVE('',#530,#535);\n#530 = CYLINDRICAL_SURFACE('',#531,3.);\n#531 = AXIS2_PLACEMENT_3D('',#532,#533,#534);\n#532 = CARTESIAN_POINT('',(22.,0.,6.));\n#533 = DIRECTION('',(0.,0.,-1.));\n#534 = DIRECTION('',(-1.,0.,0.));\n#535 = DEFINITIONAL_REPRESENTATION('',(#536),#540);\n#536 = LINE('',#537,#538);\n#537 = CARTESIAN_POINT('',(0.,0.));\n#538 = VECTOR('',#539,1.);\n#539 = DIRECTION('',(1.,0.));\n#540 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#541 = ADVANCED_FACE('',(#542),#94,.T.);\n#542 = FACE_BOUND('',#543,.T.);\n#543 = EDGE_LOOP('',(#544,#568,#589,#590));\n#544 = ORIENTED_EDGE('',*,*,#545,.T.);\n#545 = EDGE_CURVE('',#79,#546,#548,.T.);\n#546 = VERTEX_POINT('',#547);\n#547 = CARTESIAN_POINT('',(-26.,-12.,0.));\n#548 = SURFACE_CURVE('',#549,(#554,#561),.PCURVE_S1.);\n#549 = CIRCLE('',#550,4.);\n#550 = AXIS2_PLACEMENT_3D('',#551,#552,#553);\n#551 = CARTESIAN_POINT('',(-26.,-8.,0.));\n#552 = DIRECTION('',(0.,0.,1.));\n#553 = DIRECTION('',(0.,-1.,0.));\n#554 = PCURVE('',#94,#555);\n#555 = DEFINITIONAL_REPRESENTATION('',(#556),#560);\n#556 = LINE('',#557,#558);\n#557 = CARTESIAN_POINT('',(-4.712388980385,0.));\n#558 = VECTOR('',#559,1.);\n#559 = DIRECTION('',(1.,0.));\n#560 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#561 = PCURVE('',#122,#562);\n#562 = DEFINITIONAL_REPRESENTATION('',(#563),#567);\n#563 = CIRCLE('',#564,4.);\n#564 = AXIS2_PLACEMENT_2D('',#565,#566);\n#565 = CARTESIAN_POINT('',(4.,4.));\n#566 = DIRECTION('',(0.,-1.));\n#567 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#568 = ORIENTED_EDGE('',*,*,#569,.T.);\n#569 = EDGE_CURVE('',#546,#165,#570,.T.);\n#570 = SURFACE_CURVE('',#571,(#575,#582),.PCURVE_S1.);\n#571 = LINE('',#572,#573);\n#572 = CARTESIAN_POINT('',(-26.,-12.,0.));\n#573 = VECTOR('',#574,1.);\n#574 = DIRECTION('',(0.,0.,1.));\n#575 = PCURVE('',#94,#576);\n#576 = DEFINITIONAL_REPRESENTATION('',(#577),#581);\n#577 = LINE('',#578,#579);\n#578 = CARTESIAN_POINT('',(1.570796326795,0.));\n#579 = VECTOR('',#580,1.);\n#580 = DIRECTION('',(0.,1.));\n#581 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#582 = PCURVE('',#204,#583);\n#583 = DEFINITIONAL_REPRESENTATION('',(#584),#588);\n#584 = LINE('',#585,#586);\n#585 = CARTESIAN_POINT('',(0.,4.));\n#586 = VECTOR('',#587,1.);\n#587 = DIRECTION('',(1.,0.));\n#588 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#589 = ORIENTED_EDGE('',*,*,#164,.F.);\n#590 = ORIENTED_EDGE('',*,*,#78,.F.);\n#591 = ADVANCED_FACE('',(#592),#148,.T.);\n#592 = FACE_BOUND('',#593,.F.);\n#593 = EDGE_LOOP('',(#594,#622,#643,#644));\n#594 = ORIENTED_EDGE('',*,*,#595,.T.);\n#595 = EDGE_CURVE('',#107,#596,#598,.T.);\n#596 = VERTEX_POINT('',#597);\n#597 = CARTESIAN_POINT('',(-26.,12.,0.));\n#598 = SURFACE_CURVE('',#599,(#604,#611),.PCURVE_S1.);\n#599 = CIRCLE('',#600,4.);\n#600 = AXIS2_PLACEMENT_3D('',#601,#602,#603);\n#601 = CARTESIAN_POINT('',(-26.,8.,0.));\n#602 = DIRECTION('',(-0.,-0.,-1.));\n#603 = DIRECTION('',(0.,-1.,0.));\n#604 = PCURVE('',#148,#605);\n#605 = DEFINITIONAL_REPRESENTATION('',(#606),#610);\n#606 = LINE('',#607,#608);\n#607 = CARTESIAN_POINT('',(1.570796326795,-0.));\n#608 = VECTOR('',#609,1.);\n#609 = DIRECTION('',(-1.,0.));\n#610 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#611 = PCURVE('',#122,#612);\n#612 = DEFINITIONAL_REPRESENTATION('',(#613),#621);\n#613 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#614,#615,#616,#617,#618,#619\n,#620),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#614 = CARTESIAN_POINT('',(4.,16.));\n#615 = CARTESIAN_POINT('',(-2.928203230276,16.));\n#616 = CARTESIAN_POINT('',(0.535898384862,22.));\n#617 = CARTESIAN_POINT('',(4.,28.));\n#618 = CARTESIAN_POINT('',(7.464101615138,22.));\n#619 = CARTESIAN_POINT('',(10.928203230276,16.));\n#620 = CARTESIAN_POINT('',(4.,16.));\n#621 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#622 = ORIENTED_EDGE('',*,*,#623,.T.);\n#623 = EDGE_CURVE('',#596,#307,#624,.T.);\n#624 = SURFACE_CURVE('',#625,(#629,#636),.PCURVE_S1.);\n#625 = LINE('',#626,#627);\n#626 = CARTESIAN_POINT('',(-26.,12.,0.));\n#627 = VECTOR('',#628,1.);\n#628 = DIRECTION('',(0.,0.,1.));\n#629 = PCURVE('',#148,#630);\n#630 = DEFINITIONAL_REPRESENTATION('',(#631),#635);\n#631 = LINE('',#632,#633);\n#632 = CARTESIAN_POINT('',(-1.570796326795,0.));\n#633 = VECTOR('',#634,1.);\n#634 = DIRECTION('',(-0.,1.));\n#635 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#636 = PCURVE('',#322,#637);\n#637 = DEFINITIONAL_REPRESENTATION('',(#638),#642);\n#638 = LINE('',#639,#640);\n#639 = CARTESIAN_POINT('',(0.,4.));\n#640 = VECTOR('',#641,1.);\n#641 = DIRECTION('',(1.,0.));\n#642 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#643 = ORIENTED_EDGE('',*,*,#334,.F.);\n#644 = ORIENTED_EDGE('',*,*,#134,.F.);\n#645 = ADVANCED_FACE('',(#646,#770,#800,#892),#122,.F.);\n#646 = FACE_BOUND('',#647,.F.);\n#647 = EDGE_LOOP('',(#648,#649,#650,#673,#701,#724,#748,#769));\n#648 = ORIENTED_EDGE('',*,*,#106,.F.);\n#649 = ORIENTED_EDGE('',*,*,#545,.T.);\n#650 = ORIENTED_EDGE('',*,*,#651,.T.);\n#651 = EDGE_CURVE('',#546,#652,#654,.T.);\n#652 = VERTEX_POINT('',#653);\n#653 = CARTESIAN_POINT('',(26.,-12.,0.));\n#654 = SURFACE_CURVE('',#655,(#659,#666),.PCURVE_S1.);\n#655 = LINE('',#656,#657);\n#656 = CARTESIAN_POINT('',(-30.,-12.,0.));\n#657 = VECTOR('',#658,1.);\n#658 = DIRECTION('',(1.,0.,0.));\n#659 = PCURVE('',#122,#660);\n#660 = DEFINITIONAL_REPRESENTATION('',(#661),#665);\n#661 = LINE('',#662,#663);\n#662 = CARTESIAN_POINT('',(0.,0.));\n#663 = VECTOR('',#664,1.);\n#664 = DIRECTION('',(1.,0.));\n#665 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#666 = PCURVE('',#204,#667);\n#667 = DEFINITIONAL_REPRESENTATION('',(#668),#672);\n#668 = LINE('',#669,#670);\n#669 = CARTESIAN_POINT('',(0.,0.));\n#670 = VECTOR('',#671,1.);\n#671 = DIRECTION('',(0.,1.));\n#672 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#673 = ORIENTED_EDGE('',*,*,#674,.F.);\n#674 = EDGE_CURVE('',#675,#652,#677,.T.);\n#675 = VERTEX_POINT('',#676);\n#676 = CARTESIAN_POINT('',(30.,-8.,0.));\n#677 = SURFACE_CURVE('',#678,(#683,#694),.PCURVE_S1.);\n#678 = CIRCLE('',#679,4.);\n#679 = AXIS2_PLACEMENT_3D('',#680,#681,#682);\n#680 = CARTESIAN_POINT('',(26.,-8.,0.));\n#681 = DIRECTION('',(-0.,-0.,-1.));\n#682 = DIRECTION('',(0.,-1.,0.));\n#683 = PCURVE('',#122,#684);\n#684 = DEFINITIONAL_REPRESENTATION('',(#685),#693);\n#685 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#686,#687,#688,#689,#690,#691\n,#692),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#686 = CARTESIAN_POINT('',(56.,0.));\n#687 = CARTESIAN_POINT('',(49.071796769724,0.));\n#688 = CARTESIAN_POINT('',(52.535898384862,6.));\n#689 = CARTESIAN_POINT('',(56.,12.));\n#690 = CARTESIAN_POINT('',(59.464101615138,6.));\n#691 = CARTESIAN_POINT('',(62.928203230276,6.217248937901E-15));\n#692 = CARTESIAN_POINT('',(56.,0.));\n#693 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#694 = PCURVE('',#237,#695);\n#695 = DEFINITIONAL_REPRESENTATION('',(#696),#700);\n#696 = LINE('',#697,#698);\n#697 = CARTESIAN_POINT('',(4.712388980385,-0.));\n#698 = VECTOR('',#699,1.);\n#699 = DIRECTION('',(-1.,0.));\n#700 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#701 = ORIENTED_EDGE('',*,*,#702,.T.);\n#702 = EDGE_CURVE('',#675,#703,#705,.T.);\n#703 = VERTEX_POINT('',#704);\n#704 = CARTESIAN_POINT('',(30.,8.,0.));\n#705 = SURFACE_CURVE('',#706,(#710,#717),.PCURVE_S1.);\n#706 = LINE('',#707,#708);\n#707 = CARTESIAN_POINT('',(30.,-12.,0.));\n#708 = VECTOR('',#709,1.);\n#709 = DIRECTION('',(0.,1.,0.));\n#710 = PCURVE('',#122,#711);\n#711 = DEFINITIONAL_REPRESENTATION('',(#712),#716);\n#712 = LINE('',#713,#714);\n#713 = CARTESIAN_POINT('',(60.,0.));\n#714 = VECTOR('',#715,1.);\n#715 = DIRECTION('',(0.,1.));\n#716 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#717 = PCURVE('',#265,#718);\n#718 = DEFINITIONAL_REPRESENTATION('',(#719),#723);\n#719 = LINE('',#720,#721);\n#720 = CARTESIAN_POINT('',(0.,0.));\n#721 = VECTOR('',#722,1.);\n#722 = DIRECTION('',(0.,-1.));\n#723 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#724 = ORIENTED_EDGE('',*,*,#725,.T.);\n#725 = EDGE_CURVE('',#703,#726,#728,.T.);\n#726 = VERTEX_POINT('',#727);\n#727 = CARTESIAN_POINT('',(26.,12.,0.));\n#728 = SURFACE_CURVE('',#729,(#734,#741),.PCURVE_S1.);\n#729 = CIRCLE('',#730,4.);\n#730 = AXIS2_PLACEMENT_3D('',#731,#732,#733);\n#731 = CARTESIAN_POINT('',(26.,8.,0.));\n#732 = DIRECTION('',(0.,0.,1.));\n#733 = DIRECTION('',(0.,-1.,0.));\n#734 = PCURVE('',#122,#735);\n#735 = DEFINITIONAL_REPRESENTATION('',(#736),#740);\n#736 = CIRCLE('',#737,4.);\n#737 = AXIS2_PLACEMENT_2D('',#738,#739);\n#738 = CARTESIAN_POINT('',(56.,20.));\n#739 = DIRECTION('',(0.,-1.));\n#740 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#741 = PCURVE('',#294,#742);\n#742 = DEFINITIONAL_REPRESENTATION('',(#743),#747);\n#743 = LINE('',#744,#745);\n#744 = CARTESIAN_POINT('',(-1.570796326795,0.));\n#745 = VECTOR('',#746,1.);\n#746 = DIRECTION('',(1.,0.));\n#747 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#748 = ORIENTED_EDGE('',*,*,#749,.F.);\n#749 = EDGE_CURVE('',#596,#726,#750,.T.);\n#750 = SURFACE_CURVE('',#751,(#755,#762),.PCURVE_S1.);\n#751 = LINE('',#752,#753);\n#752 = CARTESIAN_POINT('',(-30.,12.,0.));\n#753 = VECTOR('',#754,1.);\n#754 = DIRECTION('',(1.,0.,0.));\n#755 = PCURVE('',#122,#756);\n#756 = DEFINITIONAL_REPRESENTATION('',(#757),#761);\n#757 = LINE('',#758,#759);\n#758 = CARTESIAN_POINT('',(0.,24.));\n#759 = VECTOR('',#760,1.);\n#760 = DIRECTION('',(1.,0.));\n#761 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#762 = PCURVE('',#322,#763);\n#763 = DEFINITIONAL_REPRESENTATION('',(#764),#768);\n#764 = LINE('',#765,#766);\n#765 = CARTESIAN_POINT('',(0.,0.));\n#766 = VECTOR('',#767,1.);\n#767 = DIRECTION('',(0.,1.));\n#768 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#769 = ORIENTED_EDGE('',*,*,#595,.F.);\n#770 = FACE_BOUND('',#771,.F.);\n#771 = EDGE_LOOP('',(#772));\n#772 = ORIENTED_EDGE('',*,*,#773,.T.);\n#773 = EDGE_CURVE('',#774,#774,#776,.T.);\n#774 = VERTEX_POINT('',#775);\n#775 = CARTESIAN_POINT('',(-25.,-7.347880794884E-16,0.));\n#776 = SURFACE_CURVE('',#777,(#782,#793),.PCURVE_S1.);\n#777 = CIRCLE('',#778,3.);\n#778 = AXIS2_PLACEMENT_3D('',#779,#780,#781);\n#779 = CARTESIAN_POINT('',(-22.,0.,0.));\n#780 = DIRECTION('',(0.,0.,-1.));\n#781 = DIRECTION('',(-1.,0.,0.));\n#782 = PCURVE('',#122,#783);\n#783 = DEFINITIONAL_REPRESENTATION('',(#784),#792);\n#784 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#785,#786,#787,#788,#789,#790\n,#791),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#785 = CARTESIAN_POINT('',(5.,12.));\n#786 = CARTESIAN_POINT('',(5.,17.196152422707));\n#787 = CARTESIAN_POINT('',(9.5,14.598076211353));\n#788 = CARTESIAN_POINT('',(14.,12.));\n#789 = CARTESIAN_POINT('',(9.5,9.401923788647));\n#790 = CARTESIAN_POINT('',(5.,6.803847577293));\n#791 = CARTESIAN_POINT('',(5.,12.));\n#792 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#793 = PCURVE('',#383,#794);\n#794 = DEFINITIONAL_REPRESENTATION('',(#795),#799);\n#795 = LINE('',#796,#797);\n#796 = CARTESIAN_POINT('',(0.,6.));\n#797 = VECTOR('',#798,1.);\n#798 = DIRECTION('',(1.,0.));\n#799 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#800 = FACE_BOUND('',#801,.F.);\n#801 = EDGE_LOOP('',(#802,#828,#849,#873));\n#802 = ORIENTED_EDGE('',*,*,#803,.F.);\n#803 = EDGE_CURVE('',#804,#806,#808,.T.);\n#804 = VERTEX_POINT('',#805);\n#805 = CARTESIAN_POINT('',(-9.,3.,0.));\n#806 = VERTEX_POINT('',#807);\n#807 = CARTESIAN_POINT('',(-9.,-3.,0.));\n#808 = SURFACE_CURVE('',#809,(#814,#821),.PCURVE_S1.);\n#809 = CIRCLE('',#810,3.);\n#810 = AXIS2_PLACEMENT_3D('',#811,#812,#813);\n#811 = CARTESIAN_POINT('',(-9.,0.,0.));\n#812 = DIRECTION('',(0.,0.,1.));\n#813 = DIRECTION('',(-0.,-1.,0.));\n#814 = PCURVE('',#122,#815);\n#815 = DEFINITIONAL_REPRESENTATION('',(#816),#820);\n#816 = CIRCLE('',#817,3.);\n#817 = AXIS2_PLACEMENT_2D('',#818,#819);\n#818 = CARTESIAN_POINT('',(21.,12.));\n#819 = DIRECTION('',(0.,-1.));\n#820 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#821 = PCURVE('',#416,#822);\n#822 = DEFINITIONAL_REPRESENTATION('',(#823),#827);\n#823 = LINE('',#824,#825);\n#824 = CARTESIAN_POINT('',(-6.28318530718,-66.0000002));\n#825 = VECTOR('',#826,1.);\n#826 = DIRECTION('',(1.,-0.));\n#827 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#828 = ORIENTED_EDGE('',*,*,#829,.T.);\n#829 = EDGE_CURVE('',#804,#830,#832,.T.);\n#830 = VERTEX_POINT('',#831);\n#831 = CARTESIAN_POINT('',(9.,3.,0.));\n#832 = SURFACE_CURVE('',#833,(#837,#843),.PCURVE_S1.);\n#833 = LINE('',#834,#835);\n#834 = CARTESIAN_POINT('',(-19.5,3.,0.));\n#835 = VECTOR('',#836,1.);\n#836 = DIRECTION('',(1.,0.,-0.));\n#837 = PCURVE('',#122,#838);\n#838 = DEFINITIONAL_REPRESENTATION('',(#839),#842);\n#839 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#840,#841),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(10.5,28.5),.PIECEWISE_BEZIER_KNOTS.);\n#840 = CARTESIAN_POINT('',(21.,15.));\n#841 = CARTESIAN_POINT('',(39.,15.));\n#842 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#843 = PCURVE('',#443,#844);\n#844 = DEFINITIONAL_REPRESENTATION('',(#845),#848);\n#845 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#846,#847),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(10.5,28.5),.PIECEWISE_BEZIER_KNOTS.);\n#846 = CARTESIAN_POINT('',(0.,-66.0000002));\n#847 = CARTESIAN_POINT('',(18.,-66.0000002));\n#848 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#849 = ORIENTED_EDGE('',*,*,#850,.F.);\n#850 = EDGE_CURVE('',#851,#830,#853,.T.);\n#851 = VERTEX_POINT('',#852);\n#852 = CARTESIAN_POINT('',(9.,-3.,0.));\n#853 = SURFACE_CURVE('',#854,(#859,#866),.PCURVE_S1.);\n#854 = CIRCLE('',#855,3.);\n#855 = AXIS2_PLACEMENT_3D('',#856,#857,#858);\n#856 = CARTESIAN_POINT('',(9.,0.,0.));\n#857 = DIRECTION('',(0.,-0.,1.));\n#858 = DIRECTION('',(0.,1.,0.));\n#859 = PCURVE('',#122,#860);\n#860 = DEFINITIONAL_REPRESENTATION('',(#861),#865);\n#861 = CIRCLE('',#862,3.);\n#862 = AXIS2_PLACEMENT_2D('',#863,#864);\n#863 = CARTESIAN_POINT('',(39.,12.));\n#864 = DIRECTION('',(0.,1.));\n#865 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#866 = PCURVE('',#471,#867);\n#867 = DEFINITIONAL_REPRESENTATION('',(#868),#872);\n#868 = LINE('',#869,#870);\n#869 = CARTESIAN_POINT('',(-6.28318530718,-66.0000002));\n#870 = VECTOR('',#871,1.);\n#871 = DIRECTION('',(1.,-0.));\n#872 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#873 = ORIENTED_EDGE('',*,*,#874,.T.);\n#874 = EDGE_CURVE('',#851,#806,#875,.T.);\n#875 = SURFACE_CURVE('',#876,(#880,#886),.PCURVE_S1.);\n#876 = LINE('',#877,#878);\n#877 = CARTESIAN_POINT('',(-10.5,-3.,0.));\n#878 = VECTOR('',#879,1.);\n#879 = DIRECTION('',(-1.,0.,0.));\n#880 = PCURVE('',#122,#881);\n#881 = DEFINITIONAL_REPRESENTATION('',(#882),#885);\n#882 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#883,#884),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(-19.5,-1.5),.PIECEWISE_BEZIER_KNOTS.);\n#883 = CARTESIAN_POINT('',(39.,9.));\n#884 = CARTESIAN_POINT('',(21.,9.));\n#885 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#886 = PCURVE('',#496,#887);\n#887 = DEFINITIONAL_REPRESENTATION('',(#888),#891);\n#888 = B_SPLINE_CURVE_WITH_KNOTS('',1,(#889,#890),.UNSPECIFIED.,.F.,.F.,\n  (2,2),(-19.5,-1.5),.PIECEWISE_BEZIER_KNOTS.);\n#889 = CARTESIAN_POINT('',(0.,-66.0000002));\n#890 = CARTESIAN_POINT('',(18.,-66.0000002));\n#891 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#892 = FACE_BOUND('',#893,.F.);\n#893 = EDGE_LOOP('',(#894));\n#894 = ORIENTED_EDGE('',*,*,#895,.T.);\n#895 = EDGE_CURVE('',#896,#896,#898,.T.);\n#896 = VERTEX_POINT('',#897);\n#897 = CARTESIAN_POINT('',(19.,-7.347880794884E-16,0.));\n#898 = SURFACE_CURVE('',#899,(#904,#915),.PCURVE_S1.);\n#899 = CIRCLE('',#900,3.);\n#900 = AXIS2_PLACEMENT_3D('',#901,#902,#903);\n#901 = CARTESIAN_POINT('',(22.,0.,0.));\n#902 = DIRECTION('',(0.,0.,-1.));\n#903 = DIRECTION('',(-1.,0.,0.));\n#904 = PCURVE('',#122,#905);\n#905 = DEFINITIONAL_REPRESENTATION('',(#906),#914);\n#906 = ( BOUNDED_CURVE() B_SPLINE_CURVE(2,(#907,#908,#909,#910,#911,#912\n,#913),.UNSPECIFIED.,.T.,.F.) B_SPLINE_CURVE_WITH_KNOTS((1,2,2,2,2,1),(\n    -2.094395102393,0.,2.094395102393,4.188790204786,6.28318530718,\n8.377580409573),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() \nRATIONAL_B_SPLINE_CURVE((1.,0.5,1.,0.5,1.,0.5,1.)) REPRESENTATION_ITEM(\n  '') );\n#907 = CARTESIAN_POINT('',(49.,12.));\n#908 = CARTESIAN_POINT('',(49.,17.196152422707));\n#909 = CARTESIAN_POINT('',(53.5,14.598076211353));\n#910 = CARTESIAN_POINT('',(58.,12.));\n#911 = CARTESIAN_POINT('',(53.5,9.401923788647));\n#912 = CARTESIAN_POINT('',(49.,6.803847577293));\n#913 = CARTESIAN_POINT('',(49.,12.));\n#914 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#915 = PCURVE('',#530,#916);\n#916 = DEFINITIONAL_REPRESENTATION('',(#917),#921);\n#917 = LINE('',#918,#919);\n#918 = CARTESIAN_POINT('',(0.,6.));\n#919 = VECTOR('',#920,1.);\n#920 = DIRECTION('',(1.,0.));\n#921 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#922 = ADVANCED_FACE('',(#923),#204,.F.);\n#923 = FACE_BOUND('',#924,.F.);\n#924 = EDGE_LOOP('',(#925,#926,#927,#928));\n#925 = ORIENTED_EDGE('',*,*,#651,.F.);\n#926 = ORIENTED_EDGE('',*,*,#569,.T.);\n#927 = ORIENTED_EDGE('',*,*,#188,.T.);\n#928 = ORIENTED_EDGE('',*,*,#929,.F.);\n#929 = EDGE_CURVE('',#652,#189,#930,.T.);\n#930 = SURFACE_CURVE('',#931,(#935,#942),.PCURVE_S1.);\n#931 = LINE('',#932,#933);\n#932 = CARTESIAN_POINT('',(26.,-12.,0.));\n#933 = VECTOR('',#934,1.);\n#934 = DIRECTION('',(0.,0.,1.));\n#935 = PCURVE('',#204,#936);\n#936 = DEFINITIONAL_REPRESENTATION('',(#937),#941);\n#937 = LINE('',#938,#939);\n#938 = CARTESIAN_POINT('',(0.,56.));\n#939 = VECTOR('',#940,1.);\n#940 = DIRECTION('',(1.,0.));\n#941 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#942 = PCURVE('',#237,#943);\n#943 = DEFINITIONAL_REPRESENTATION('',(#944),#948);\n#944 = LINE('',#945,#946);\n#945 = CARTESIAN_POINT('',(-1.570796326795,0.));\n#946 = VECTOR('',#947,1.);\n#947 = DIRECTION('',(-0.,1.));\n#948 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#949 = ADVANCED_FACE('',(#950),#322,.T.);\n#950 = FACE_BOUND('',#951,.T.);\n#951 = EDGE_LOOP('',(#952,#953,#954,#955));\n#952 = ORIENTED_EDGE('',*,*,#749,.F.);\n#953 = ORIENTED_EDGE('',*,*,#623,.T.);\n#954 = ORIENTED_EDGE('',*,*,#306,.T.);\n#955 = ORIENTED_EDGE('',*,*,#956,.F.);\n#956 = EDGE_CURVE('',#726,#278,#957,.T.);\n#957 = SURFACE_CURVE('',#958,(#962,#969),.PCURVE_S1.);\n#958 = LINE('',#959,#960);\n#959 = CARTESIAN_POINT('',(26.,12.,0.));\n#960 = VECTOR('',#961,1.);\n#961 = DIRECTION('',(0.,0.,1.));\n#962 = PCURVE('',#322,#963);\n#963 = DEFINITIONAL_REPRESENTATION('',(#964),#968);\n#964 = LINE('',#965,#966);\n#965 = CARTESIAN_POINT('',(0.,56.));\n#966 = VECTOR('',#967,1.);\n#967 = DIRECTION('',(1.,0.));\n#968 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#969 = PCURVE('',#294,#970);\n#970 = DEFINITIONAL_REPRESENTATION('',(#971),#975);\n#971 = LINE('',#972,#973);\n#972 = CARTESIAN_POINT('',(1.570796326795,0.));\n#973 = VECTOR('',#974,1.);\n#974 = DIRECTION('',(0.,1.));\n#975 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#976 = ADVANCED_FACE('',(#977),#237,.T.);\n#977 = FACE_BOUND('',#978,.F.);\n#978 = EDGE_LOOP('',(#979,#980,#981,#982));\n#979 = ORIENTED_EDGE('',*,*,#674,.T.);\n#980 = ORIENTED_EDGE('',*,*,#929,.T.);\n#981 = ORIENTED_EDGE('',*,*,#216,.F.);\n#982 = ORIENTED_EDGE('',*,*,#983,.F.);\n#983 = EDGE_CURVE('',#675,#217,#984,.T.);\n#984 = SURFACE_CURVE('',#985,(#989,#996),.PCURVE_S1.);\n#985 = LINE('',#986,#987);\n#986 = CARTESIAN_POINT('',(30.,-8.,0.));\n#987 = VECTOR('',#988,1.);\n#988 = DIRECTION('',(0.,0.,1.));\n#989 = PCURVE('',#237,#990);\n#990 = DEFINITIONAL_REPRESENTATION('',(#991),#995);\n#991 = LINE('',#992,#993);\n#992 = CARTESIAN_POINT('',(-0.,0.));\n#993 = VECTOR('',#994,1.);\n#994 = DIRECTION('',(-0.,1.));\n#995 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#996 = PCURVE('',#265,#997);\n#997 = DEFINITIONAL_REPRESENTATION('',(#998),#1002);\n#998 = LINE('',#999,#1000);\n#999 = CARTESIAN_POINT('',(0.,-4.));\n#1000 = VECTOR('',#1001,1.);\n#1001 = DIRECTION('',(1.,0.));\n#1002 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1003 = ADVANCED_FACE('',(#1004),#294,.T.);\n#1004 = FACE_BOUND('',#1005,.T.);\n#1005 = EDGE_LOOP('',(#1006,#1007,#1008,#1009));\n#1006 = ORIENTED_EDGE('',*,*,#725,.T.);\n#1007 = ORIENTED_EDGE('',*,*,#956,.T.);\n#1008 = ORIENTED_EDGE('',*,*,#277,.F.);\n#1009 = ORIENTED_EDGE('',*,*,#1010,.F.);\n#1010 = EDGE_CURVE('',#703,#250,#1011,.T.);\n#1011 = SURFACE_CURVE('',#1012,(#1016,#1023),.PCURVE_S1.);\n#1012 = LINE('',#1013,#1014);\n#1013 = CARTESIAN_POINT('',(30.,8.,0.));\n#1014 = VECTOR('',#1015,1.);\n#1015 = DIRECTION('',(0.,0.,1.));\n#1016 = PCURVE('',#294,#1017);\n#1017 = DEFINITIONAL_REPRESENTATION('',(#1018),#1022);\n#1018 = LINE('',#1019,#1020);\n#1019 = CARTESIAN_POINT('',(0.,0.));\n#1020 = VECTOR('',#1021,1.);\n#1021 = DIRECTION('',(0.,1.));\n#1022 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1023 = PCURVE('',#265,#1024);\n#1024 = DEFINITIONAL_REPRESENTATION('',(#1025),#1029);\n#1025 = LINE('',#1026,#1027);\n#1026 = CARTESIAN_POINT('',(0.,-20.));\n#1027 = VECTOR('',#1028,1.);\n#1028 = DIRECTION('',(1.,0.));\n#1029 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1030 = ADVANCED_FACE('',(#1031),#265,.T.);\n#1031 = FACE_BOUND('',#1032,.T.);\n#1032 = EDGE_LOOP('',(#1033,#1034,#1035,#1036));\n#1033 = ORIENTED_EDGE('',*,*,#249,.F.);\n#1034 = ORIENTED_EDGE('',*,*,#983,.F.);\n#1035 = ORIENTED_EDGE('',*,*,#702,.T.);\n#1036 = ORIENTED_EDGE('',*,*,#1010,.T.);\n#1037 = ADVANCED_FACE('',(#1038),#383,.F.);\n#1038 = FACE_BOUND('',#1039,.F.);\n#1039 = EDGE_LOOP('',(#1040,#1041,#1062,#1063));\n#1040 = ORIENTED_EDGE('',*,*,#773,.F.);\n#1041 = ORIENTED_EDGE('',*,*,#1042,.F.);\n#1042 = EDGE_CURVE('',#363,#774,#1043,.T.);\n#1043 = SEAM_CURVE('',#1044,(#1048,#1055),.PCURVE_S1.);\n#1044 = LINE('',#1045,#1046);\n#1045 = CARTESIAN_POINT('',(-25.,-7.347880794884E-16,6.));\n#1046 = VECTOR('',#1047,1.);\n#1047 = DIRECTION('',(0.,0.,-1.));\n#1048 = PCURVE('',#383,#1049);\n#1049 = DEFINITIONAL_REPRESENTATION('',(#1050),#1054);\n#1050 = LINE('',#1051,#1052);\n#1051 = CARTESIAN_POINT('',(6.28318530718,-0.));\n#1052 = VECTOR('',#1053,1.);\n#1053 = DIRECTION('',(0.,1.));\n#1054 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1055 = PCURVE('',#383,#1056);\n#1056 = DEFINITIONAL_REPRESENTATION('',(#1057),#1061);\n#1057 = LINE('',#1058,#1059);\n#1058 = CARTESIAN_POINT('',(0.,-0.));\n#1059 = VECTOR('',#1060,1.);\n#1060 = DIRECTION('',(0.,1.));\n#1061 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1062 = ORIENTED_EDGE('',*,*,#362,.T.);\n#1063 = ORIENTED_EDGE('',*,*,#1042,.T.);\n#1064 = ADVANCED_FACE('',(#1065),#416,.F.);\n#1065 = FACE_BOUND('',#1066,.T.);\n#1066 = EDGE_LOOP('',(#1067,#1068,#1089,#1090));\n#1067 = ORIENTED_EDGE('',*,*,#397,.T.);\n#1068 = ORIENTED_EDGE('',*,*,#1069,.T.);\n#1069 = EDGE_CURVE('',#400,#806,#1070,.T.);\n#1070 = SURFACE_CURVE('',#1071,(#1075,#1082),.PCURVE_S1.);\n#1071 = LINE('',#1072,#1073);\n#1072 = CARTESIAN_POINT('',(-9.,-3.,66.0000002));\n#1073 = VECTOR('',#1074,1.);\n#1074 = DIRECTION('',(0.,0.,-1.));\n#1075 = PCURVE('',#416,#1076);\n#1076 = DEFINITIONAL_REPRESENTATION('',(#1077),#1081);\n#1077 = LINE('',#1078,#1079);\n#1078 = CARTESIAN_POINT('',(-0.,0.));\n#1079 = VECTOR('',#1080,1.);\n#1080 = DIRECTION('',(-0.,-1.));\n#1081 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1082 = PCURVE('',#496,#1083);\n#1083 = DEFINITIONAL_REPRESENTATION('',(#1084),#1088);\n#1084 = LINE('',#1085,#1086);\n#1085 = CARTESIAN_POINT('',(18.,0.));\n#1086 = VECTOR('',#1087,1.);\n#1087 = DIRECTION('',(0.,-1.));\n#1088 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1089 = ORIENTED_EDGE('',*,*,#803,.F.);\n#1090 = ORIENTED_EDGE('',*,*,#1091,.F.);\n#1091 = EDGE_CURVE('',#398,#804,#1092,.T.);\n#1092 = SURFACE_CURVE('',#1093,(#1097,#1104),.PCURVE_S1.);\n#1093 = LINE('',#1094,#1095);\n#1094 = CARTESIAN_POINT('',(-9.,3.,66.0000002));\n#1095 = VECTOR('',#1096,1.);\n#1096 = DIRECTION('',(0.,0.,-1.));\n#1097 = PCURVE('',#416,#1098);\n#1098 = DEFINITIONAL_REPRESENTATION('',(#1099),#1103);\n#1099 = LINE('',#1100,#1101);\n#1100 = CARTESIAN_POINT('',(-3.14159265359,0.));\n#1101 = VECTOR('',#1102,1.);\n#1102 = DIRECTION('',(-0.,-1.));\n#1103 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1104 = PCURVE('',#443,#1105);\n#1105 = DEFINITIONAL_REPRESENTATION('',(#1106),#1110);\n#1106 = LINE('',#1107,#1108);\n#1107 = CARTESIAN_POINT('',(0.,-0.));\n#1108 = VECTOR('',#1109,1.);\n#1109 = DIRECTION('',(0.,-1.));\n#1110 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1111 = ADVANCED_FACE('',(#1112),#443,.T.);\n#1112 = FACE_BOUND('',#1113,.T.);\n#1113 = EDGE_LOOP('',(#1114,#1115,#1116,#1117));\n#1114 = ORIENTED_EDGE('',*,*,#428,.F.);\n#1115 = ORIENTED_EDGE('',*,*,#1091,.T.);\n#1116 = ORIENTED_EDGE('',*,*,#829,.T.);\n#1117 = ORIENTED_EDGE('',*,*,#1118,.F.);\n#1118 = EDGE_CURVE('',#429,#830,#1119,.T.);\n#1119 = SURFACE_CURVE('',#1120,(#1124,#1131),.PCURVE_S1.);\n#1120 = LINE('',#1121,#1122);\n#1121 = CARTESIAN_POINT('',(9.,3.,66.0000002));\n#1122 = VECTOR('',#1123,1.);\n#1123 = DIRECTION('',(0.,0.,-1.));\n#1124 = PCURVE('',#443,#1125);\n#1125 = DEFINITIONAL_REPRESENTATION('',(#1126),#1130);\n#1126 = LINE('',#1127,#1128);\n#1127 = CARTESIAN_POINT('',(18.,0.));\n#1128 = VECTOR('',#1129,1.);\n#1129 = DIRECTION('',(0.,-1.));\n#1130 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1131 = PCURVE('',#471,#1132);\n#1132 = DEFINITIONAL_REPRESENTATION('',(#1133),#1137);\n#1133 = LINE('',#1134,#1135);\n#1134 = CARTESIAN_POINT('',(-0.,0.));\n#1135 = VECTOR('',#1136,1.);\n#1136 = DIRECTION('',(-0.,-1.));\n#1137 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1138 = ADVANCED_FACE('',(#1139),#496,.T.);\n#1139 = FACE_BOUND('',#1140,.T.);\n#1140 = EDGE_LOOP('',(#1141,#1142,#1163,#1164));\n#1141 = ORIENTED_EDGE('',*,*,#483,.F.);\n#1142 = ORIENTED_EDGE('',*,*,#1143,.T.);\n#1143 = EDGE_CURVE('',#455,#851,#1144,.T.);\n#1144 = SURFACE_CURVE('',#1145,(#1149,#1156),.PCURVE_S1.);\n#1145 = LINE('',#1146,#1147);\n#1146 = CARTESIAN_POINT('',(9.,-3.,66.0000002));\n#1147 = VECTOR('',#1148,1.);\n#1148 = DIRECTION('',(0.,0.,-1.));\n#1149 = PCURVE('',#496,#1150);\n#1150 = DEFINITIONAL_REPRESENTATION('',(#1151),#1155);\n#1151 = LINE('',#1152,#1153);\n#1152 = CARTESIAN_POINT('',(0.,0.));\n#1153 = VECTOR('',#1154,1.);\n#1154 = DIRECTION('',(0.,-1.));\n#1155 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1156 = PCURVE('',#471,#1157);\n#1157 = DEFINITIONAL_REPRESENTATION('',(#1158),#1162);\n#1158 = LINE('',#1159,#1160);\n#1159 = CARTESIAN_POINT('',(-3.14159265359,0.));\n#1160 = VECTOR('',#1161,1.);\n#1161 = DIRECTION('',(-0.,-1.));\n#1162 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1163 = ORIENTED_EDGE('',*,*,#874,.T.);\n#1164 = ORIENTED_EDGE('',*,*,#1069,.F.);\n#1165 = ADVANCED_FACE('',(#1166),#471,.F.);\n#1166 = FACE_BOUND('',#1167,.T.);\n#1167 = EDGE_LOOP('',(#1168,#1169,#1170,#1171));\n#1168 = ORIENTED_EDGE('',*,*,#454,.T.);\n#1169 = ORIENTED_EDGE('',*,*,#1118,.T.);\n#1170 = ORIENTED_EDGE('',*,*,#850,.F.);\n#1171 = ORIENTED_EDGE('',*,*,#1143,.F.);\n#1172 = ADVANCED_FACE('',(#1173),#530,.F.);\n#1173 = FACE_BOUND('',#1174,.F.);\n#1174 = EDGE_LOOP('',(#1175,#1176,#1197,#1198));\n#1175 = ORIENTED_EDGE('',*,*,#895,.F.);\n#1176 = ORIENTED_EDGE('',*,*,#1177,.F.);\n#1177 = EDGE_CURVE('',#510,#896,#1178,.T.);\n#1178 = SEAM_CURVE('',#1179,(#1183,#1190),.PCURVE_S1.);\n#1179 = LINE('',#1180,#1181);\n#1180 = CARTESIAN_POINT('',(19.,-7.347880794884E-16,6.));\n#1181 = VECTOR('',#1182,1.);\n#1182 = DIRECTION('',(0.,0.,-1.));\n#1183 = PCURVE('',#530,#1184);\n#1184 = DEFINITIONAL_REPRESENTATION('',(#1185),#1189);\n#1185 = LINE('',#1186,#1187);\n#1186 = CARTESIAN_POINT('',(6.28318530718,-0.));\n#1187 = VECTOR('',#1188,1.);\n#1188 = DIRECTION('',(0.,1.));\n#1189 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1190 = PCURVE('',#530,#1191);\n#1191 = DEFINITIONAL_REPRESENTATION('',(#1192),#1196);\n#1192 = LINE('',#1193,#1194);\n#1193 = CARTESIAN_POINT('',(0.,-0.));\n#1194 = VECTOR('',#1195,1.);\n#1195 = DIRECTION('',(0.,1.));\n#1196 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1197 = ORIENTED_EDGE('',*,*,#509,.T.);\n#1198 = ORIENTED_EDGE('',*,*,#1177,.T.);\n#1199 = ( GEOMETRIC_REPRESENTATION_CONTEXT(3) \nGLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#1203)) \nGLOBAL_UNIT_ASSIGNED_CONTEXT((#1200,#1201,#1202)) REPRESENTATION_CONTEXT\n('Context #1','3D Context with UNIT and UNCERTAINTY') );\n#1200 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );\n#1201 = ( NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.) );\n#1202 = ( NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT() );\n#1203 = UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#1200,\n  'distance_accuracy_value','confusion accuracy');\n#1204 = CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#1205,#1207);\n#1205 = ( REPRESENTATION_RELATIONSHIP('','',#36,#10) \nREPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#1206) \nSHAPE_REPRESENTATION_RELATIONSHIP() );\n#1206 = ITEM_DEFINED_TRANSFORMATION('','',#11,#15);\n#1207 = PRODUCT_DEFINITION_SHAPE('Placement','Placement of an item',\n  #1208);\n#1208 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('1','Plate','',#5,#31,$);\n#1209 = PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#33));\n#1210 = SHAPE_DEFINITION_REPRESENTATION(#1211,#1217);\n#1211 = PRODUCT_DEFINITION_SHAPE('','',#1212);\n#1212 = PRODUCT_DEFINITION('design','',#1213,#1216);\n#1213 = PRODUCT_DEFINITION_FORMATION('','',#1214);\n#1214 = PRODUCT('Bushing','Bushing','',(#1215));\n#1215 = PRODUCT_CONTEXT('',#2,'mechanical');\n#1216 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');\n#1217 = ADVANCED_BREP_SHAPE_REPRESENTATION('',(#11,#1218),#1400);\n#1218 = MANIFOLD_SOLID_BREP('',#1219);\n#1219 = CLOSED_SHELL('',(#1220,#1308,#1386,#1393));\n#1220 = ADVANCED_FACE('',(#1221),#1235,.T.);\n#1221 = FACE_BOUND('',#1222,.F.);\n#1222 = EDGE_LOOP('',(#1223,#1253,#1280,#1281));\n#1223 = ORIENTED_EDGE('',*,*,#1224,.T.);\n#1224 = EDGE_CURVE('',#1225,#1227,#1229,.T.);\n#1225 = VERTEX_POINT('',#1226);\n#1226 = CARTESIAN_POINT('',(3.,0.,0.));\n#1227 = VERTEX_POINT('',#1228);\n#1228 = CARTESIAN_POINT('',(3.,0.,9.));\n#1229 = SEAM_CURVE('',#1230,(#1234,#1246),.PCURVE_S1.);\n#1230 = LINE('',#1231,#1232);\n#1231 = CARTESIAN_POINT('',(3.,0.,0.));\n#1232 = VECTOR('',#1233,1.);\n#1233 = DIRECTION('',(0.,0.,1.));\n#1234 = PCURVE('',#1235,#1240);\n#1235 = CYLINDRICAL_SURFACE('',#1236,3.);\n#1236 = AXIS2_PLACEMENT_3D('',#1237,#1238,#1239);\n#1237 = CARTESIAN_POINT('',(0.,0.,0.));\n#1238 = DIRECTION('',(-0.,-0.,-1.));\n#1239 = DIRECTION('',(1.,0.,0.));\n#1240 = DEFINITIONAL_REPRESENTATION('',(#1241),#1245);\n#1241 = LINE('',#1242,#1243);\n#1242 = CARTESIAN_POINT('',(-0.,0.));\n#1243 = VECTOR('',#1244,1.);\n#1244 = DIRECTION('',(-0.,-1.));\n#1245 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1246 = PCURVE('',#1235,#1247);\n#1247 = DEFINITIONAL_REPRESENTATION('',(#1248),#1252);\n#1248 = LINE('',#1249,#1250);\n#1249 = CARTESIAN_POINT('',(-6.28318530718,0.));\n#1250 = VECTOR('',#1251,1.);\n#1251 = DIRECTION('',(-0.,-1.));\n#1252 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1253 = ORIENTED_EDGE('',*,*,#1254,.T.);\n#1254 = EDGE_CURVE('',#1227,#1227,#1255,.T.);\n#1255 = SURFACE_CURVE('',#1256,(#1261,#1268),.PCURVE_S1.);\n#1256 = CIRCLE('',#1257,3.);\n#1257 = AXIS2_PLACEMENT_3D('',#1258,#1259,#1260);\n#1258 = CARTESIAN_POINT('',(0.,0.,9.));\n#1259 = DIRECTION('',(0.,0.,1.));\n#1260 = DIRECTION('',(1.,0.,0.));\n#1261 = PCURVE('',#1235,#1262);\n#1262 = DEFINITIONAL_REPRESENTATION('',(#1263),#1267);\n#1263 = LINE('',#1264,#1265);\n#1264 = CARTESIAN_POINT('',(-0.,-9.));\n#1265 = VECTOR('',#1266,1.);\n#1266 = DIRECTION('',(-1.,0.));\n#1267 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1268 = PCURVE('',#1269,#1274);\n#1269 = PLANE('',#1270);\n#1270 = AXIS2_PLACEMENT_3D('',#1271,#1272,#1273);\n#1271 = CARTESIAN_POINT('',(-1.709300165674E-16,-8.51133553645E-18,9.));\n#1272 = DIRECTION('',(0.,0.,1.));\n#1273 = DIRECTION('',(1.,0.,-0.));\n#1274 = DEFINITIONAL_REPRESENTATION('',(#1275),#1279);\n#1275 = CIRCLE('',#1276,3.);\n#1276 = AXIS2_PLACEMENT_2D('',#1277,#1278);\n#1277 = CARTESIAN_POINT('',(1.709300165674E-16,8.51133553645E-18));\n#1278 = DIRECTION('',(1.,0.));\n#1279 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1280 = ORIENTED_EDGE('',*,*,#1224,.F.);\n#1281 = ORIENTED_EDGE('',*,*,#1282,.F.);\n#1282 = EDGE_CURVE('',#1225,#1225,#1283,.T.);\n#1283 = SURFACE_CURVE('',#1284,(#1289,#1296),.PCURVE_S1.);\n#1284 = CIRCLE('',#1285,3.);\n#1285 = AXIS2_PLACEMENT_3D('',#1286,#1287,#1288);\n#1286 = CARTESIAN_POINT('',(0.,0.,0.));\n#1287 = DIRECTION('',(0.,0.,1.));\n#1288 = DIRECTION('',(1.,0.,0.));\n#1289 = PCURVE('',#1235,#1290);\n#1290 = DEFINITIONAL_REPRESENTATION('',(#1291),#1295);\n#1291 = LINE('',#1292,#1293);\n#1292 = CARTESIAN_POINT('',(-0.,0.));\n#1293 = VECTOR('',#1294,1.);\n#1294 = DIRECTION('',(-1.,0.));\n#1295 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1296 = PCURVE('',#1297,#1302);\n#1297 = PLANE('',#1298);\n#1298 = AXIS2_PLACEMENT_3D('',#1299,#1300,#1301);\n#1299 = CARTESIAN_POINT('',(-1.709300165674E-16,-8.51133553645E-18,0.));\n#1300 = DIRECTION('',(0.,0.,1.));\n#1301 = DIRECTION('',(1.,0.,-0.));\n#1302 = DEFINITIONAL_REPRESENTATION('',(#1303),#1307);\n#1303 = CIRCLE('',#1304,3.);\n#1304 = AXIS2_PLACEMENT_2D('',#1305,#1306);\n#1305 = CARTESIAN_POINT('',(1.709300165674E-16,8.51133553645E-18));\n#1306 = DIRECTION('',(1.,0.));\n#1307 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1308 = ADVANCED_FACE('',(#1309),#1323,.F.);\n#1309 = FACE_BOUND('',#1310,.T.);\n#1310 = EDGE_LOOP('',(#1311,#1341,#1363,#1364));\n#1311 = ORIENTED_EDGE('',*,*,#1312,.T.);\n#1312 = EDGE_CURVE('',#1313,#1315,#1317,.T.);\n#1313 = VERTEX_POINT('',#1314);\n#1314 = CARTESIAN_POINT('',(2.,2.590520390792E-16,0.));\n#1315 = VERTEX_POINT('',#1316);\n#1316 = CARTESIAN_POINT('',(2.,2.590520390792E-16,9.));\n#1317 = SEAM_CURVE('',#1318,(#1322,#1334),.PCURVE_S1.);\n#1318 = LINE('',#1319,#1320);\n#1319 = CARTESIAN_POINT('',(2.,2.590520390792E-16,0.));\n#1320 = VECTOR('',#1321,1.);\n#1321 = DIRECTION('',(0.,0.,1.));\n#1322 = PCURVE('',#1323,#1328);\n#1323 = CYLINDRICAL_SURFACE('',#1324,2.);\n#1324 = AXIS2_PLACEMENT_3D('',#1325,#1326,#1327);\n#1325 = CARTESIAN_POINT('',(1.42108547152E-14,2.590520390792E-16,0.));\n#1326 = DIRECTION('',(-0.,-0.,-1.));\n#1327 = DIRECTION('',(1.,0.,0.));\n#1328 = DEFINITIONAL_REPRESENTATION('',(#1329),#1333);\n#1329 = LINE('',#1330,#1331);\n#1330 = CARTESIAN_POINT('',(-0.,0.));\n#1331 = VECTOR('',#1332,1.);\n#1332 = DIRECTION('',(-0.,-1.));\n#1333 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1334 = PCURVE('',#1323,#1335);\n#1335 = DEFINITIONAL_REPRESENTATION('',(#1336),#1340);\n#1336 = LINE('',#1337,#1338);\n#1337 = CARTESIAN_POINT('',(-6.28318530718,0.));\n#1338 = VECTOR('',#1339,1.);\n#1339 = DIRECTION('',(-0.,-1.));\n#1340 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1341 = ORIENTED_EDGE('',*,*,#1342,.T.);\n#1342 = EDGE_CURVE('',#1315,#1315,#1343,.T.);\n#1343 = SURFACE_CURVE('',#1344,(#1349,#1356),.PCURVE_S1.);\n#1344 = CIRCLE('',#1345,2.);\n#1345 = AXIS2_PLACEMENT_3D('',#1346,#1347,#1348);\n#1346 = CARTESIAN_POINT('',(1.42108547152E-14,2.590520390792E-16,9.));\n#1347 = DIRECTION('',(0.,0.,1.));\n#1348 = DIRECTION('',(1.,0.,0.));\n#1349 = PCURVE('',#1323,#1350);\n#1350 = DEFINITIONAL_REPRESENTATION('',(#1351),#1355);\n#1351 = LINE('',#1352,#1353);\n#1352 = CARTESIAN_POINT('',(-0.,-9.));\n#1353 = VECTOR('',#1354,1.);\n#1354 = DIRECTION('',(-1.,0.));\n#1355 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1356 = PCURVE('',#1269,#1357);\n#1357 = DEFINITIONAL_REPRESENTATION('',(#1358),#1362);\n#1358 = CIRCLE('',#1359,2.);\n#1359 = AXIS2_PLACEMENT_2D('',#1360,#1361);\n#1360 = CARTESIAN_POINT('',(1.438178473177E-14,2.675633746157E-16));\n#1361 = DIRECTION('',(1.,0.));\n#1362 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1363 = ORIENTED_EDGE('',*,*,#1312,.F.);\n#1364 = ORIENTED_EDGE('',*,*,#1365,.F.);\n#1365 = EDGE_CURVE('',#1313,#1313,#1366,.T.);\n#1366 = SURFACE_CURVE('',#1367,(#1372,#1379),.PCURVE_S1.);\n#1367 = CIRCLE('',#1368,2.);\n#1368 = AXIS2_PLACEMENT_3D('',#1369,#1370,#1371);\n#1369 = CARTESIAN_POINT('',(1.42108547152E-14,2.590520390792E-16,0.));\n#1370 = DIRECTION('',(0.,0.,1.));\n#1371 = DIRECTION('',(1.,0.,0.));\n#1372 = PCURVE('',#1323,#1373);\n#1373 = DEFINITIONAL_REPRESENTATION('',(#1374),#1378);\n#1374 = LINE('',#1375,#1376);\n#1375 = CARTESIAN_POINT('',(-0.,0.));\n#1376 = VECTOR('',#1377,1.);\n#1377 = DIRECTION('',(-1.,0.));\n#1378 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1379 = PCURVE('',#1297,#1380);\n#1380 = DEFINITIONAL_REPRESENTATION('',(#1381),#1385);\n#1381 = CIRCLE('',#1382,2.);\n#1382 = AXIS2_PLACEMENT_2D('',#1383,#1384);\n#1383 = CARTESIAN_POINT('',(1.438178473177E-14,2.675633746157E-16));\n#1384 = DIRECTION('',(1.,0.));\n#1385 = ( GEOMETRIC_REPRESENTATION_CONTEXT(2) \nPARAMETRIC_REPRESENTATION_CONTEXT() REPRESENTATION_CONTEXT('2D SPACE',''\n  ) );\n#1386 = ADVANCED_FACE('',(#1387,#1390),#1297,.F.);\n#1387 = FACE_BOUND('',#1388,.F.);\n#1388 = EDGE_LOOP('',(#1389));\n#1389 = ORIENTED_EDGE('',*,*,#1282,.T.);\n#1390 = FACE_BOUND('',#1391,.F.);\n#1391 = EDGE_LOOP('',(#1392));\n#1392 = ORIENTED_EDGE('',*,*,#1365,.F.);\n#1393 = ADVANCED_FACE('',(#1394,#1397),#1269,.T.);\n#1394 = FACE_BOUND('',#1395,.T.);\n#1395 = EDGE_LOOP('',(#1396));\n#1396 = ORIENTED_EDGE('',*,*,#1254,.T.);\n#1397 = FACE_BOUND('',#1398,.T.);\n#1398 = EDGE_LOOP('',(#1399));\n#1399 = ORIENTED_EDGE('',*,*,#1342,.F.);\n#1400 = ( GEOMETRIC_REPRESENTATION_CONTEXT(3) \nGLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#1404)) \nGLOBAL_UNIT_ASSIGNED_CONTEXT((#1401,#1402,#1403)) REPRESENTATION_CONTEXT\n('Context #1','3D Context with UNIT and UNCERTAINTY') );\n#1401 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) );\n#1402 = ( NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.) );\n#1403 = ( NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT() );\n#1404 = UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-07),#1401,\n  'distance_accuracy_value','confusion accuracy');\n#1405 = CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#1406,#1408);\n#1406 = ( REPRESENTATION_RELATIONSHIP('','',#1217,#10) \nREPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#1407) \nSHAPE_REPRESENTATION_RELATIONSHIP() );\n#1407 = ITEM_DEFINED_TRANSFORMATION('','',#11,#19);\n#1408 = PRODUCT_DEFINITION_SHAPE('Placement','Placement of an item',\n  #1409);\n#1409 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('2','Bushing','',#5,#1212,$);\n#1410 = PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#1214));\n#1411 = MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(\n    #1412),#1199);\n#1412 = STYLED_ITEM('color',(#1413),#37);\n#1413 = PRESENTATION_STYLE_ASSIGNMENT((#1414));\n#1414 = SURFACE_STYLE_USAGE(.BOTH.,#1415);\n#1415 = SURFACE_SIDE_STYLE('',(#1416));\n#1416 = SURFACE_STYLE_FILL_AREA(#1417);\n#1417 = FILL_AREA_STYLE('',(#1418));\n#1418 = FILL_AREA_STYLE_COLOUR('',#1419);\n#1419 = COLOUR_RGB('',0.139999997847,0.430000007837,0.679999990811);\n#1420 = MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(\n    #1421),#1400);\n#1421 = STYLED_ITEM('color',(#1422),#1218);\n#1422 = PRESENTATION_STYLE_ASSIGNMENT((#1423));\n#1423 = SURFACE_STYLE_USAGE(.BOTH.,#1424);\n#1424 = SURFACE_SIDE_STYLE('',(#1425));\n#1425 = SURFACE_STYLE_FILL_AREA(#1426);\n#1426 = FILL_AREA_STYLE('',(#1427));\n#1427 = FILL_AREA_STYLE_COLOUR('',#1428);\n#1428 = COLOUR_RGB('',0.979999995588,0.580000000354,0.180000002302);\nENDSEC;\nEND-ISO-10303-21;\n", "obj": "mtllib parts.mtl\nv -6 0 0\nv -6 1.25 0\nv -6 1.25 1.25\nv -6 0 1.25\nv -6 1.25 4\nv -6 0 4\nv -6 1.25 6\nv -6 0 6\nv -6 4 0\nv -6 4 1.25\nv -6 4 4\nv -6 4 6\nv -6 6 0\nv -6 6 1.25\nv -6 6 4\nv -6 6 6\nv 0 0 0\nv 0 1.25 0\nv 0 1.25 1.25\nv 0 0 1.25\nv 0 1.25 4\nv 0 0 4\nv 0 1.25 6\nv 0 0 6\nv 0 4 0\nv 0 4 1.25\nv 0 4 4\nv 0 4 6\nv 0 6 0\nv 0 6 1.25\nv 0 6 4\nv 0 6 6\nv -4.75 0 1.25\nv -4.75 0 0\nv -2 0 1.25\nv -2 0 0\nv -4.75 0 4\nv -2 0 4\nv -4.75 0 6\nv -2 0 6\nv -4.75 6 1.25\nv -4.75 6 0\nv -2 6 1.25\nv -2 6 0\nv -4.75 6 4\nv -2 6 4\nv -4.75 6 6\nv -2 6 6\nv -4.75 1.25 0\nv -4.75 4 0\nv -2 1.25 0\nv -2 4 0\nv -4.75 1.25 5.9375\nv -4.75 4 6.0625\nv -2 1.25 6.0625\nv -2 4 5.9375\nv 6 0 0\nv 6 1.25 0\nv 6 1.25 1.25\nv 6 0 1.25\nv 6 1.25 4\nv 6 0 4\nv 6 1.25 6\nv 6 0 6\nv 6 4 0\nv 6 4 1.25\nv 6 4 4\nv 6 4 6\nv 6 6 0\nv 6 6 1.25\nv 6 6 4\nv 6 6 6\nv 1.25 0 1.25\nv 1.25 0 0\nv 4 0 1.25\nv 4 0 0\nv 1.25 0 4\nv 4 0 4\nv 1.25 0 6\nv 4 0 6\nv 1.25 6 1.25\nv 1.25 6 0\nv 4 6 1.25\nv 4 6 0\nv 1.25 6 4\nv 4 6 4\nv 1.25 6 6\nv 4 6 6\nv 1.25 1.25 0\nv 1.25 4 0\nv 4 1.25 0\nv 4 4 0\nv 1.25 1.25 5.9375\nv 1.25 4 6.0625\nv 4 1.25 6.0625\nv 4 4 5.9375\no Left\nusemtl Blue\nf 3 2 1\nusemtl Blue\nf 4 3 1\nusemtl Steel\nf 5 3 4\nusemtl Steel\nf 6 5 4\nusemtl Amber\nf 7 5 6\nusemtl Amber\nf 8 7 6\nusemtl Amber\nf 10 9 2\nusemtl Amber\nf 3 10 2\nusemtl Blue\nf 11 10 3\nusemtl Blue\nf 5 11 3\nusemtl Steel\nf 12 11 5\nusemtl Steel\nf 7 12 5\nusemtl Steel\nf 14 13 9\nusemtl Steel\nf 10 14 9\nusemtl Amber\nf 15 14 10\nusemtl Amber\nf 11 15 10\nusemtl Blue\nf 16 15 11\nusemtl Blue\nf 12 16 11\nusemtl Amber\nf 17 18 19\nusemtl Amber\nf 17 19 20\nusemtl Blue\nf 20 19 21\nusemtl Blue\nf 20 21 22\nusemtl Steel\nf 22 21 23\nusemtl Steel\nf 22 23 24\nusemtl Steel\nf 18 25 26\nusemtl Steel\nf 18 26 19\nusemtl Amber\nf 19 26 27\nusemtl Amber\nf 19 27 21\nusemtl Blue\nf 21 27 28\nusemtl Blue\nf 21 28 23\nusemtl Blue\nf 25 29 30\nusemtl Blue\nf 25 30 26\nusemtl Steel\nf 26 30 31\nusemtl Steel\nf 26 31 27\nusemtl Amber\nf 27 31 32\nusemtl Amber\nf 27 32 28\nusemtl Amber\nf 33 4 1\nusemtl Amber\nf 34 33 1\nusemtl Blue\nf 35 33 34\nusemtl Blue\nf 36 35 34\nusemtl Steel\nf 20 35 36\nusemtl Steel\nf 17 20 36\nusemtl Steel\nf 37 6 4\nusemtl Steel\nf 33 37 4\nusemtl Amber\nf 38 37 33\nusemtl Amber\nf 35 38 33\nusemtl Blue\nf 22 38 35\nusemtl Blue\nf 20 22 35\nusemtl Blue\nf 39 8 6\nusemtl Blue\nf 37 39 6\nusemtl Steel\nf 40 39 37\nusemtl Steel\nf 38 40 37\nusemtl Amber\nf 24 40 38\nusemtl Amber\nf 22 24 38\nusemtl Steel\nf 13 14 41\nusemtl Steel\nf 13 41 42\nusemtl Amber\nf 42 41 43\nusemtl Amber\nf 42 43 44\nusemtl Blue\nf 44 43 30\nusemtl Blue\nf 44 30 29\nusemtl Blue\nf 14 15 45\nusemtl Blue\nf 14 45 41\nusemtl Steel\nf 41 45 46\nusemtl Steel\nf 41 46 43\nusemtl Amber\nf 43 46 31\nusemtl Amber\nf 43 31 30\nusemtl Amber\nf 15 16 47\nusemtl Amber\nf 15 47 45\nusemtl Blue\nf 45 47 48\nusemtl Blue\nf 45 48 46\nusemtl Steel\nf 46 48 32\nusemtl Steel\nf 46 32 31\nusemtl Steel\nf 49 34 1\nusemtl Blue\nf 2 49 1\nusemtl Amber\nf 50 49 2\nusemtl Steel\nf 9 50 2\nusemtl Blue\nf 42 50 9\nusemtl Amber\nf 13 42 9\nusemtl Blue\nf 51 36 34\nusemtl Amber\nf 49 51 34\nusemtl Steel\nf 52 51 49\nusemtl Blue\nf 50 52 49\nusemtl Amber\nf 44 52 50\nusemtl Steel\nf 42 44 50\nusemtl Amber\nf 18 17 36\nusemtl Steel\nf 51 18 36\nusemtl Blue\nf 25 18 51\nusemtl Amber\nf 52 25 51\nusemtl Steel\nf 29 25 52\nusemtl Blue\nf 44 29 52\nusemtl Blue\nf 8 39 53\nusemtl Amber\nf 8 53 7\nusemtl Steel\nf 7 53 54\nusemtl Blue\nf 7 54 12\nusemtl Amber\nf 12 54 47\nusemtl Steel\nf 12 47 16\nusemtl Amber\nf 39 40 55\nusemtl Steel\nf 39 55 53\nusemtl Blue\nf 53 55 56\nusemtl Amber\nf 53 56 54\nusemtl Steel\nf 54 56 48\nusemtl Blue\nf 54 48 47\nusemtl Steel\nf 40 24 23\nusemtl Blue\nf 40 23 55\nusemtl Amber\nf 55 23 28\nusemtl Steel\nf 55 28 56\nusemtl Blue\nf 56 28 32\nusemtl Amber\nf 56 32 48\no Right\nusemtl Blue\nf 19 18 17\nusemtl Blue\nf 20 19 17\nusemtl Steel\nf 21 19 20\nusemtl Steel\nf 22 21 20\nusemtl Amber\nf 23 21 22\nusemtl Amber\nf 24 23 22\nusemtl Amber\nf 26 25 18\nusemtl Amber\nf 19 26 18\nusemtl Blue\nf 27 26 19\nusemtl Blue\nf 21 27 19\nusemtl Steel\nf 28 27 21\nusemtl Steel\nf 23 28 21\nusemtl Steel\nf 30 29 25\nusemtl Steel\nf 26 30 25\nusemtl Amber\nf 31 30 26\nusemtl Amber\nf 27 31 26\nusemtl Blue\nf 32 31 27\nusemtl Blue\nf 28 32 27\nusemtl Amber\nf 57 58 59\nusemtl Amber\nf 57 59 60\nusemtl Blue\nf 60 59 61\nusemtl Blue\nf 60 61 62\nusemtl Steel\nf 62 61 63\nusemtl Steel\nf 62 63 64\nusemtl Steel\nf 58 65 66\nusemtl Steel\nf 58 66 59\nusemtl Amber\nf 59 66 67\nusemtl Amber\nf 59 67 61\nusemtl Blue\nf 61 67 68\nusemtl Blue\nf 61 68 63\nusemtl Blue\nf 65 69 70\nusemtl Blue\nf 65 70 66\nusemtl Steel\nf 66 70 71\nusemtl Steel\nf 66 71 67\nusemtl Amber\nf 67 71 72\nusemtl Amber\nf 67 72 68\nusemtl Amber\nf 73 20 17\nusemtl Amber\nf 74 73 17\nusemtl Blue\nf 75 73 74\nusemtl Blue\nf 76 75 74\nusemtl Steel\nf 60 75 76\nusemtl Steel\nf 57 60 76\nusemtl Steel\nf 77 22 20\nusemtl Steel\nf 73 77 20\nusemtl Amber\nf 78 77 73\nusemtl Amber\nf 75 78 73\nusemtl Blue\nf 62 78 75\nusemtl Blue\nf 60 62 75\nusemtl Blue\nf 79 24 22\nusemtl Blue\nf 77 79 22\nusemtl Steel\nf 80 79 77\nusemtl Steel\nf 78 80 77\nusemtl Amber\nf 64 80 78\nusemtl Amber\nf 62 64 78\nusemtl Steel\nf 29 30 81\nusemtl Steel\nf 29 81 82\nusemtl Amber\nf 82 81 83\nusemtl Amber\nf 82 83 84\nusemtl Blue\nf 84 83 70\nusemtl Blue\nf 84 70 69\nusemtl Blue\nf 30 31 85\nusemtl Blue\nf 30 85 81\nusemtl Steel\nf 81 85 86\nusemtl Steel\nf 81 86 83\nusemtl Amber\nf 83 86 71\nusemtl Amber\nf 83 71 70\nusemtl Amber\nf 31 32 87\nusemtl Amber\nf 31 87 85\nusemtl Blue\nf 85 87 88\nusemtl Blue\nf 85 88 86\nusemtl Steel\nf 86 88 72\nusemtl Steel\nf 86 72 71\nusemtl Steel\nf 89 74 17\nusemtl Blue\nf 18 89 17\nusemtl Amber\nf 90 89 18\nusemtl Steel\nf 25 90 18\nusemtl Blue\nf 82 90 25\nusemtl Amber\nf 29 82 25\nusemtl Blue\nf 91 76 74\nusemtl Amber\nf 89 91 74\nusemtl Steel\nf 92 91 89\nusemtl Blue\nf 90 92 89\nusemtl Amber\nf 84 92 90\nusemtl Steel\nf 82 84 90\nusemtl Amber\nf 58 57 76\nusemtl Steel\nf 91 58 76\nusemtl Blue\nf 65 58 91\nusemtl Amber\nf 92 65 91\nusemtl Steel\nf 69 65 92\nusemtl Blue\nf 84 69 92\nusemtl Blue\nf 24 79 93\nusemtl Amber\nf 24 93 23\nusemtl Steel\nf 23 93 94\nusemtl Blue\nf 23 94 28\nusemtl Amber\nf 28 94 87\nusemtl Steel\nf 28 87 32\nusemtl Amber\nf 79 80 95\nusemtl Steel\nf 79 95 93\nusemtl Blue\nf 93 95 96\nusemtl Amber\nf 93 96 94\nusemtl Steel\nf 94 96 88\nusemtl Blue\nf 94 88 87\nusemtl Steel\nf 80 64 63\nusemtl Blue\nf 80 63 95\nusemtl Amber\nf 95 63 68\nusemtl Steel\nf 95 68 96\nusemtl Blue\nf 96 68 72\nusemtl Amber\nf 96 72 88\n", "mtl": "newmtl Blue\nKd 0.06 0.25 0.68\n\nnewmtl Amber\nKd 0.9 0.35 0.06\n\nnewmtl Steel\nKd 0.6 0.6 0.6\n"};
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -4091,7 +4849,7 @@ class Viewer {
    let q=add(this.cx,this.u,(x-this.w/2)/this.scale);q=add(q,this.v,(this.h/2-y)/this.scale);
    return add(q,this.n,d/this.scale);
  }
- pick(x,y){
+ pick(x,y,part=false){
    if(!this.zbuf)return null;
    const s=this.ss,w=this.off.width,h=this.off.height;
    for(let r=0;r<=Math.ceil(5*s);r++){
@@ -4104,6 +4862,7 @@ class Viewer {
        if(this.zbuf[id]>best){best=this.zbuf[id];k=id;}
      }
      if(k!==undefined){
+       if(part)return this.layers[k];
        if(this.cloudIds && this.cloudIds[k]>=0){
          const m=this.cloudMeshes[this.layers[k]],offset=this.cloudIds[k];
          return Array.from(m.p.subarray(offset,offset+3));
@@ -4213,7 +4972,7 @@ class Viewer {
    if(this.off.width!==W||this.off.height!==H){
       this.off.width=W;this.off.height=H;
       this.image=this.off.getContext('2d').createImageData(W,H);
-      this.zbuf=new Float32Array(len);this.layers=new Uint8Array(len);
+      this.zbuf=new Float32Array(len);this.layers=new Uint16Array(len);
       this.cloudIds=null;
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
@@ -4233,6 +4992,8 @@ class Viewer {
      let P=new Float32Array(p.length), usePoints=!f.length||(fast&&f.length>375000);
      let inc=usePoints&&fast?3*Math.max(1,Math.floor(p.length/540000)):3;
      let radius=Math.round(s*(fast?1.1:1.45));
+     const palette=m.materials?.map(q=>q.rgb.map(v=>255*v));
+     const mask=state.items[l].mask;
      let color=moving?[226,123,44]:[82,139,182],mint=[32,176,151];
      const cut=state.tint;
      for(let i=0;i<p.length;i+=inc){
@@ -4263,7 +5024,7 @@ class Viewer {
        const norm=(nz>0?1:-1)/Math.sqrt(nx*nx+ny*ny+nz*nz),sx=nx*norm,sy=ny*norm,sz=nz*norm;
        const lambert=Math.min(1,Math.max(0,-.38*sx-.72*sy+.58*sz)),spec=Math.pow(Math.max(0,-.22*sx-.40*sy+.888*sz),28);
        let tone=.35+.64*lambert+.08*sz,gloss=30*spec+8*sz+9*(1-sz)**3;
-       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:color;
+       const col=i>=state.patchStart?mint:cut&&((p[a+cut.axis]+p[d+cut.axis]+p[e+cut.axis])/3-cut.offset)*cut.side<0?mint:palette?.[m.mat?.[i/3]]||color;
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        // A barycentric weight times its projected altitude is distance to
@@ -4275,6 +5036,11 @@ class Viewer {
          ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
          hd=area2/Math.sqrt(L*L+M*M);
          he=area2/Math.sqrt(U*U+V*V);
+         if(mask){
+           if(!mask[i+1])ha=Infinity;
+           if(!mask[i+2])hd=Infinity;
+           if(!mask[i])he=Infinity;
+         }
          ink=.75*Math.min(1,area2/(10*s*s));
        }
        let q0=0,q1=0,q2=0,correction=0;
@@ -4301,7 +5067,7 @@ class Viewer {
             const o=4*t;
             rgba[o+3]=255;
             if(wire){
-              const dist=Math.min((1-j-k)*ha,j*hd,k*he);
+              const dist=Math.min(ha===Infinity?Infinity:(1-j-k)*ha,hd===Infinity?Infinity:j*hd,he===Infinity?Infinity:k*he);
               if(dist<stroke){
                 const alpha=ink*Math.min(1,stroke-dist);
                 rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;
@@ -4342,6 +5108,7 @@ const dat=(name,val)=>`<div class="row end small"><span>${name}</span><b>${val}<
 const ctl=(name,id,v,unit='mm',step=.01)=>`<div class="row end"><label for="${id}" class="label">${name}</label><div style="width:126px">${field(id,v,unit,step)}</div></div>`;
 const guidedPick=()=>['','Click near the center of one flat face','Pick a point on each of the two flat walls','Pick start, middle and end across the arc'][refTool];
 function newProject(){
+  cadReset();
   refDetail=5;refSplit=1;refWire=true;
   refTool=0;refAxis=0;refPasses=3;refAngle=40;refBand=.3;refLimit=.08;fitLimit=.15;fitAngle=25;reach=0;
   sectionAxis=0;mapTol=.25;symTol=.5;distance=2;voxel=.25;tol=.3;kStd=2;
@@ -4991,9 +5758,297 @@ function pickRim(x,y){
  if(hit>=0)selectRim(hit);else tell('Click a rim outline or select a row in Repair.');
 }
 
+// No model data appears in the fixed request. The whole package is verified
+// before decompression, and only two named entries are used in the worker.
+const StepReader=(()=>{
+  'use strict';
+  const file='occt-import-js-0.0.23.tgz';
+  const url='https://registry.npmjs.org/occt-import-js/-/'+file;
+  const sha='eaab9ca7bf02799360d8fc70468dc8bf78eb2073c3fafb1ff982006e558fc1f3';
+  const size=4382337;
+  let active=null;
+  async function unpack(buf){
+    if(buf.byteLength!==size)throw Error('Choose the original '+file+' package.');
+    if(!globalThis.crypto?.subtle||typeof DecompressionStream==='undefined')
+      throw Error('STEP requires Web Crypto and gzip support. Use a current browser with HTTPS or a local HTML file.');
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));
+    if([...digest].map(x=>x.toString(16).padStart(2,'0')).join('')!==sha)
+      throw Error('STEP reader verification failed. Choose a fresh copy of '+file+'.');
+    const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    const text=new TextDecoder(),field=(i,n)=>text.decode(bytes.subarray(i,i+n)).split('\0')[0];
+    let js,wasm;
+    for(let i=0;i+512<=bytes.length&&bytes[i];){
+      const path=field(i,100),n=parseInt(field(i+124,12),8);
+      i+=512;
+      if(!Number.isSafeInteger(n)||n<0||n>bytes.length-i)throw Error('Invalid STEP package.');
+      if(path==='package/dist/occt-import-js.js')js=text.decode(bytes.subarray(i,i+n));
+      if(path==='package/dist/occt-import-js.wasm')wasm=bytes.slice(i,i+n);
+      i+=512*Math.ceil(n/512);
+    }
+    if(!js||!wasm)throw Error('Missing STEP engine files.');
+    return {js,wasm,archive:new Blob([buf],{type:'application/gzip'})};
+  }
+  async function enable(local,signal){
+    let bytes;
+    if(local){
+      if(local.size!==size)throw Error('Select '+file+' without extracting it.');
+      bytes=await local.arrayBuffer();
+    }else{
+      const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal});
+      if(!r.ok)throw Error('The STEP reader is unavailable from npm. Load a saved package instead.');
+      bytes=await r.arrayBuffer();
+    }
+    const verified=await unpack(bytes);
+    if(signal.aborted)throw Error('Canceled');
+    active=verified;
+  }
+  return {enable,unpack,file,url,get engine(){return active}};
+})();
+
+// Session-only display preferences. Assembly geometry and the selection live in
+// the undoable document. The verified reader never sees data from an online URL.
+let cadMode=2,cadSplit=false,cadWire=true,cadSolo=false,cadReview=null;
+let cadAngle=11.25,cadDeflection=.02;
+const cadModes=['triangles','quads','polygons'];
+const cadEsc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cadColor=rgb=>'rgb('+rgb.map(x=>Math.round(x*255)).join(',')+')';
+const cadSafeTabs=['CAD','Refine','Repair','Inspect','Compare'];
+function cadReset(){
+ cadReview=null;cadSolo=false;cadWire=true;cadMode=2;cadSplit=false;
+ cadDeflection=.02;cadAngle=11.25;
+}
+function cadValid(){
+ return cadReview&&cadReview.id===(doc.cad?.parts||fixed())&&cadReview.mode===cadMode&&cadReview.split===cadSplit?cadReview:null;
+}
+function cadScene(){
+ const a=doc.cad,review=cadValid();
+ const items=(a?.parts||[fixed()]).map((mesh,i)=>({mesh,mask:review?.wires[i]}));
+ return {items:a&&cadSolo?[items[a.selected]]:items,wire:cadWire,markers:[]};
+}
+function cadCount(){
+ return doc.cad?doc.cad.parts.reduce((n,m)=>n+m.f.length/3,0):fixed().f.length/3;
+}
+function cadAssemblyPanel(){
+ const a=doc.cad;
+ if(!a)return '';
+ let prev=null;
+ const rows=a.parts.map((p,i)=>{
+   const path=p.path.join(' / ');
+   const heading=path&&path!==prev?'<div class="cadPath">'+cadEsc(path)+'</div>':'';
+   prev=path;
+   return heading+'<button class="cadPart '+(i===a.selected?'active':'')+'" data-action="cadPart-'+i+
+    '" aria-pressed="'+(i===a.selected)+'"><span class="cadChip" style="background:'+cadColor(p.materials[0].rgb)+'"></span>'+
+    '<span>'+cadEsc(p.name)+'</span><small>'+count(p.f.length/3)+' tris</small></button>';
+ }).join('');
+ const m=doc.a;
+ const chips=m.materials.slice(0,12).map(e=>'<span><i class="cadChip" style="background:'+cadColor(e.rgb)+'"></i>'+cadEsc(e.name)+'</span>').join('');
+ return `<section>
+  <div class="row end"><h3>Parts · ${count(a.parts.length)}</h3><span class="label">${a.source?'STEP':'OBJ'} · mm</span></div>
+  <div class="cadTree" aria-label="Assembly parts">${rows}</div>
+  ${a.parts.length>1?seg('cadSolo',['Assembly','Isolate selection'],+cadSolo):''}
+  <div class="cadChips">${chips}${m.materials.length>12?' +'+count(m.materials.length-12):''}</div>
+  <div class="row fill">${act('cadRepair','Repair part','Repair','mini')}${act('cadRefine','Refine part','Refine','mini')}</div>
+  </section>`;
+}
+function cadPanel(){
+ const a=doc.cad,r=cadValid(),n=cadCount(),c=r?.counts;
+ const total=c?c.quads+c.ngons+c.triangles:0;
+ const step=a?.source;
+ return `<section>
+  <div class="row end"><h2>CAD &amp; polygons</h2>${a?act('cadOpen','Open','open','mini'):''}</div>
+  ${a?'<p class="cadLabel">'+cadEsc(a.filename)+'</p>':
+    '<p>Keep individual parts, finish assignments and sharp edges. Choose an OBJ and its MTL together.</p>'+
+    act('cadOpen','Open STEP or OBJ','open','primary wide')+
+    '<div class="row fill">'+act('cadDemo','Try STEP assembly','','mini')+act('cadColors','Try finishes','','mini')+'</div>'}
+  </section>${cadAssemblyPanel()}
+  ${step?`<section><h3>STEP tessellation</h3>
+   ${ctl('Linear deflection','cadDeflection',cadDeflection,'mm',.005)}
+   ${ctl('Angular deflection','cadAngle',cadAngle,'°',.25)}
+   ${act('cadRetess','Retessellate from STEP','CAD','wide')}
+   <p>Lower values add detail. Rebuilding all parts replaces mesh edits. Check mating surfaces after changes.</p>
+  </section>`:''}
+  <section><div class="row end"><h3>Polygon output</h3><span class="label">${count(n)} input tris</span></div>
+   ${seg('cadMode',['Triangles','Quads + tris','N-gons'],cadMode)}
+   ${seg('cadGroup',['By part','Part + material'],+cadSplit)}
+   ${cadSplit?note('Each finish becomes a separate mesh for rendering. Its seams will be open. Repair the whole part first.','warn'):''}
+   ${cadMode?'<p>Keep triangles where a merge would cross a seam, crease or opening.'+(cadMode===2?' N-gons include quads and triangles.':'')+'</p>':''}
+   ${c?`<div class="cadCounts"><div><b>${count(c.triangles)}</b>Triangles</div><div><b>${count(c.quads)}</b>Quads</div><div><b>${count(c.ngons)}</b>N-gons</div></div>
+   <div class="row end small"><b>${count(total)} faces</b><span>${count(c.objects)} ${c.objects===1?'object':'objects'} · ${count(n)} input tris</span></div>`:''}
+   ${r?.crossings?note(count(r.crossings)+' crossing triangle pairs in the assembly. Check fit and tessellation before using the output.','warn'):''}
+   ${seg('cadWire',['Shaded',c?'Output wireframe':'Triangle wireframe'],+cadWire)}
+   ${!n?note('Open a triangle mesh or STEP model to preview polygons.'):
+   n>(cadMode?250000:1000000)?note(cadMode?'Switch to Triangles or reduce the input to 250,000 triangles.':'Use coarser settings to stay below 1,000,000 triangles.','warn'):
+   c?act('cadSave',r.crossings?'Save ZIP with crossings':'Save OBJ + MTL · ZIP','save','primary wide'):act('cadPreview','Preview polygon output','eye','primary wide')}
+   ${a?'<p>Preview counts and ZIP include all parts, even when isolated.</p>':'<p>Preview the current '+(doc.b?'scan layer':'mesh')+' without changing its triangles.</p>'}
+  </section>
+  <section>
+   ${a?act('cadDemo','Try STEP assembly','CAD','wide')+act('cadColors','Try two parts with three finishes','','wide'):''}
+   ${act('cadReader',StepReader.engine?'STEP reader ready · Save offline copy':'Set up STEP reader','box','wide')}
+   <p>Files stay on this device. STEP needs the optional local reader from occt-import-js and Open CASCADE.</p>
+  </section>`;
+}
+function cadTab(t,fit=true){
+ if(preview)throw Error('Apply or discard the preview before switching tools.');
+ clearTools();tab=t;refresh(fit,true);
+}
+function cadSelect(i){
+ const a=doc.cad;
+ if(!a?.parts[i])return;
+ const m=a.parts[i];
+ doc={...doc,cad:{...a,selected:i},a:m,pinA:a.pins[i]||null,name:m.name};
+ clearTools();resetPlane();refresh(cadSolo);
+}
+// Preserve part identity and per-face information. Unrecognized topology
+// changes fail before modifying the assembly or adding anything to history.
+function cadEdit(a,obj){
+ const src=doc.a,i=a.selected,parts=a.parts.slice(),pins=a.pins.slice();
+ if('pinA'in obj)pins[i]=obj.pinA;
+ if(obj.a){
+   const m={...obj.a,name:src.name,path:src.path,materials:src.materials};
+   if(!m.mat){
+     if(m.f.length<src.f.length||!src.f.every((v,j)=>m.f[j]===v))
+       throw Error('This edit cannot preserve material assignments. Open the part as a scan first.');
+     const n=m.f.length/3,old=src.f.length/3;
+     m.mat=src.mat;
+     if(src.patch)m.patch=src.patch;
+     if(n>old){
+       // A fill has no source CAD face. Mark it as a separate finish.
+       m.mat=new Uint32Array(n);m.mat.set(src.mat);m.mat.fill(src.materials.length,old);
+       m.materials=[...src.materials,{name:'Repair',rgb:[.1,.69,.57]}];
+       if(src.patch){m.patch=new Uint32Array(n);m.patch.set(src.patch);m.patch.fill(0xffffffff,old)}
+     }
+     if(src.normals&&m.normals?.length!==m.f.length*3)
+       throw Error('Missing corner normals. No edit applied.');
+   }
+   if(m.mat.length!==m.f.length/3||src.patch&&m.patch?.length!==m.mat.length)
+     throw Error('Incomplete CAD face attributes. No edit applied.');
+   obj.a=parts[i]=m;
+ }
+ return {...a,parts,pins,edited:a.edited||!!obj.a};
+}
+function cadEnter(parts,filename,source,preferences,replace=false){
+ const index=replace?doc.cad.selected:0;
+ const selected=replace&&parts[index]?.name===doc.a.name&&
+   JSON.stringify(parts[index].path)===JSON.stringify(doc.a.path)?index:0;
+ const a=parts[selected],cad={parts,filename,selected,pins:[],source,edited:false,...preferences};
+ const state={cad,a,b:null,name:a.name,pinA:null,pinB:null,other:'',demo:false,history:replace?'Retessellated from STEP':'Opened '+count(parts.length)+(parts.length===1?' part':' parts')};
+ if(replace){undo.push(doc);if(undo.length>10)undo.shift()}else{newProject();undo=[]}
+ redo=[];clearTools();doc=state;which=0;axis=0;show=2;side=-1;tab='CAD';cadSolo=false;cadReview=null;
+ if(source){cadDeflection=cad.deflection;cadAngle=cad.angle}
+ resetPlane();view.cam('Iso');refresh(true,true);
+}
+async function cadOutput(save=false){
+ if(preview)throw Error('Apply or discard the current preview first.');
+ if(!cadValid()){
+   if(cadCount()>(cadMode?250000:1000000))
+     throw Error('Use a coarser mesh or choose Triangles for up to 1,000,000 input triangles.');
+   const parts=doc.cad?.parts||[{...fixed(),name:which?doc.other:doc.name,path:[]}];
+   const result=await execute('Building polygon output…','cadOutput',parts,null,{mode:cadModes[cadMode],split:cadSplit});
+   if(result.crossings)save=false;
+   cadReview={...result,id:doc.cad?.parts||fixed(),mode:cadMode,split:cadSplit};
+ }
+ if(save)downloadGeometry(cadReview.blob,'Scanbench-OBJ.zip');
+ else {cadWire=true;refresh();$('panel').querySelector('.cadCounts')?.scrollIntoView({block:'nearest'})}
+}
+// A new reader is only obtained on an explicit button press. Closing the
+// dialog cancels the pending import without touching the open document.
+function cadReaderDialog(){
+ if(StepReader.engine){
+   downloadGeometry(StepReader.engine.archive,StepReader.file);return Promise.resolve(true);
+ }
+ const modal=$('modal');
+ return new Promise(resolve=>{
+   dialog('Enable STEP import',`<p>Use the occt-import-js 0.0.23 reader powered by Open CASCADE. Scanbench checks the package before using it locally. No model is sent.</p>
+    <button id="readerGet" class="primary wide">Load from npm · 4.2 MiB</button>
+    <button id="readerDisk" class="wide">Choose a saved .tgz</button>
+    <input hidden id="readerFile" type="file" accept=".tgz,.gz">
+    <p>Reader by the occt-import-js contributors. The npm package includes its LGPL 2.1 and Open CASCADE notices.</p>
+    <p>To work offline later, save a copy from the CAD panel. Keep the package compressed.</p>
+    <p id="readerStatus" role="status"></p>`);
+   const status=$('readerStatus'),get=$('readerGet'),disk=$('readerDisk'),file=$('readerFile');
+   const controller=new AbortController();
+   modal.addEventListener('close',()=>{controller.abort();resolve(!!StepReader.engine)},{once:true});
+   async function load(local){
+     get.disabled=disk.disabled=true;status.textContent='Loading and verifying the STEP reader…';
+     try{await StepReader.enable(local,controller.signal);modal.close()}
+     catch(e){status.textContent=local?e.message:'Could not load the reader. Check the connection or choose '+StepReader.file+'. '+e.message}
+     finally{get.disabled=disk.disabled=false}
+   }
+   get.onclick=()=>load();disk.onclick=()=>{file.value='';file.click()};
+   file.onchange=()=>{if(file.files[0])load(file.files[0])};
+ });
+}
+async function cadStepImport(source,filename,replace=false){
+ const params=replace?{deflection:num('cadDeflection',0),angle:num('cadAngle',0)}:{deflection:.02,angle:11.25};
+ if(!StepReader.engine&&!await cadReaderDialog())return;
+ if(replace&&doc.cad.edited&&!confirm('Rebuild all parts from the STEP file? This replaces mesh edits. Undo restores them.'))return;
+ const {parts}=await execute('Tessellating STEP in millimeters…','cadStep',null,null,{...params,buf:source,wasm:StepReader.engine.wasm});
+ cadEnter(parts,filename,source,params,replace);
+}
+async function cadFiles(files,what){
+ const input=Array.from(files);
+ if(!input.length||pending)return;
+ const mtls=input.filter(f=>/\.mtl$/i.test(f.name)),models=input.filter(f=>!mtls.includes(f));
+ if(models.length!==1||mtls.length>1||mtls.length&&!/\.obj$/i.test(models[0].name))
+   throw Error('Choose one model. For OBJ you can include one matching MTL file.');
+ const file=models[0],name=file.name;
+ const step=/\.(stp|step)$/i.test(name);
+ if(what==='moving'){
+   if(step||mtls.length)throw Error('Register uses single geometry layers. Open assemblies in CAD.');
+   return loadScan(file,what);
+ }
+ if(!step&&!/\.obj$/i.test(name))return loadScan(file,'base');
+ if(!doc.demo||undo.length||redo.length||preview||doc.b){
+   if(!confirm('Open a new model and clear this session? Export unsaved work first.'))return;
+ }
+ if(file.size>(step?64:256)*1024**2||mtls[0]?.size>16*1024**2)
+   throw Error('Choose a STEP up to 64 MiB or OBJ up to 256 MiB with MTL up to 16 MiB.');
+ const buf=await file.arrayBuffer();
+ if(step)return cadStepImport(buf,name);
+ const mtl=mtls[0]?await mtls[0].text():'';
+ const {parts,m}=await execute('Indexing OBJ parts and materials…','cadObj',null,null,{buf,name,mtl,force:what==='cad'});
+ if(parts){
+   cadEnter(parts,name,null,{});
+   if(!mtl)tell('Using default colors. Choose OBJ and MTL together for diffuse colors.');
+ }else openGeometry(m,name);
+}
+async function cadAction(key,i){
+ const a=doc.cad;
+ switch(key){
+   case 'cadOpen':chooseFile('cad');return;
+   case 'cadReader':await cadReaderDialog();refresh();return;
+   case 'cadDemo':case 'cadColors':{
+     const bytes=s=>new TextEncoder().encode(s).buffer;
+     const sample=(name,s)=>({name,size:s.length,arrayBuffer:async()=>bytes(s),text:async()=>s});
+     return cadFiles(key==='cadDemo'?[sample('Plate and bushing.step',cadExamples.step)]:
+      [sample('Two parts.obj',cadExamples.obj),sample('parts.mtl',cadExamples.mtl)],'cad');
+   }
+   case 'cadRetess':return cadStepImport(a.source,a.filename,true);
+   case 'cadGroup':cadSplit=!!i;break;
+   case 'cadMode':cadMode=i;break;
+   case 'cadWire':cadWire=!!i;break;
+   case 'cadSolo':cadSolo=!!i;refresh(true);return;
+   case 'cadPart':return cadSelect(i);
+   case 'cadRefine':return cadTab('Refine');
+   case 'cadRepair':return cadTab('Repair');
+   case 'cadBack':return cadTab('CAD');
+   case 'cadPreview':return cadOutput();
+   case 'cadSave':return cadOutput(true);
+   case 'cadExport':$('modal').close();return cadTab('CAD');
+   case 'cadDetach':{
+     const {p,f,box}=doc.a;
+     commit({a:{p,f,box},cad:null,pinA:null},'Working on one part as a scan');
+     cadReview=null;refresh(true,true);return;
+   }
+ }
+ refresh();
+}
+
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ CAD:'M3 7 12 2 21 7V17L12 22 3 17ZM3 7 12 12 21 7M12 12V22M7.5 4.5 16.5 9.5V15',
  Repair:'M8 4 3 9l2 9 9 3 7-7-3-9Z M8 4l6 17M3 9l18 5M5 18 18 5',
  Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
  Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
@@ -5034,7 +6089,8 @@ function execute(job,op,a,b,opt={}){
  $('busy').hidden=false;$('job').textContent=job;
  let url,w;
  return new Promise((resolve,reject)=>{
-  url=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
+  const source=op==='cadStep'?[StepReader.engine.js,'\n', $('worker').textContent]:[$('worker').textContent];
+  url=URL.createObjectURL(new Blob(source,{type:'text/javascript'}));
   w=new Worker(url);
   $('cancel').onclick=()=>reject(Error("Canceled"));
   w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
@@ -5047,6 +6103,8 @@ function clearTools(){
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
+ if(doc.cad&&!('cad' in obj))obj.cad=cadEdit(doc.cad,obj);
+ if(obj.a)cadReview=null;
  undo.push(doc);if(undo.length>10)undo.shift();redo=[];doc={...doc,...obj,history};
  if(!doc.b)which=0;
  clearTools();resetPlane();
@@ -5057,16 +6115,21 @@ function historyStep(back){
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
- to.push(doc);doc=from.pop();clearTools();if(!doc.b)which=0;show=2;resetPlane();refresh(true);
+ const old=doc.cad;
+ to.push(doc);doc=from.pop();clearTools();cadReview=null;
+ if(doc.cad?.source){cadDeflection=doc.cad.deflection;cadAngle=doc.cad.angle}
+ if(!!old!==!!doc.cad){cadSolo=false;tab=doc.cad?'CAD':'Prepare'}
+ if(!doc.b)which=0;show=2;resetPlane();refresh(true);
 }
 function scene(){
+ if(tab==='CAD')return cadScene();
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
  if(tab==='Repair'&&preview&&repairBefore)items[0].mesh=fixed();
  if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
  if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
- const plane=tab==='Mirror'?{axis,offset,side}:null;
+ const plane=tab==='Mirror'&&!doc.cad?{axis,offset,side}:null;
  const rims=tab==='Repair'&&repair?drawRims:null;
  const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
  return {items,plane,rims,patchStart,wire:tab==='Refine'&&!!proposal&&refTool>=4&&refWire,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
@@ -5081,20 +6144,32 @@ function updateStatus(){
  drawLegend();
  const both=tab==='Register'&&doc.b&&show===2;
  let title=doc.b&&(tab==='Register'?show===1:which===1)?doc.other:doc.name;
+ if(doc.cad&&tab==='CAD'&&!cadSolo)title=doc.cad.filename;
  if(mapResult&&!comparePair&&reverseMap)title='Pinned · '+title;
  $('title').textContent=title;$('title').title=title;$('badge').hidden=!doc.demo;
  $('undo').disabled=!undo.length&&!preview;$('redo').disabled=!redo.length||!!preview;
  const items=scene().items,box=extent(items.map(o=>o.mesh));
  const tot=key=>items.reduce((s,i)=>s+i.mesh[key].length/3,0);
- $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+' triangles':'Point cloud';
+ $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+(tab==='CAD'?' input tris':' triangles'):'Point cloud';
  $('stat').textContent=mapResult?'Deviation · '+count(mapResult.info.n)+' samples':preview?'Preview only':doc.history;
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
+ const selection=$('cadSelection');
+ selection.hidden=!(tab==='CAD'&&doc.cad);
+ if(!selection.hidden){
+   selection.textContent=(cadSolo?'Isolated':'Selected')+' · '+doc.a.name;
+   selection.title=selection.textContent;
+ }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
+ if(tab==='CAD'&&cadValid()&&!cadSolo){
+   const c=cadReview.counts;
+   $('stat').textContent=count(c.triangles+c.quads+c.ngons)+' output faces';
+ }
  for(let name of ['grid','box'])$(name).classList.toggle('active',view[name]);
 }
 function refresh(fit=false,scroll=false){
@@ -5102,10 +6177,23 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(tab==='CAD'){
+   $('panel').innerHTML=cadPanel();
+   const item=$('panel').querySelector('.cadPart.active');
+   if(item)item.parentNode.scrollTop=Math.max(0,item.offsetTop-30);
+   return;
+ }
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
  const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ if(doc.cad){
+   top+='<section><h3 class="cadLabel">'+cadEsc(doc.a.name)+'</h3>'+act('cadBack','Back to assembly','CAD','wide')+'</section>';
+   if(!cadSafeTabs.includes(tab)){
+     $('panel').innerHTML=top+'<section><p>This scan tool needs a standalone mesh. Working on a copy removes material labels and the rest of the assembly. Undo restores the project.</p>'+act('cadDetach','Open this part as a scan','','wide')+'</section>';
+     return;
+   }
+ }
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
    content=`<section><div class="row end"><h3>Mirror axis</h3><span class="label" style="color:#9b4f1b">${planes[axis]} plane</span></div>
@@ -5183,7 +6271,7 @@ function auditHTML(q){
  return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Edge and crossing checks passed. Shared vertices, coplanar overlap, wall thickness and fit still need inspection.',bad?'warn':'good');
 }
 function registrationHTML(){
- if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open scan</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
+ if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
  ${act('addFile','Add moving scan','add','primary wide',doc.demo)}
  ${doc.demo?act('testPair','Try demo alignment','Register','wide')+note('The demo adds a rotated and shifted copy. Use Auto align to match the two.'):''}</section>`;
  return `<section>
@@ -5213,9 +6301,12 @@ function dialog(title,html){
  $('modalTitle').textContent=title;$('dialogContent').innerHTML=html;$('modal').showModal();
 }
 function guide(){
- dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open scan. Save results before closing the tab. Each export creates a new file.</p>
+ dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open. Save results before closing the tab. Each export creates a new file.</p>
+ <h3>CAD and polygon output</h3>
+ <p>Choose CAD to try the STEP assembly or the two-part OBJ. Load the verified STEP reader from npm or select its saved package for offline work. Only the reader downloads. Model data stays local.</p>
+ <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes. Extract the ZIP before opening the OBJ with its companion MTL.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. Assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
@@ -5234,7 +6325,9 @@ function guide(){
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
-function chooseFile(what){actionFile=what;$('files').value='';$('files').click()}
+function chooseFile(what){
+ $('files').accept=what==='cad'?'.stp,.step,.obj,.mtl':what==='moving'?'.stl,.obj,.ply,.3mf':'.stp,.step,.obj,.mtl,.stl,.ply,.3mf';
+ $('files').multiple=what!=='moving';actionFile=what;$('files').value='';$('files').click()}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
@@ -5242,10 +6335,13 @@ async function loadScan(file,whichFile){
  if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
- if(whichFile==='base'){
-  newProject();undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
-  side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
- }else if(addOther(m,file.name)===false)return;
+ if(whichFile==='base')return openGeometry(m,file.name);
+ if(addOther(m,file.name)===false)return;
+ refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
+}
+function openGeometry(m,name){
+ newProject();undo=[];redo=[];doc={a:m,b:null,name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
+ side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
@@ -5273,7 +6369,8 @@ function reviewSTL(data,name){
  const warning=changed?note('Connectivity changed on STL reimport. Open edges '+count(source.boundary)+' → '+count(q.boundary)+', nonmanifold edges '+count(source.nonmanifold)+' → '+count(q.nonmanifold)+', surfaces '+count(source.components)+' → '+count(q.components)+'.','warn'):'';
  const height=Math.abs(dz)>.0005?note('Minimum Z is '+fmt(dz,3)+' mm. If the bottom should sit at zero, use Align → Center XY & ground Z after your last edit.','warn'):'';
  dialog('STL export check',
-  '<p>Reopened the binary STL in memory. All '+count(triangles)+' triangles retained their positions and winding.</p>'+
+  (data.info.maxRounding?note('STL uses 32-bit positions. Maximum rounding was '+data.info.maxRounding.toPrecision(3)+' mm. Use OBJ for higher precision and check contacting parts.','warn'):
+  '<p>Reopened the binary STL in memory. All '+count(triangles)+' triangles retained their positions and winding.</p>')+
   '<div class="note"><b>XYZ bounds</b> &nbsp; '+box.size.map(n=>fmt(n)).join(' × ')+' mm<br><b>Minimum Z</b> &nbsp; '+fmt(dz,3)+' mm</div>'+
   (merged?'<p>Vertex count changed from '+count(sourceVertices)+' to '+count(stlVertices)+'. STL omits vertex IDs and unused points. Scanbench joins identical positions on import.</p>':'')+
   warning+height+auditHTML(q)+
@@ -5292,6 +6389,7 @@ function chooseExport(m,label){
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
  ${m===fixed()&&(repair?.sites.length||repairResult?.held)?note('Some boundaries need a rescan. Export keeps them open. Use Repair → Find holes to review or save the list.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
+ ${doc.cad?act('cadExport','Export all parts · OBJ + MTL','CAD','primary wide')+'<p>Individual geometry formats below use only the selected part.</p>':''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
  ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}
  ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
@@ -5334,6 +6432,10 @@ function applyScale(v){
 }
 async function doAction(id){
  if(pending||!id||id.startsWith('download-'))return;
+ if(id.startsWith('cad')){
+   const [action,arg]=id.split('-');
+   return cadAction(action,+arg);
+ }
  if(id==='preview'||id==='flip')offset=num('offset');
  const [key,token]=id.split('-'),i=+token,m=fixed(),b=m.box;
  switch(key){
@@ -5423,6 +6525,11 @@ async function doAction(id){
  refresh();
 }
 function pick(x,y){
+ if(tab==='CAD'&&doc.cad&&!cadSolo){
+   const index=view.pick(x,y,true);
+   if(index!=null&&view.cloudMeshes?.[index]===doc.cad.parts[index])cadSelect(index);
+   return;
+ }
  if(tab==='Repair'&&repair?.loops.length&&!preview)return pickRim(x,y);
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
@@ -5436,14 +6543,14 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['CAD','Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
    if(pending)return;
    const next=e.target.closest('button')?.dataset.tab;if(!next||tab===next)return;
    if(next==='Guide'){guide();return}
    if(preview){tell('Apply or discard the preview before switching tools.');return}
-   const fit=!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
+   const fit=tab==='CAD'||next==='CAD'||!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
    if(tab==='Register'&&doc.b)which=show===1?1:0;
    tab=next;show=2;clearTools();if(tab==='Mirror')resetPlane();refresh(fit,true);
  };
@@ -5453,8 +6560,8 @@ function setup(){
  $('undo').onclick=()=>historyStep(true);$('redo').onclick=()=>historyStep(false);
  $('close').onclick=()=>$('modal').close();
  $('open').onclick=()=>{if(!pending)chooseFile('base')};
- $('files').onchange=guard(e=>loadScan(e.target.files[0],actionFile));
- $('export').onclick=guard(()=>{if(pending)return;const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
+ $('files').onchange=guard(e=>cadFiles(e.target.files,actionFile));
+ $('export').onclick=guard(()=>{if(pending)return;if(tab==='CAD'&&fixed().f.length)return cadOutput(true);const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
  for(let id of ['panel','dialogContent'])$(id).onclick=guard(e=>doAction(e.target.closest('[data-action]')?.dataset.action));
  $('panel').oninput=e=>{
     let el=e.target,x=el.valueAsNumber;
@@ -5462,6 +6569,8 @@ function setup(){
       if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
       return;
     }
+    if(el.id==='cadAngle')cadAngle=x;
+    if(el.id==='cadDeflection')cadDeflection=x;
     if(el.id==='rimLimit'&&repair&&x>0)repair.limit=x;
     studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
@@ -5492,7 +6601,7 @@ function setup(){
  window.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
  window.addEventListener('drop',guard(e=>{
    e.preventDefault();document.body.classList.remove('drop');if($('modal').open)return;
-   return loadScan(e.dataTransfer.files[0],tab==='Register'&&!doc.b&&!doc.demo?'moving':'base');
+   return cadFiles(e.dataTransfer.files,tab==='CAD'?'cad':tab==='Register'&&!doc.b&&!doc.demo&&!doc.cad?'moving':'base');
  }));
  const el=$('world'),sel=$('selectbox');
  const xy=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};

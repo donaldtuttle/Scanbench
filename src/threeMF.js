@@ -126,5 +126,5 @@ const ThreeMF = (() => {
     check(id===built,'build item does not match the mesh');
     return {p,f};
   }
-  return {async parse(input){return mesh(await unpack(input))}};
+  return {checksum,async parse(input){return mesh(await unpack(input))}};
 })();

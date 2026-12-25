@@ -24,7 +24,7 @@ class Worker{
  terminate(){}
 }
 const requestAnimationFrame=f=>{f();return 0},cancelAnimationFrame=()=>{},ResizeObserver=class{observe(){}};
-const api=eval('(()=>{'+ui+'\nreturn {view,rescanCSV,chooseExport,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({repair,repairResult,doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
+const api=eval('(()=>{'+ui+'\nreturn {view,cadValid,cadFiles,rescanCSV,chooseExport,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({repair,repairResult,doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
 const {view,setTab,get,doAction:go}=api;
 const shot=file=>{if(process.argv.includes('--renders'))fs.writeFileSync('tmp/'+file+'.png',api.shot())};
 // Optional documentation renders, using the same viewport and preview as the app.
@@ -95,6 +95,52 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
  assert.equal(get().preview,null);assert.equal(api.scene().wire,false);
  await go('demo');
  console.log('PASS • Denoise, Subdivide and Adaptive Remesh with counts, wire visibility, depth, motion, preview, pin, apply, undo, redo and no-op.');
+ // Check actual CAD selection and document revisions. The finish example
+ // deliberately shares vertex indices between its two touching objects.
+ setTab('CAD');await go('cadColors');
+ const [left,right]=get().doc.cad.parts;
+ assert.equal(api.scene().items.length,2);
+ await go('cadPreview');assert.equal(api.cadValid().counts.objects,2);
+ await go('cadGroup-1');assert.equal(api.cadValid(),null);
+ await go('cadPreview');assert.equal(api.cadValid().counts.objects,6);
+ view.cam('Top');api.refresh(true);
+ api.pick(...view.project([3,3,6]));assert.equal(get().doc.a,right);
+ api.pick(...view.project([-3,3,6]));assert.equal(get().doc.a,left);
+ await go('cadPart-1');await go('cadSolo-1');
+ assert.equal(api.scene().items[0].mesh,right);assert.equal(api.scene().items.length,1);
+ await go('cadRepair');await go('findHoles');assert.equal(get().repair.boundary,0);
+ await go('cadBack');
+ for(const [tool,n] of [[0,108],[4,432],[5,218]]){
+   await go('cadRefine');await go('refTool-'+tool);await go('tryFit');
+   await assert.rejects(go('cadBack'),/discard/);
+   await go('applyFit');await go('cadBack');
+   const state=get().doc;
+   assert.equal(state.a.f.length/3,n);assert.equal(state.pinA,right);
+   assert.equal(state.cad.parts[0],left);assert.equal(state.cad.parts[1],state.a);
+   assert.equal(new Set(state.a.mat).size,3);assert.equal(api.cadValid(),null);
+   await go('cadPreview');assert.equal(api.cadValid().counts.objects,6);
+   api.historyStep(true);assert.equal(get().doc.a,right);
+ }
+ await go('cadPart-0');setTab('Mirror');assert.match(h,/standalone mesh/);
+ await go('cadDetach');assert.equal(get().doc.cad,null);
+ api.historyStep(true);assert.equal(get().doc.cad.parts[1],right);
+ // Filling two gaps on a named OBJ should keep all source face assignments
+ // and allocate the new faces to the Repair finish. Test hostile labels too.
+ const gaps=new Function(fs.readFileSync('demo.js','utf8')+'\n'+fs.readFileSync('repairDemo.js','utf8')+';return repairDemo()')();
+ const plain=await run.Formats.exportFile(gaps,'obj').text();
+ const file=new Blob(['o <Test>\nusemtl Finish\n',plain,'\no Other\nf 1 2 3\n']);
+ file.name='gaps.obj';
+ await api.cadFiles([file],'base');
+ assert.ok(h.includes('&#60;Test&#62;')&&!h.includes('<Test>'));
+ const other=get().doc.cad.parts[1];
+ await go('cadRepair');await go('findHoles');await go('rimAll');await go('previewFill');await go('applyFill');
+ assert.equal(get().doc.cad.parts[1],other);
+ const cap=get().doc.a;assert.equal(cap.materials.at(-1).name,'Repair');
+ assert.equal(cap.mat.filter(x=>x===1).length,26);assert.equal(run.Surgery.audit(cap).boundary,0);
+ await go('cadBack');await go('cadPreview');
+ assert.ok(api.cadValid().blob.size>100);
+ await go('demo');
+ console.log('PASS • CAD part isolation, seam handling, preview counts, repair material, all refinement modes and assembly undo.');
  // Interactive repair on the real embedded example, plus both layers of a pair.
  setTab('Repair');assert.match(h,/Fill holes \/ Close mesh/);
  await go('findHoles');assert.match(h,/No open edges/);

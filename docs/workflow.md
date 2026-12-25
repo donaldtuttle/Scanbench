@@ -8,9 +8,13 @@ Download [Scanbench.html](../Scanbench.html) and open it in desktop Edge or Chro
 
 Drag to orbit, hold Shift and drag to pan, scroll to zoom and press **F** to fit the view. **Esc** cancels a preview. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. Scanbench keeps up to ten edits in memory.
 
+## Choose a workflow
+
+For STEP assemblies and OBJ models with named objects or finishes, start with [CAD and polygon output](cad.md). Use **Repair part** or **Refine part** on the selected object. For the full set of scan tools, open the selected part as a geometry-only copy.
+
 ## Prepare the part
 
-Choose **Open scan** or drop a file onto the viewport. Scanbench interprets coordinates in millimeters. Use **Inspect → Measure distance** to check a known dimension before combining scans.
+Choose **Open** or drop a file onto the viewport. Scanbench interprets coordinates in millimeters. Use **Inspect → Measure distance** to check a known dimension before combining scans.
 
 | Input | What to check |
 | --- | --- |
@@ -59,4 +63,4 @@ Use **Refine** to limit movement when smoothing or fitting a face. Use **Compare
 
 Zero open edges alone cannot confirm a printable solid. Review nonmanifold edges, winding conflicts, disconnected surfaces and crossing triangles. **Export → STL** checks connectivity again after joining identical positions. Inspect the slicer layers and verify the fit against the original part.
 
-Export your work before closing the tab. The app reads OBJ as a single set of positions and triangles. Part names, material assignments, UVs, textures and edit history do not survive export. Keep the source files.
+Export your work before closing the tab. Use the [CAD workspace](cad.md) for named parts, material assignments and polygon output. Scan exports save individual layers as geometry. UVs, textures and edit history do not survive export. Keep the source files.

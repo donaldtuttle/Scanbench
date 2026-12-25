@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
+ CAD:'M3 7 12 2 21 7V17L12 22 3 17ZM3 7 12 12 21 7M12 12V22M7.5 4.5 16.5 9.5V15',
  Repair:'M8 4 3 9l2 9 9 3 7-7-3-9Z M8 4l6 17M3 9l18 5M5 18 18 5',
  Refine:'M4 17Q8 6 12 12T20 5M4 21H20M4 6V2M2 4H6M14 4V1M12.5 2.5H15.5',
  Compare:'M4 5L12 2L20 5V15L12 21L4 15ZM4 5L12 10L20 5M12 10V21M8 8V18M16 8V18',
@@ -41,7 +42,8 @@ function execute(job,op,a,b,opt={}){
  $('busy').hidden=false;$('job').textContent=job;
  let url,w;
  return new Promise((resolve,reject)=>{
-  url=URL.createObjectURL(new Blob([$('worker').textContent],{type:'text/javascript'}));
+  const source=op==='cadStep'?[StepReader.engine.js,'\n', $('worker').textContent]:[$('worker').textContent];
+  url=URL.createObjectURL(new Blob(source,{type:'text/javascript'}));
   w=new Worker(url);
   $('cancel').onclick=()=>reject(Error("Canceled"));
   w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
@@ -54,6 +56,8 @@ function clearTools(){
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
+ if(doc.cad&&!('cad' in obj))obj.cad=cadEdit(doc.cad,obj);
+ if(obj.a)cadReview=null;
  undo.push(doc);if(undo.length>10)undo.shift();redo=[];doc={...doc,...obj,history};
  if(!doc.b)which=0;
  clearTools();resetPlane();
@@ -64,16 +68,21 @@ function historyStep(back){
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
  if(!from.length)return;
- to.push(doc);doc=from.pop();clearTools();if(!doc.b)which=0;show=2;resetPlane();refresh(true);
+ const old=doc.cad;
+ to.push(doc);doc=from.pop();clearTools();cadReview=null;
+ if(doc.cad?.source){cadDeflection=doc.cad.deflection;cadAngle=doc.cad.angle}
+ if(!!old!==!!doc.cad){cadSolo=false;tab=doc.cad?'CAD':'Prepare'}
+ if(!doc.b)which=0;show=2;resetPlane();refresh(true);
 }
 function scene(){
+ if(tab==='CAD')return cadScene();
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
  if(tab==='Repair'&&preview&&repairBefore)items[0].mesh=fixed();
  if(tab==='Refine'&&proposal&&refDisplay===0)items[0].mesh=fixed();
  if(tab==='Compare'&&mapResult){items[0].mesh=mapResult.query;items[0].moving=false}
- const plane=tab==='Mirror'?{axis,offset,side}:null;
+ const plane=tab==='Mirror'&&!doc.cad?{axis,offset,side}:null;
  const rims=tab==='Repair'&&repair?drawRims:null;
  const patchStart=rims&&preview&&!repairBefore?fixed().f.length:Infinity;
  return {items,plane,rims,patchStart,wire:tab==='Refine'&&!!proposal&&refTool>=4&&refWire,heat:displayHeat(),section:tab==='Inspect'?lineResult:null,tint:preview?plane:null,markers:mapResult?.peak?[mapResult.peak]:mode==='pairs'?pairList[show]||[]:points,connect:mode==='measure'||mode==='datum'||mode==='mid',measure:mode==='measure'&&points.length===2?fmt(measured(),3)+' mm':''};
@@ -88,20 +97,32 @@ function updateStatus(){
  drawLegend();
  const both=tab==='Register'&&doc.b&&show===2;
  let title=doc.b&&(tab==='Register'?show===1:which===1)?doc.other:doc.name;
+ if(doc.cad&&tab==='CAD'&&!cadSolo)title=doc.cad.filename;
  if(mapResult&&!comparePair&&reverseMap)title='Pinned · '+title;
  $('title').textContent=title;$('title').title=title;$('badge').hidden=!doc.demo;
  $('undo').disabled=!undo.length&&!preview;$('redo').disabled=!redo.length||!!preview;
  const items=scene().items,box=extent(items.map(o=>o.mesh));
  const tot=key=>items.reduce((s,i)=>s+i.mesh[key].length/3,0);
- $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+' triangles':'Point cloud';
+ $('verts').textContent=count(tot('p'))+' vertices';$('faces').textContent=tot('f')?count(tot('f'))+(tab==='CAD'?' input tris':' triangles'):'Point cloud';
  $('stat').textContent=mapResult?'Deviation · '+count(mapResult.info.n)+' samples':preview?'Preview only':doc.history;
  $('dims').innerHTML=`<div class="row end"><span>${preview?'Preview bounds':both?'Combined bounds':'Bounding box'}</span><span>mm</span></div><div class="row fill">${axes.map((a,i)=>`<span><b style="color:${axcolors[i]}">${a}</b>${fmt(box.size[i])}</span>`).join('')}</div>`;
  const tips={fitPick:guidedPick(),linePick:'Pick a position for the section line',mid:'Pick two matching features on opposite sides',datum:'Pick origin, +X, then a point on the +Y side',measure:points.length<2?'Pick two points on the surface':'Click to start another measurement',pairs:show===0?'Pick landmarks on the fixed scan':'Repeat the same order on the moving scan',inside:'Drag a rectangle to keep • through all depths',outside:'Drag a rectangle to erase • through all depths'};
+ const selection=$('cadSelection');
+ selection.hidden=!(tab==='CAD'&&doc.cad);
+ if(!selection.hidden){
+   selection.textContent=(cadSolo?'Isolated':'Selected')+' · '+doc.a.name;
+   selection.title=selection.textContent;
+ }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
  for(let el of document.querySelectorAll('[data-tab]'))el.classList.toggle('active',tab===el.dataset.tab);
+ if(tab==='CAD'&&cadValid()&&!cadSolo){
+   const c=cadReview.counts;
+   $('stat').textContent=count(c.triangles+c.quads+c.ngons)+' output faces';
+ }
  for(let name of ['grid','box'])$(name).classList.toggle('active',view[name]);
 }
 function refresh(fit=false,scroll=false){
@@ -109,10 +130,23 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(tab==='CAD'){
+   $('panel').innerHTML=cadPanel();
+   const item=$('panel').querySelector('.cadPart.active');
+   if(item)item.parentNode.scrollTop=Math.max(0,item.offsetTop-30);
+   return;
+ }
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
  const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ if(doc.cad){
+   top+='<section><h3 class="cadLabel">'+cadEsc(doc.a.name)+'</h3>'+act('cadBack','Back to assembly','CAD','wide')+'</section>';
+   if(!cadSafeTabs.includes(tab)){
+     $('panel').innerHTML=top+'<section><p>This scan tool needs a standalone mesh. Working on a copy removes material labels and the rest of the assembly. Undo restores the project.</p>'+act('cadDetach','Open this part as a scan','','wide')+'</section>';
+     return;
+   }
+ }
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
    content=`<section><div class="row end"><h3>Mirror axis</h3><span class="label" style="color:#9b4f1b">${planes[axis]} plane</span></div>
@@ -190,7 +224,7 @@ function auditHTML(q){
  return Object.keys(labels).map(k=>`<div class="row end small"><span>${labels[k]}</span><b>${count(q[k])}</b></div>`).join('')+note(bad?'Check flagged geometry before printing. Open edges and intersecting shells may need repair.':'Edge and crossing checks passed. Shared vertices, coplanar overlap, wall thickness and fit still need inspection.',bad?'warn':'good');
 }
 function registrationHTML(){
- if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open scan</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
+ if(!doc.b)return `<section><h3>Fixed scan</h3><p>Open your first pass with <b>Open</b>. Add a second pass of the same object here. Use captures with shared features and matching scale.</p>
  ${act('addFile','Add moving scan','add','primary wide',doc.demo)}
  ${doc.demo?act('testPair','Try demo alignment','Register','wide')+note('The demo adds a rotated and shifted copy. Use Auto align to match the two.'):''}</section>`;
  return `<section>
@@ -220,9 +254,12 @@ function dialog(title,html){
  $('modalTitle').textContent=title;$('dialogContent').innerHTML=html;$('modal').showModal();
 }
 function guide(){
- dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open scan. Save results before closing the tab. Each export creates a new file.</p>
+ dialog('Scanbench guide',`<p>Work locally with geometry in millimeters. Drag a scan onto the viewport or choose Open. Save results before closing the tab. Each export creates a new file.</p>
+ <h3>CAD and polygon output</h3>
+ <p>Choose CAD to try the STEP assembly or the two-part OBJ. Load the verified STEP reader from npm or select its saved package for offline work. Only the reader downloads. Model data stays local.</p>
+ <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes. Extract the ZIP before opening the OBJ with its companion MTL.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. Assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. Raw Revo projects, colors and textures are outside this workflow.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
@@ -241,7 +278,9 @@ function guide(){
  <p class="mono">F fits the view · Esc cancels picks or preview<br>Ctrl+Z / Ctrl+Y undo / redo · 10 edits retained</p>
  ${act('demo','Reload practice bracket','Mirror','wide')}`);
 }
-function chooseFile(what){actionFile=what;$('files').value='';$('files').click()}
+function chooseFile(what){
+ $('files').accept=what==='cad'?'.stp,.step,.obj,.mtl':what==='moving'?'.stl,.obj,.ply,.3mf':'.stp,.step,.obj,.mtl,.stl,.ply,.3mf';
+ $('files').multiple=what!=='moving';actionFile=what;$('files').value='';$('files').click()}
 async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
@@ -249,10 +288,13 @@ async function loadScan(file,whichFile){
  if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
- if(whichFile==='base'){
-  newProject();undo=[];redo=[];doc={a:m,b:null,name:file.name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
-  side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
- }else if(addOther(m,file.name)===false)return;
+ if(whichFile==='base')return openGeometry(m,file.name);
+ if(addOther(m,file.name)===false)return;
+ refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
+}
+function openGeometry(m,name){
+ newProject();undo=[];redo=[];doc={a:m,b:null,name,other:'',demo:false,history:'Opened scan'};tab='Prepare';which=0;clearTools();
+ side=-1;axis=0;show=2;resetPlane();view.cam('Iso');
  refresh(true,true);tell('Loaded geometry in mm. Verify one known dimension.');
 }
 function addOther(m,name){
@@ -280,7 +322,8 @@ function reviewSTL(data,name){
  const warning=changed?note('Connectivity changed on STL reimport. Open edges '+count(source.boundary)+' → '+count(q.boundary)+', nonmanifold edges '+count(source.nonmanifold)+' → '+count(q.nonmanifold)+', surfaces '+count(source.components)+' → '+count(q.components)+'.','warn'):'';
  const height=Math.abs(dz)>.0005?note('Minimum Z is '+fmt(dz,3)+' mm. If the bottom should sit at zero, use Align → Center XY & ground Z after your last edit.','warn'):'';
  dialog('STL export check',
-  '<p>Reopened the binary STL in memory. All '+count(triangles)+' triangles retained their positions and winding.</p>'+
+  (data.info.maxRounding?note('STL uses 32-bit positions. Maximum rounding was '+data.info.maxRounding.toPrecision(3)+' mm. Use OBJ for higher precision and check contacting parts.','warn'):
+  '<p>Reopened the binary STL in memory. All '+count(triangles)+' triangles retained their positions and winding.</p>')+
   '<div class="note"><b>XYZ bounds</b> &nbsp; '+box.size.map(n=>fmt(n)).join(' × ')+' mm<br><b>Minimum Z</b> &nbsp; '+fmt(dz,3)+' mm</div>'+
   (merged?'<p>Vertex count changed from '+count(sourceVertices)+' to '+count(stlVertices)+'. STL omits vertex IDs and unused points. Scanbench joins identical positions on import.</p>':'')+
   warning+height+auditHTML(q)+
@@ -299,6 +342,7 @@ function chooseExport(m,label){
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
  ${m===fixed()&&(repair?.sites.length||repairResult?.held)?note('Some boundaries need a rescan. Export keeps them open. Use Repair → Find holes to review or save the list.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
+ ${doc.cad?act('cadExport','Export all parts · OBJ + MTL','CAD','primary wide')+'<p>Individual geometry formats below use only the selected part.</p>':''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
  ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}
  ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
@@ -341,6 +385,10 @@ function applyScale(v){
 }
 async function doAction(id){
  if(pending||!id||id.startsWith('download-'))return;
+ if(id.startsWith('cad')){
+   const [action,arg]=id.split('-');
+   return cadAction(action,+arg);
+ }
  if(id==='preview'||id==='flip')offset=num('offset');
  const [key,token]=id.split('-'),i=+token,m=fixed(),b=m.box;
  switch(key){
@@ -430,6 +478,11 @@ async function doAction(id){
  refresh();
 }
 function pick(x,y){
+ if(tab==='CAD'&&doc.cad&&!cadSolo){
+   const index=view.pick(x,y,true);
+   if(index!=null&&view.cloudMeshes?.[index]===doc.cad.parts[index])cadSelect(index);
+   return;
+ }
  if(tab==='Repair'&&repair?.loops.length&&!preview)return pickRim(x,y);
  if(!mode||['inside','outside'].includes(mode))return;
  const hit=view.pick(x,y);if(!hit){tell('Click on a visible surface.',true);return}
@@ -443,14 +496,14 @@ function pick(x,y){
 }
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML=ico(e.dataset.icon)+e.innerHTML;e.setAttribute('aria-label',e.title||e.innerText)});
- $('nav').innerHTML=['Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
+ $('nav').innerHTML=['CAD','Prepare','Register','Align','Mirror','Repair','Refine','Compare','Inspect','Guide'].map(k=>(k==='Guide'?'<div class="grow"></div>':'')+`<button class="flat" data-tab="${k}">${ico(k)}${k}</button>`).join('');
  $('cams').innerHTML=['Iso','Top','Front','Right'].map(n=>`<button class="flat" data-cam="${n}">${n}</button>`).join('');
  $('nav').onclick=e=>{
    if(pending)return;
    const next=e.target.closest('button')?.dataset.tab;if(!next||tab===next)return;
    if(next==='Guide'){guide();return}
    if(preview){tell('Apply or discard the preview before switching tools.');return}
-   const fit=!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
+   const fit=tab==='CAD'||next==='CAD'||!!mapResult||!!doc.b&&(tab==='Register'||next==='Register');
    if(tab==='Register'&&doc.b)which=show===1?1:0;
    tab=next;show=2;clearTools();if(tab==='Mirror')resetPlane();refresh(fit,true);
  };
@@ -460,8 +513,8 @@ function setup(){
  $('undo').onclick=()=>historyStep(true);$('redo').onclick=()=>historyStep(false);
  $('close').onclick=()=>$('modal').close();
  $('open').onclick=()=>{if(!pending)chooseFile('base')};
- $('files').onchange=guard(e=>loadScan(e.target.files[0],actionFile));
- $('export').onclick=guard(()=>{if(pending)return;const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
+ $('files').onchange=guard(e=>cadFiles(e.target.files,actionFile));
+ $('export').onclick=guard(()=>{if(pending)return;if(tab==='CAD'&&fixed().f.length)return cadOutput(true);const moving=!!doc.b&&(tab==='Register'?show===1:which===1);chooseExport(moving?doc.b:doc.a,moving?'moving':doc.b?'fixed scan':'scan')});
  for(let id of ['panel','dialogContent'])$(id).onclick=guard(e=>doAction(e.target.closest('[data-action]')?.dataset.action));
  $('panel').oninput=e=>{
     let el=e.target,x=el.valueAsNumber;
@@ -469,6 +522,8 @@ function setup(){
       if(['mapTol','symTol','coord0','coord1','coord2'].includes(el.id))studioInput(el.id,x);
       return;
     }
+    if(el.id==='cadAngle')cadAngle=x;
+    if(el.id==='cadDeflection')cadDeflection=x;
     if(el.id==='rimLimit'&&repair&&x>0)repair.limit=x;
     studioInput(el.id,x);
     if(el.id==='slider'||el.id==='offset'){
@@ -499,7 +554,7 @@ function setup(){
  window.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
  window.addEventListener('drop',guard(e=>{
    e.preventDefault();document.body.classList.remove('drop');if($('modal').open)return;
-   return loadScan(e.dataTransfer.files[0],tab==='Register'&&!doc.b&&!doc.demo?'moving':'base');
+   return cadFiles(e.dataTransfer.files,tab==='CAD'?'cad':tab==='Register'&&!doc.b&&!doc.demo&&!doc.cad?'moving':'base');
  }));
  const el=$('world'),sel=$('selectbox');
  const xy=e=>{const r=el.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
