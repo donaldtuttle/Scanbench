@@ -1,13 +1,13 @@
 // Session-only display preferences. Assembly geometry and the selection live in
 // the undoable document. The verified reader never sees data from an online URL.
-let cadMode=2,cadSplit=false,cadWire=true,cadSolo=false,cadReview=null;
+let cadMode=2,cadSplit=false,cadWire=false,cadSolo=false,cadReview=null;
 let cadAngle=11.25,cadDeflection=.02;
 const cadModes=['triangles','quads','polygons'];
 const cadEsc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const cadColor=rgb=>'rgb('+rgb.map(x=>Math.round(x*255)).join(',')+')';
 const cadSafeTabs=['CAD','Refine','Repair','Inspect','Compare'];
 function cadReset(){
- cadReview=null;cadSolo=false;cadWire=true;cadMode=2;cadSplit=false;
+ cadReview=null;cadSolo=false;cadWire=false;cadMode=2;cadSplit=false;
  cadDeflection=.02;cadAngle=11.25;
 }
 function cadValid(){
@@ -20,6 +20,18 @@ function cadScene(){
 }
 function cadCount(){
  return doc.cad?doc.cad.parts.reduce((n,m)=>n+m.f.length/3,0):fixed().f.length/3;
+}
+function cadWireLabel(){
+ return cadValid()?'Output wireframe':'Triangle wireframe';
+}
+function cadViewControls(){
+ const label=cadWireLabel();
+ const caption=(cadWire?'Hide ':'Show ')+label.toLowerCase();
+ return `<div class="cadViewControls">
+   <button data-action="cadWire" class="cadWire" aria-label="${label}" aria-pressed="${cadWire}">${caption}</button>
+   <button data-action="cadZoom-0" aria-label="Zoom out" title="Zoom out">−</button>
+   <button data-action="cadZoom-1" aria-label="Zoom in" title="Zoom in">+</button>
+ </div>`;
 }
 function cadAssemblyPanel(){
  const a=doc.cad;
@@ -70,7 +82,7 @@ function cadPanel(){
    ${c?`<div class="cadCounts"><div><b>${count(c.triangles)}</b>Triangles</div><div><b>${count(c.quads)}</b>Quads</div><div><b>${count(c.ngons)}</b>N-gons</div></div>
    <div class="row end small"><b>${count(total)} faces</b><span>${count(c.objects)} ${c.objects===1?'object':'objects'} · ${count(n)} input tris</span></div>`:''}
    ${r?.crossings?note(count(r.crossings)+' crossing triangle pairs in the assembly. Check fit and tessellation before using the output.','warn'):''}
-   ${seg('cadWire',['Shaded',c?'Output wireframe':'Triangle wireframe'],+cadWire)}
+   ${n?cadViewControls():''}
    ${!n?note('Open a triangle mesh or STEP model to preview polygons.'):
    n>(cadMode?250000:1000000)?note(cadMode?'Switch to Triangles or reduce the input to 250,000 triangles.':'Use coarser settings to stay below 1,000,000 triangles.','warn'):
    c?act('cadSave',r.crossings?'Save ZIP with crossings':'Save OBJ + MTL · ZIP','save','primary wide'):act('cadPreview','Preview polygon output','eye','primary wide')}
@@ -254,7 +266,18 @@ async function cadAction(key,i){
    case 'cadRetess':return cadStepImport(a.source,a.filename,true);
    case 'cadGroup':cadSplit=!!i;break;
    case 'cadMode':cadMode=i;break;
-   case 'cadWire':cadWire=!!i;break;
+   case 'cadWire':{
+     // Toggle in place so touch users keep the same scroll position.
+     if(!cadCount())return;
+     cadWire=!cadWire;
+     const button=$('panel').querySelector('[data-action="cadWire"]');
+     if(button){
+       button.setAttribute('aria-pressed',String(cadWire));
+       button.textContent=(cadWire?'Hide ':'Show ')+cadWireLabel().toLowerCase();
+     }
+     updateStatus();paint();return;
+   }
+   case 'cadZoom':view.zoom(view.w/2,view.h/2,i?1.5:1/1.5);paint();return;
    case 'cadSolo':cadSolo=!!i;refresh(true);return;
    case 'cadPart':return cadSelect(i);
    case 'cadRefine':return cadTab('Refine');

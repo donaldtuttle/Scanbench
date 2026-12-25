@@ -68,6 +68,6 @@ python3 tests/cad-browser.py occt-import-js-0.0.23.tgz
 
 For WebKit, install it with `python3 -m playwright install webkit` and add `--webkit` to the browser test command. The optional `SCANBENCH_CHROMIUM` and `SCANBENCH_WEBKIT` variables select existing executables. Both runs check that the model picker has no extension filter, that the OBJ and MTL can be selected separately, and that a text copy gives the same colors. Automation supplies files directly. To check native selection on iOS, open the example OBJ in Safari, tap **Load MTL** and check that Files lets you select the MTL and the three swatches update.
 
-The browser test checks both desktop and phone-sized viewports, the altered-package rejection, STEP import, retessellation, isolated editing, undo, export, OBJ and MTL reimport and the absence of HTTP requests.
+The browser test compares the rendered canvas before and after taps on both CAD wireframe controls and checks zoom. It also checks desktop and phone-sized viewports, the altered-package rejection, STEP import, retessellation, isolated editing, undo, export, OBJ and MTL reimport and the absence of HTTP requests.
 
 Keep third-party binaries and private CAD data out of commits. The build embeds only the synthetic example data. The optional reader loads separately after the user chooses it. Its generated bindings require the JavaScript Function constructor in the worker. The build pins the inline app script by hash and the reader by the exact archive digest. Review both the package and its notices when changing versions.

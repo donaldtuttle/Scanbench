@@ -4,13 +4,15 @@
 
 Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0.2](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
 
 ## From a STEP assembly to separate render meshes
 
 In [Scanbench](Scanbench.html), choose **CAD → Try STEP assembly**. Enable the optional reader from npm or choose a previously saved package. Click the bushing, isolate it and inspect the bore. Return to **Assembly**, choose **N-gons** and click **Preview polygon output**.
 
 ![Scanbench 2.0 showing a plate with a separate bushing and polygon output counts.](docs/cad.png)
+
+CAD opens in **Shaded** view. Tap **Show triangle wireframe** to see the input edges. **Preview polygon output** turns on the output edges automatically. Tap **Hide output wireframe** to see the surface again. Use **+** or **−** to zoom, especially on a phone.
 
 The example goes from **1,568 triangles to 850 faces** with 632 quads, 34 larger polygons and 184 triangles. Choose **By part** to keep a closed part with several materials. **Part + material** creates separate meshes for each finish at export. Save the ZIP and extract the OBJ and MTL together.
 

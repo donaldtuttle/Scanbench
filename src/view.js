@@ -180,7 +180,7 @@ class Viewer {
    }
    const z=this.zbuf,rgba=this.image.data,layer=this.layers;
    const heat=state.heat?.values,unit=heat?512/state.heat.cap:1;
-   const wire=!!state.wire,stroke=.45*s+.5;
+   const wire=!!state.wire;
    if(heat){
      if(this.fields?.length!==len)this.fields=new Float32Array(len);
      this.fields.fill(NaN);
@@ -231,20 +231,22 @@ class Viewer {
        let r=col[0]*tone+gloss,gg=col[1]*tone+gloss,bb=col[2]*tone+gloss;
        let inv=1/nz;
        // A barycentric weight times its projected altitude is distance to
-       // the opposite edge in screen samples. Fade subpixel triangles so
-       // dense patches stay readable until the user zooms in.
-       let ha,hd,he,ink;
+       // the opposite edge in screen samples. Limit line weight on narrow
+       // facets without fading edges to zero on densely tessellated models.
+       let ha,hd,he,ink,stroke,lightInk;
        if(wire){
          const area2=Math.abs(nz);
          ha=area2/Math.sqrt((L-U)**2+(M-V)**2);
          hd=area2/Math.sqrt(L*L+M*M);
          he=area2/Math.sqrt(U*U+V*V);
+         stroke=Math.min(.67*s+.5,.5+.27*Math.min(ha,hd,he));
+         lightInk=.2126*r+.7152*gg+.0722*bb<120;
          if(mask){
            if(!mask[i+1])ha=Infinity;
            if(!mask[i+2])hd=Infinity;
            if(!mask[i])he=Infinity;
          }
-         ink=.75*Math.min(1,area2/(10*s*s));
+         ink=.43+.50*Math.min(1,area2/(10*s*s));
        }
        let q0=0,q1=0,q2=0,correction=0;
        if(heat){q0=heat[a/3];q1=heat[d/3]-q0;q2=heat[e/3]-q0;
@@ -273,7 +275,9 @@ class Viewer {
               const dist=Math.min(ha===Infinity?Infinity:(1-j-k)*ha,hd===Infinity?Infinity:j*hd,he===Infinity?Infinity:k*he);
               if(dist<stroke){
                 const alpha=ink*Math.min(1,stroke-dist);
-                rgba[o]=r+(6-r)*alpha;rgba[o+1]=gg+(24-gg)*alpha;rgba[o+2]=bb+(44-bb)*alpha;
+                rgba[o]=r+((lightInk?245:6)-r)*alpha;
+                rgba[o+1]=gg+((lightInk?251:18)-gg)*alpha;
+                rgba[o+2]=bb+((lightInk?255:32)-bb)*alpha;
                 continue;
               }
             }

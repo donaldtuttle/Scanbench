@@ -8,11 +8,22 @@
 2. Enable the STEP reader. **Load from npm** requests the [occt-import-js 0.0.23 package](https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz). **Choose a saved .tgz** uses a local copy instead. Keep the package compressed.
 3. Click the bushing in the viewport or select it under **Parts**. Choose **Isolate selection** for a closer view. **Repair part** and **Refine part** edit just that part. Choose **Back to assembly** to inspect the whole model.
 4. Change **Linear deflection** or **Angular deflection** and choose **Retessellate from STEP**. Lower values generally sample curves more densely. This rebuilds every part from the original STEP file and replaces mesh edits. Undo restores the previous assembly.
-5. Choose the polygon output and grouping. Click **Preview polygon output** and compare **Shaded** with **Output wireframe**. Choose **Save OBJ + MTL · ZIP**. Extract the archive before opening the OBJ and keep both files in the same folder.
+5. Choose the polygon output and grouping. Click **Preview polygon output** to see the edges that will be exported. Choose **Save OBJ + MTL · ZIP**. Extract the archive before opening the OBJ and keep both files in the same folder.
 
 ![A blue mounting plate and orange bushing in the CAD workspace with polygon output counts.](cad.png)
 
 The CAD ZIP always includes the entire assembly, including isolated or hidden parts. The header **Export** button in CAD uses the current settings. On another tab, export the selected part as geometry or choose **Export all parts** to return to CAD. Tools that operate on a standalone scan offer to open a geometry-only copy of the selected part. Undo recovers the assembly.
+
+## Inspect the wireframe
+
+On a phone, scroll the CAD panel to **Polygon output**. The label in the upper left of the viewport shows the current view.
+
+- **Show triangle wireframe** draws the edges of the input triangles. Tap the same button again to return to shading.
+- **Preview polygon output** shows the export edges automatically. A quad or larger polygon hides the diagonals inside it. If all faces remain triangles, the two wireframes look the same.
+- **Hide output wireframe** returns to shading. Tap **Show output wireframe** to restore the edges without rebuilding the preview.
+- Use **+** and **−** to zoom. **Fit view** frames the model again. Very fine edges can be closer together than one screen pixel until you zoom in.
+
+The controls only affect the view. Hiding lines leaves the polygon counts and the exported OBJ and MTL unchanged.
 
 ## Keep parts and materials separate
 
@@ -27,7 +38,7 @@ The working mesh shares vertices across finish boundaries within a part. Splitti
 
 ## Open an OBJ and its materials
 
-In 2.0.1 you can select the OBJ and MTL together or load them one at a time.
+You can select the OBJ and MTL together or load them one at a time.
 
 1. If you downloaded a ZIP, extract it in Files. The OBJ contains the geometry and the material names assigned to its faces. The MTL supplies colors.
 2. In Scanbench, choose **CAD → Open STEP or OBJ** and select the OBJ. You may see a single placeholder color at first.
