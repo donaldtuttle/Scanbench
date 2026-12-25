@@ -3,7 +3,8 @@
 const Holes = (() => {
   "use strict";
 
-  function trace({p,f}) {
+  function trace({p,f},keepEdges=false) {
+    const edges=[];
     if (!f.length) throw Error("Hole repair needs a triangle mesh.");
     const n=p.length/3, next=new Int32Array(n), prev=new Int32Array(n), dirty=new Uint8Array(n);
     // Store successor+1 in the direction required by the cap, so that the
@@ -12,6 +13,7 @@ const Holes = (() => {
       if(!state){dirty[f[i]]=dirty[f[i+1]]=dirty[f[i+2]]=1;return;}
       const u=f[i%3===2?i-2:i+1], v=f[i];
       if(state!==1){dirty[u]=dirty[v]=1;return;}
+      if(keepEdges&&edges.length<200000)edges.push(u,v);
       next[u]=next[u] ? -1 : v+1;
       prev[v]=prev[v] ? -1 : u+1;
     });
@@ -48,7 +50,7 @@ const Holes = (() => {
         catch(e) { loop.reason=e.message;caps.push(null); }
       } else caps.push(null);
     }
-    return {report,loops,caps,next,prev,blocked};
+    return {report,loops,caps,next,prev,blocked,edges};
   }
 
   // Test cap faces against the original scan. The general crossing audit
@@ -175,17 +177,23 @@ const Holes = (() => {
     });
   }
 
-  function scan(m) {
-    const data=trace(m);
+  function scan(m,policy) {
+    const data=trace(m,!!policy);
     screen(m,data);
-    return {loops:data.loops,boundary:data.report.boundary,blocked:data.blocked};
+    const result={loops:data.loops,boundary:data.report.boundary,blocked:data.blocked};
+    if(policy){
+      policy.assess(m,data);
+      if(data.blocked)result.junctions=policy.junctions(m,data);
+    }
+    return result;
   }
 
-  function fill(mesh,{ids}={}) {
+  function fill(mesh,{ids}={},policy) {
     if(!Array.isArray(ids) || !ids.length) throw Error("Select at least one opening.");
     const selected=new Set(ids);
     if(selected.size!==ids.length)throw Error("Select each opening only once.");
     const data=trace(mesh);
+    if(policy)policy.assess(mesh,data);
     const chosen=ids.map(id=>{
       if(!Number.isInteger(id)||id<0||id>=data.loops.length)throw Error("Invalid selection. Find holes again.");
       return data.loops[id];

@@ -78,8 +78,8 @@ function work({op,a,b,opt}){
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};
     case 'mirror':m=Surgery.mirror(a,opt.axis,opt.offset,opt.side);break;
-    case 'holes':return {info:Holes.scan(a)};
-    case 'fillHoles':({m,info}=Holes.fill(a,opt));break;
+    case 'holes':return {info:Holes.scan(a,Rescan)};
+    case 'fillHoles':({m,info}=Holes.fill(a,opt,Rescan));break;
     case 'audit':return {info:{...Surgery.audit(a),crossings:Crossings.check(a).crossings}};
     case 'relax':({m,info}=relaxFolds(a));break;
     case 'clean':m=Surgery.clean(a,opt.k);break;

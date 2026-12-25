@@ -24,7 +24,7 @@ class Worker{
  terminate(){}
 }
 const requestAnimationFrame=f=>{f();return 0},cancelAnimationFrame=()=>{},ResizeObserver=class{observe(){}};
-const api=eval('(()=>{'+ui+'\nreturn {view,chooseExport,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({repair,repairResult,doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
+const api=eval('(()=>{'+ui+'\nreturn {view,rescanCSV,chooseExport,doAction,loadScan,scene,refresh,pick,historyStep,get:()=>({repair,repairResult,doc,tab,axis,side,offset,mode,preview,which,pairList,points,audit,regResult}),setTab:t=>$(\'nav\').onclick({target:{closest:()=>({dataset:{tab:t}})}}),shot:()=>world.toBuffer("image/png")};})()');
 const {view,setTab,get,doAction:go}=api;
 const shot=file=>{if(process.argv.includes('--renders'))fs.writeFileSync('tmp/'+file+'.png',api.shot())};
 // Optional documentation renders, using the same viewport and preview as the app.
@@ -47,6 +47,54 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
  // Interactive repair on the real embedded example, plus both layers of a pair.
  setTab('Repair');assert.match(h,/Fill holes \/ Close mesh/);
  await go('findHoles');assert.match(h,/No open edges/);
+ // Same worker and UI as the offline build. A paired opening is one site.
+ await go('wallDemo');
+ const damaged=get().doc.a, review=get().repair;
+ assert.equal(review.boundary,160);
+ assert.equal(review.sites.length,2);
+ assert.equal(review.eligible,2);
+ assert.match(h,/Rescan first/);
+ assert.match(h,/Area 1 of 2/);
+ assert.match(h,/Select eligible \(2\)/);
+ const paired=review.sites.find(s=>s.kind==='paired');
+ const partial=review.sites.find(s=>s.kind==='wall');
+ assert.equal(paired.ends.length,2);assert.equal(partial.ends.length,1);
+ paired.center.forEach((a,i)=>fit(a,[-28,17.5,7][i]));
+ const list=api.rescanCSV().trim().split('\r\n');
+ assert.equal(list.length,4);
+ assert.match(list[0],/x_mm/);
+ assert.equal(list.filter(v=>v.includes('Opposing rims')).length,2);
+ assert.ok(list.slice(1).every(v=>v.includes('"fixed"')));
+ showExample('rescan');
+ await go('areaNext');assert.match(h,/Area 2 of 2/);
+ await go('areaPrev');assert.match(h,/Area 1 of 2/);
+ await go('areaFocus');assert.deepEqual(view.cx,review.sites[0].center);
+ await go('rim-'+paired.ends[1].id);
+ assert.deepEqual(view.cx,paired.center);assert.equal(review.selected.size,0);
+ shot('paired-focus');
+ const v=paired.ends[0].ids[0]*3;
+ api.pick(...view.project(Array.from(damaged.p.slice(v,v+3))));
+ assert.equal(review.selected.size,0);
+ await go('rimZoom-'+partial.ends[0].id);assert.deepEqual(view.cx,partial.center);
+ shot('wall-focus');
+ els.rimLimit.value=500;
+ await go('rimSmall');assert.equal(review.selected.size,2);
+ await go('rimAll');assert.equal(review.selected.size,2);
+ for(const id of review.selected)assert.ok(!review.loops[id].rescan);
+ await go('previewFill');assert.match(h,/2 rescan areas remain/);
+ assert.equal(get().repairResult.after.boundary,130);
+ assert.equal(get().repairResult.added,26);
+ await go('discardFill');assert.equal(get().doc.a,damaged);
+ await go('previewFill');await go('applyFill');
+ api.chooseExport(get().doc.a,'scan');assert.match(els.dialogContent.innerHTML,/need a rescan/);
+ await go('findHoles');
+ assert.equal(get().repair.sites.length,2);assert.equal(get().repair.eligible,0);
+ api.historyStep(true);assert.equal(get().doc.a,damaged);assert.equal(get().repair,null);
+ const wallFile=run.Formats.exportFile(damaged,'ply');wallFile.name='walls.ply';
+ await api.loadScan(wallFile,'moving');setTab('Repair');await go('layer-1');await go('findHoles');
+ assert.equal(get().repair.sites.length,2);assert.match(api.rescanCSV(),/"moving"/);
+ await go('layer-0');assert.equal(get().repair,null);
+ console.log('PASS • rescan demo, XYZ list, paired and wall focus, picking, size and batch filters, preview, undo, moving PLY and layer resets.');
  await go('holeDemo');
  const initial=get().doc.a, rims=get().repair.loops;
  assert.deepEqual(rims.map(l=>l.ids.length),[12,18]);

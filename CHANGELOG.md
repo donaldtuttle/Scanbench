@@ -6,6 +6,12 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [1.4](versions/Scanbench-1.4.html) · Find out where to rescan
+
+**Repair → Try missing walls** highlights a missing bore wall and a partial wall. Click a dashed magenta outline for a close view, the reason for the warning and a suggested scan angle. Export the locations as CSV. Individual and batch fills leave these areas open.
+
+[Repair guide](docs/repair.md) · [Detection rules](src/rescan.js) · [Regression tests](src/test-uncertainty.cjs) · [Credits](docs/credits.md)
+
 ## [1.3](versions/Scanbench-1.3.html) · Fill holes and close a mesh
 
 Trace open rims, choose individual gaps or select them by size, and preview the new triangles. The two-hole example shows how the mesh checks change before and after filling. [Try the example](README.md#try-it-in-two-minutes).

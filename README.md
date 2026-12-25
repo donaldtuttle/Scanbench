@@ -4,7 +4,7 @@
 
 How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on a bracket with two missing patches. Scanbench highlights the broken edges in orange and previews the new triangles in teal. The bolt holes and center slot stay open.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Download Scanbench 1.3](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all five versions](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 1.4](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all six versions](CHANGELOG.md)
 
 | Find holes · 30 open edges | Preview close mesh · 0 open edges |
 | :--- | :--- |
@@ -12,7 +12,7 @@ How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on 
 
 ## Try it in two minutes
 
-[Open Scanbench in your browser](https://donaldtuttle.github.io/Scanbench/) to start immediately. For offline use, download `Scanbench.html` and open it in desktop Chrome or Edge. Both options run the same app and process your scans locally.
+[Open Scanbench in your browser](https://donaldtuttle.github.io/Scanbench/) to start immediately. For offline use, open [Scanbench.html](Scanbench.html), choose **Download raw file** and open the saved file in desktop Chrome or Edge. Your scans stay on your device.
 
 1. Switch from **Mirror** to **Repair** and choose **Try the two-hole example**.
 2. Leave **Maximum span** at 5 mm. Click **Select within limit**, then **Preview fill (1)**. The smaller gap closes and the open-edge count drops from 30 to 18.
@@ -21,15 +21,26 @@ How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on 
 
 Each edge around a missing patch belongs to just one triangle. Around a mounting hole, the top face meets the inner wall, so two triangles share each edge.
 
+## Find out where to rescan
+
+Choose **Repair → Try missing walls**. The scanner missed the inside of a small hole and part of a larger one. Two matching rims could be a through-hole or two blind pockets with a thin divider. Filling both would hide the difference.
+
+![A small bore on the left has two dashed magenta rims labeled Rescan 1. A partial wall on the right is marked Rescan 2. Two orange gaps remain available for repair.](docs/rescan.png)
+
+1. Choose **Focus** to see both ends of the small bore. Use **Next** to inspect the missing section of the right bore. Each area includes a reason and a suggested viewing angle.
+2. Choose **Save rescan list** to take the locations and instructions back to the scanner.
+3. Choose **Select eligible (2)** and **Preview fill (2)**. The orange gaps close. The two magenta areas stay open with 130 edges left to check.
+
+For your own mesh, choose **Repair → Find holes**. Check every proposed patch against the part. [How the warnings work](docs/repair.md#where-to-rescan).
+
 ## Reproduce the labeled bracket
 
 The [labeled-bracket example](examples/labeled-bracket/README.md) exports the
 existing intact and damaged practice meshes as indexed geometry in millimeters.
-Its two defect labels cover all **30 open edges** in ordered loops of **12 and 18**;
-the intact mesh has zero. An annotated view distinguishes those defects from the
+Its two defect labels cover all **30 open edges** in ordered loops of **12 and 18**.
+The intact mesh has zero. An annotated view distinguishes those defects from the
 intentional bores and slot. Geometry, provenance, labels and the image regenerate
-with one Node.js command. This is a controlled synthetic example; real scanner
-noise and generalization to other parts remain untested.
+with one Node.js command. These examples use simulated damage. The rescan rules still need testing on real scans and other parts.
 
 ## Work with your own scan
 
