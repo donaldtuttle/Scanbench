@@ -21,7 +21,9 @@ Select the method in **Prepare → Mesh point cloud** and choose **Preview mesh*
 
 Leave **Maximum edge** at **0** for automatic spacing. If a triangle bridges a gap, choose **Discard** and enter a smaller positive limit in millimeters. On a 1 mm square grid the diagonal is about 1.41 mm, so 1.5 mm allows both halves of each square. Too small a limit can leave islands or no triangles.
 
-Check how many samples contributed to triangles. Rescan sparse areas if you need the missing surface. Deleting face records from a CAD mesh can leave just the corners of an entire panel. Keep the original faces when available.
+When fewer than 65% of the Surface samples form triangles, the sparse mesh warning includes **Try Density**. Tap it to preview the full current cloud, including points that Surface skipped. It starts at **Medium** and **25%** unless you already chose Density settings for this cloud. **Cancel** during processing keeps the Surface preview. **Discard** after processing returns to the points with the Density controls visible. Only **Apply mesh** changes the model.
+
+Rescan sparse areas if you need the missing surface. Deleting face records from a CAD mesh can leave just the corners of an entire panel. Keep the original faces when available.
 
 ### Density
 
