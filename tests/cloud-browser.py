@@ -20,10 +20,15 @@ ply = (f'ply\nformat ascii 1.0\nelement vertex {len(rows)}\n'
        'property float x\nproperty float y\nproperty float z\nend_header\n'
        + ''.join(rows)).encode()
 
-# A wire ring sampled at three heights. No faces, normals or point indices.
-ring = ''.join(f'v {cos(t)} {sin(t)} {z}\n'
-               for t in (i * tau / 1000 for i in range(1000))
-               for z in (-.007, 0, .007)).encode()
+
+def ring_obj(wide_steps=1000):
+    # Sample three heights for part or all of the ring and a line elsewhere.
+    rows = []
+    for i in range(1000):
+        t = i * tau / 1000
+        heights = (-.007, 0, .007) if i < wide_steps else (0,)
+        rows.extend(f'v {cos(t)} {sin(t)} {z}\n' for z in heights)
+    return ''.join(rows).encode()
 
 
 def check_obj(data, triangles):
@@ -78,6 +83,7 @@ def verify(browser, width, height):
     page.on('request', lambda req: network.append(req.url) if req.url.startswith('http') else None)
     faces = page.locator('#faces')
     undo, redo = page.locator('#undo'), page.locator('#redo')
+    try_density = page.locator('[data-action="cloudTryDensity"]')
 
     def act(key):
         button = page.locator(f'[data-action="{key}"]')
@@ -118,6 +124,7 @@ def verify(browser, width, height):
     page.locator('[data-tab="Inspect"]').click()
     act('cloudPrepare')
     result = preview('1.6')
+    expect(try_density).to_have_count(0)
     wire = pixels()
     act('cloudView-0')
     expect_points()
@@ -168,7 +175,37 @@ def verify(browser, width, height):
     undo.click()
     expect_points()
 
-    upload('ring.obj', ring)
+    # Only one quarter has enough width to triangulate as a skin. The
+    # shortcut must wrap the original ring, including the unsupported arc.
+    upload('sparse-ring.obj', ring_obj(250))
+    act('cloudPreview')
+    warning = page.locator('.note.warn').filter(has_text='Sparse mesh')
+    expect(warning.get_by_role('button', name='Try Density', exact=True)).to_be_in_viewport(ratio=1)
+    if mobile:
+        assert try_density.bounding_box()['height'] >= 44
+    act('cloudTryDensity')
+    expect(page.locator('#panel')).to_contain_text('Density preview', timeout=30000)
+    expect(try_density).to_have_count(0)
+    expect(page.locator('[data-action="cloudApply"]')).to_be_enabled()
+    shortcut = faces.text_content()
+    act('cloudView-0')
+    expect(faces).to_have_text('Point cloud')
+    expect(page.locator('#verts')).to_have_text('1,500 vertices')
+    act('cloudDiscard')
+    expect(faces).to_have_text('Point cloud')
+    expect(undo).to_be_disabled()
+    expect(redo).to_be_disabled()
+    expect(page.locator('[data-action="cloudMethod-1"]')).to_have_class('active')
+    expect(page.locator('[data-action="cloudDetail-1"]')).to_have_class('active')
+    expect(page.locator('#cloudThreshold')).to_have_value('25')
+    act('cloudPreview')
+    expect(faces).to_have_text(shortcut, timeout=30000)
+    undo.click()
+    expect(faces).to_have_text('Point cloud')
+    expect(undo).to_be_disabled()
+    expect(redo).to_be_disabled()
+
+    upload('ring.obj', ring_obj())
     expect(faces).to_have_text('Point cloud')
     act('cloudMethod-1')
     expect(page.locator('#cloudThreshold')).to_have_value('25')
@@ -208,7 +245,7 @@ def verify(browser, width, height):
     assert not errors and not network, (errors, network)
     print(f'PASS {width} × {height}, {len(samples)} points → {result} (OBJ), {auto} (PLY auto), '
           f'demo, view pixels, discard, apply, undo/redo, OBJ round trip, open center, '
-          f'Density → {quads} closed ring quads, CAD reimport, offline')
+          f'Try Density, Density → {quads} closed ring quads, CAD reimport, offline')
     page.close()
 
 

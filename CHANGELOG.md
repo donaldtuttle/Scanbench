@@ -6,6 +6,10 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.1.1](versions/Scanbench-2.1.1.html) · Try Density from a sparse preview
+
+Tap **Try Density** in the sparse Surface warning to preview the same point cloud in Density mode. The camera stays in place. Cancelling the calculation keeps the Surface preview. Choose **Apply mesh** to keep the result.
+
 ## [2.1](versions/Scanbench-2.1.html) · Mesh point clouds
 
 Open a point-only OBJ or PLY in **Prepare**. **Surface** connects samples on the outside of a part. **Density** wraps a surface around concentrations of points and estimates thickness. Compare the source points, shaded mesh and wireframe before applying. Save the original Density faces with **Export → OBJ · Quads**. The OBJ reader also accepts gently bent convex quads while hole repairs keep their existing flatness check. [Point cloud guide and tests](docs/point-cloud.md)

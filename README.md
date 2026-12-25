@@ -4,7 +4,7 @@
 
 Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.1.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
 
 ## Turn scanner points into a mesh
 
@@ -15,7 +15,7 @@ Open an OBJ or PLY with points and no faces. In **Prepare → Mesh point cloud**
 | **Surface** | Points measured on a part’s surface, such as a plate with holes | **Maximum edge** at **0** for automatic spacing |
 | **Density** | Points scattered around wires or throughout a volume | **Medium** detail and a **25%** threshold |
 
-Choose **Preview mesh**. Switch between **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density) to check thin walls and openings. Density estimates thickness and can join nearby parts. Choose **Apply mesh** to keep the result. **Undo** restores the points.
+Choose **Preview mesh**. If Surface shows a sparse mesh warning, tap **Try Density** to preview the same point cloud immediately. Switch between **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density) to check thin walls and openings. Density estimates thickness and can join nearby parts. Choose **Apply mesh** to keep the result. **Undo** restores the points.
 
 For the original Density quads, stay in **Prepare** and choose **Export → OBJ · Quads** immediately after applying. For a Surface mesh, **CAD → Quads + tris** pairs compatible triangles and leaves the others intact.
 

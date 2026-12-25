@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NkhSUVJFRJYj5ta7YGYDIJV8zsgMwB4JRT2Y4d6njkU=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.1 • Point clouds, CAD and mesh repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/Ggtw+Qh2j6ntKQyYSgwvSYm2pd4NZWfmknUTwHPwyA=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.1.1 • Point clouds, CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -86,6 +86,8 @@ section:first-child{padding-top:0}
 .wide{width:100%;min-height:39px}.mini{font-size:12px;min-height:31px;padding:5px 8px}
 .note{background:#f1f5f7;border-radius:7px;padding:10px 12px;font-size:12px;line-height:1.55;color:#496172}.note.good{background:#e5f5f0;color:#216258}.note.warn{background:#fff3e4;color:#954512}
 .note b{font-weight:650}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);vertical-align:1px}
+.cloudRetry{justify-content:space-between}
+.cloudRetry button{min-height:44px;flex:none;touch-action:manipulation}
 #dims{background:#fafbfc;border-top:1px solid var(--line);padding:14px 20px 18px}
 #dims .row.end{font-size:11px;color:var(--text);letter-spacing:.75px;font-weight:650;text-transform:uppercase}
 #dims .row.fill{margin-top:8px;gap:1px}
@@ -193,7 +195,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.1</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.1.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -6649,6 +6651,9 @@ function cloudLink(){
 }
 const densityChoices=new WeakMap();
 const densityDetail=[80,112,144];
+const densitySettings=source=>densityChoices.get(source)??{active:false,index:1,threshold:25};
+const validThreshold=value=>Number.isFinite(value)&&value>=5&&value<=95;
+const sparseSurface=info=>!info.density&&info.used<info.samples*.65;
 function densityExportCard(m){
  if(!m.quads?.length)return '';
  return `<section><h3>Density mesh</h3>
@@ -6662,7 +6667,7 @@ function densityWire(m){
  return mask;
 }
 function cloudControls(layer){
- const source=fixed(),settings=densityChoices.get(source)??{active:false,index:1,threshold:25};
+ const source=fixed(),settings=densitySettings(source);
  const controls=settings.active?`
    <p>Wrap a solid around dense groups of points. Thickness is inferred. This may close small gaps or thicken a sheet.</p>
    <h3>Grid detail</h3>${seg('cloudDetail',['Low','Medium','High'],settings.index)}
@@ -6688,6 +6693,7 @@ function cloudCanApply(){
 function cloudReview(){
  const {info,view}=cloudPreview,{input,samples,used,spacing,maxEdge,now}=info;
  const ok=cloudCanApply(),mm=x=>+x.toPrecision(4)+' mm',density=info.density;
+ const sparse=sparseSurface(info);
  const sampling=density?`
    ${dat('Density threshold',info.threshold+'%')}${dat('Grid step',mm(info.step))}
    ${dat('Gaussian blur (σ)',mm(info.blur))}
@@ -6696,7 +6702,7 @@ function cloudReview(){
    ${dat('Point spacing',mm(spacing))}${dat('Maximum edge',mm(maxEdge))}
    ${samples<input?note('Reduced to '+count(samples)+' samples before meshing. Check small details against Points.') : ''}
    ${info.omitted?note('Removed '+count(info.omitted)+' crossing triangles. Inspect the resulting gaps.','warn'):''}
-   ${used<samples?note(count(samples-used)+' samples did not form triangles and will be omitted.','warn'):''}`;
+   ${used<samples?note(count(samples-used)+' samples did not form triangles and will be omitted.'+(sparse?' For surface scans, rescan missing areas.':''),'warn'):''}`;
 
  return `<section><div class="row end"><h2>${density?'Density':'Mesh'} preview</h2>
    <div class="row">
@@ -6704,11 +6710,12 @@ function cloudReview(){
      <button data-action="cloudZoom-1" aria-label="Zoom in" title="Zoom in">+</button>
    </div></div>
    ${seg('cloudView',['Points','Shaded',density?'Quad wire':'Wireframe'],view)}
+   ${sparse?note(`<span><b>Sparse mesh.</b> Density estimates thickness from all points.</span>
+     ${act('cloudTryDensity','Try Density','','primary')}`,'warn row cloudRetry'):''}
    ${density?dat('Input points',count(input)):dat('Used / input points',count(used)+' / '+count(input))}
    ${dat('Triangles',count(preview.f.length/3))}
    ${density?dat('OBJ quads',count(preview.quads.length/4)):''}
    ${dat('Open edges',count(now.boundary))}
-   ${!density&&used<samples*.65?note('Sparse mesh. Try Density for wires or filled clouds. Rescan missing areas on surface scans.','warn'):''}
    ${ok?'<p>Inspect gaps and thin walls for unwanted bridges. '+(now.components>1?'There are '+count(now.components)+' separate surfaces. ':'')+(now.boundary?'This mesh is open.':'')+'</p>':
      note('Cannot apply this mesh. Discard and adjust '+(density?'detail or threshold':'the edge limit')+' or crop the scan.','warn')}
    <div class="row fill">${act('cloudApply','Apply mesh','check','primary',!ok)}${act('cloudDiscard','Discard','close')}</div>
@@ -6732,7 +6739,7 @@ async function cloudAction(key,i){
  }
  if(tab!=='Prepare')return;
  if(!preview&&(key==='cloudMethod'||key==='cloudDetail')){
-   const source=fixed(),old=densityChoices.get(source)??{active:false,index:1,threshold:25};
+   const source=fixed(),old=densitySettings(source);
    const value=$(old.active?'cloudThreshold':'cloudMaxEdge')?.valueAsNumber;
    if(!old.active&&Number.isFinite(value)&&value>=0)cloudLimits.set(source,value);
    densityChoices.set(source,{
@@ -6741,14 +6748,17 @@ async function cloudAction(key,i){
    });
    refresh();return;
  }
- if(key==='cloudPreview'){
-   const source=fixed(),settings=densityChoices.get(source),density=!!settings?.active;
-   if(source.f.length||preview)return;
+ if(key==='cloudPreview'||key==='cloudTryDensity'){
+   const source=fixed(),previous=cloudPreview,retry=key==='cloudTryDensity';
+   if(source.f.length)return;
+   if(retry){
+     if(!preview||previous?.source!==source||!sparseSurface(previous.info))return;
+   }else if(preview)return;
+   const settings=densitySettings(source),density=retry||settings.active;
    let options;
    if(density){
-     const threshold=$('cloudThreshold').valueAsNumber;
-     if(!Number.isFinite(threshold)||threshold<5||threshold>95)throw Error('Enter a density threshold from 5 to 95 percent.');
-     settings.threshold=threshold;
+     const threshold=retry?(validThreshold(settings.threshold)?settings.threshold:25):$('cloudThreshold').valueAsNumber;
+     if(!validThreshold(threshold))throw Error('Enter a density threshold from 5 to 95 percent.');
      options={threshold,detail:densityDetail[settings.index]};
    }else{
      const maxEdge=$('cloudMaxEdge').valueAsNumber;
@@ -6757,8 +6767,10 @@ async function cloudAction(key,i){
      options={maxEdge};
    }
    clearTimeout(noticeTimer);$('notice').hidden=true;
-   const {m,info}=await execute('Meshing point cloud…',density?'densityCloud':'meshCloud',source,null,options);
-   if(tab!=='Prepare'||fixed()!==source||preview)return;
+   // Keep the Surface preview intact until the full source cloud has been remeshed.
+   const {m,info}=await execute(density?'Building Density preview…':'Meshing point cloud…',density?'densityCloud':'meshCloud',source,null,options);
+   if(tab!=='Prepare'||fixed()!==source||cloudPreview!==previous)return;
+   if(density)densityChoices.set(source,{...settings,active:true,threshold:options.threshold});
    clearTools();preview=m;cloudPreview={info,source,mask:densityWire(m),view:density?1:2};refresh(false,true);return;
  }
  if(!cloudPreview||!preview)return;
