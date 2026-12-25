@@ -19,7 +19,7 @@ function transform(m,{R=[1,0,0,0,1,0,0,0,1],t=[0,0,0],flip=false}){
     }
   }
   if(flip) for(let i=0;i<f.length;i+=3){let a=f[i]; f[i]=f[i+1];f[i+1]=a}
-  return {p,f};
+  return m.quads&&!flip?{p,f,quads:m.quads.slice()}:{p,f};
 }
 function crop(m,{u,v,c,rect,inside}){
   const p=m.p, f=m.f,n=p.length/3, index=new Int32Array(n).fill(-1),dest=new Float32Array(p.length),F=new Uint32Array(f.length);
@@ -77,6 +77,8 @@ function work({op,a,b,opt}){
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
+    case 'meshCloud':return CloudMesh.run(a,opt);
+    case 'densityCloud':return Density.run(a,opt);
     case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
@@ -115,7 +117,7 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
    if(out.m&&e.data.a?.mat&&e.data.a.normals&&['denoise','smooth','reconstruct','relax','fillHoles'].includes(e.data.op))
      CadWorker.updateNormals(e.data.a,out.m);
    const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
-   for(const key of ['mat','patch','normals'])if(out.m?.[key])buffers.push(out.m[key].buffer);
+   for(const key of ['mat','patch','normals','quads'])if(out.m?.[key])buffers.push(out.m[key].buffer);
    for(const part of out.parts||[])for(const key of ['p','f','mat','patch','normals']){
      if(part[key])buffers.push(part[key].buffer);
    }

@@ -155,7 +155,7 @@ const CadObj=(()=>{
         }else{
           // The capper checks crossing edges and projects a simple loop into
           // its own oriented plane before ear clipping. Keep each corner normal.
-          const tris=Cap.triangulate(t.p,ids);
+          const tris=Cap.triangulate(t.p,ids,ids.length===4);
           const lookup=t.vn?new Map(ids.map((v,k)=>[v,vn[k]])):null;
           for(const id of tris){t.f.push(id);if(t.vn)t.vn.push(lookup.get(id))}
           for(let j=0;j<tris.length;j+=3)t.mat.push(mat);

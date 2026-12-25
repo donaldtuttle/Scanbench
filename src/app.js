@@ -52,7 +52,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();clearRepair();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();cloudPreview=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -64,6 +64,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
+ if(cloudPreview)return cloudAction('cloudDiscard');
  if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
@@ -76,6 +77,7 @@ function historyStep(back){
 }
 function scene(){
  if(tab==='CAD')return cadScene();
+ if(cloudPreview)return {items:[{mesh:cloudPreview.view?preview:fixed(),mask:cloudPreview.mask,moving:!!(doc.b&&which)}],wire:cloudPreview.view===2,markers:[]};
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
@@ -116,6 +118,7 @@ function updateStatus(){
  }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(cloudPreview)$('tip').textContent='Compare the original points with the mesh    ·    Drag to orbit';
  if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll or use + and − to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
@@ -131,6 +134,7 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(cloudPreview){$('panel').innerHTML=cloudReview();return}
  if(tab==='CAD'){
    $('panel').innerHTML=cadPanel();
    const item=$('panel').querySelector('.cadPart.active');
@@ -140,7 +144,8 @@ function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
  const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
- let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ const layer=doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):'';
+ let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${layer}</section>`;
  if(doc.cad){
    top+='<section><h3 class="cadLabel">'+cadEsc(doc.a.name)+'</h3>'+act('cadBack','Back to assembly','CAD','wide')+'</section>';
    if(!cadSafeTabs.includes(tab)){
@@ -163,12 +168,14 @@ function panel(){
    </section><section>
    ${preview?note('Preview only. Check the seam and the dimensions below. The teal side is new.','good')+act('commitMirror','Apply repair','check','primary wide')+act('stop','Discard preview','','wide'):
      act('preview','Preview repair','eye','primary wide')+act('flip','Reflect entire part','Mirror','wide')}
-   ${doc.demo&&!preview&&!undo.length?note('<b>Practice part</b> &nbsp; The break shifts the box center. Keep −X at 0 mm to restore both mounting ears.'):''}
+   ${doc.demo&&m.f.length&&!preview&&!undo.length?note('<b>Practice part</b> &nbsp; The break shifts the box center. Keep −X at 0 mm to restore both mounting ears.'):''}
    </section>`;
  }
  if(tab==='Prepare'){
+   if(!m.f.length)top=cloudControls(layer);
+   else if(m.quads)top+=densityExportCard(m);
    const crop=mode==='inside'||mode==='outside';
-   content=`<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
+   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
      <div class="row fill">${act('inside','Keep inside','','mini'+(mode==='inside'?' active':''))}${act('outside','Erase inside','','mini'+(mode==='outside'?' active':''))}</div>
      ${crop?act('stop','Cancel selection','close','mini'):''}
    </section><section><h3>Trim the scan bed</h3>
@@ -200,11 +207,11 @@ function panel(){
    </section>`;
  }
  if(tab==='Inspect'){
-    content=`<section><h3>Point to point</h3>
+    content=`${!m.f.length?cloudLink():''}<section><h3>Point to point</h3>
      ${mode!=='measure'?act('measure','Measure distance','pick','wide'):pts===2?note('<b>'+fmt(measured(),3)+' mm</b><br>'+add(points[1],points[0],-1).map((n,i)=>'Δ'+axes[i]+' '+fmt(n)).join(' &nbsp; '),'good')+pickButtons()+`<label class="label" for="known">Known length for scale calibration</label><div class="row">${field('known',+measured().toFixed(3))}${act('calibrate','Rescale')}</div>`:note('Select two visible surface points. '+pts+' of 2.')+pickButtons()}
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section>${sectionHTML()}<section><h3>Mesh checks</h3>
-      ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
+      ${!m.f.length?note('Mesh the point cloud in Prepare to check its triangles.'):act('audit','Check topology','','wide')}
       ${m.f.length?act('findHoles','Fill holes / Close mesh','Repair','wide'):''}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
@@ -246,7 +253,7 @@ function registrationHTML(){
   </section><section><h3>Combine geometry</h3>
    <div class="row end"><label for="voxel" class="label">Voxel size</label><div style="width:121px">${field('voxel',voxel,'mm',.05)}</div></div>
    ${act('merge','Merge as point cloud','','wide')}
-   <p>Averages points within each cell and discards triangles. Export PLY for meshing.</p>
+   <p>Averages points within each cell and discards triangles. Use Prepare to mesh the merged cloud.</p>
    ${act('join','Join triangle sets','','wide',!doc.a.f.length||!doc.b.f.length)}
    <p>Preserves separate surfaces and overlap. This operation does not create a solid union.</p>
   </section>`;
@@ -261,7 +268,12 @@ function guide(){
  <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes.</p>
  <p>Extract the ZIP first. Open the OBJ and MTL together, or open the OBJ and choose Load MTL. If Files dims the MTL, add .txt to a copy of its name and select that copy with Load MTL. Matching material names receive diffuse colors across all parts. Undo restores the previous colors.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a point cloud in OBJ or PLY, or a mesh in STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
+ <p>For points without faces, crop stray geometry and check the scale. In Prepare, choose Preview mesh. Compare Points and Wireframe for bridges across openings and thin walls. Discard and lower the maximum edge if needed. Apply mesh enables surface repair and STL export. Use Undo to recover the original points.</p>
+ <h3>Density preview</h3>
+ <p>Choose Density for points scattered around wires or through a volume. Start at Medium and 25%. The app smooths a 3D grid of point counts and wraps a surface at the chosen density. The threshold is relative to the mean density sampled at the input points. Higher values usually give thinner shapes. Changing detail also changes the smoothing distance.</p>
+ <p>Density estimates thickness. It can merge close parts, close gaps and create a second skin on sheet scans. Compare Points, Shaded and Quad wire. After Apply mesh, use Export → OBJ · Quads to save the grid faces before other edits. Use Surface for measured skins.</p>
+ <p>Background on surface nets &middot; S. Frisken Gibson, Mitsubishi Electric Research Laboratories, TR99-24. Independent Scanbench implementation with OpenAI Codex assistance.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
@@ -291,7 +303,7 @@ async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
  if(file.size>1024**3)throw Error('File exceeds 1 GiB. Crop the scan first.');
- if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
+ if(whichFile==='base'&&(!doc.demo||undo.length||redo.length||preview||doc.b)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
  if(whichFile==='base')return openGeometry(m,file.name);
@@ -340,22 +352,29 @@ function reviewSTL(data,name){
  $('modal').addEventListener('close',()=>{if(! $('modal').open)target.replaceChildren()},{once:true});
 }
 
+const exportStem=target=>target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
+async function saveQuads(m,target){
+ const {blob}=await execute('Encoding OBJ quads…','save',m,null,{type:'quads'});
+ downloadGeometry(blob,exportStem(target)+'-quads.obj');
+}
 function chooseExport(m,label){
  if(preview)throw Error('Apply or discard the preview before exporting.');
  if(tab==='Compare'&&mapResult&&mapResult.query!==m)throw Error('The map is showing a reference. Hide the map or switch direction before exporting.');
- const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
+ const target=label==='moving'?doc.other:doc.name,source=exportStem(target);
  dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
  ${m===fixed()&&(repair?.sites.length||repairResult?.held)?note('Some boundaries need a rescan. Export keeps them open. Use Repair → Find holes to review or save the list.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
  ${doc.cad?act('cadExport','Export all parts · OBJ + MTL','CAD','primary wide')+'<p>Individual geometry formats below use only the selected part.</p>':''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
- ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}
+ ${m.quads?act('download-quads','OBJ · Quads ('+count(m.quads.length/4)+')','save','primary wide'):''}
+ ${m.f.length?act('download-stl','STL  ·  Check before saving','save',m.quads?'wide':'primary wide'):''}
  ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
- ${act('download-obj','OBJ  ·  '+(m.f.length?'Mesh':'Vertices'),'save','wide')}
- ${!m.f.length?note('STL requires faces. Reconstruct the point cloud in a separate meshing tool first.'):''}`);
+ ${act('download-obj','OBJ  ·  '+(m.quads?'Triangles':m.f.length?'Mesh':'Vertices'),'save','wide')}
+ ${!m.f.length?note('STL requires faces. Choose Prepare → Preview mesh, then Apply mesh.'):''}`);
  $('dialogContent').querySelectorAll('[data-action^="download-"]').forEach(btn=>btn.onclick=guard(async()=>{
    const type=btn.dataset.action.split('-')[1];$('modal').close();
+   if(type==='quads')return saveQuads(m,target);
    const filename=source+'-scanbench.'+type;
    if(type==='stl'){
      const data=await execute('Checking the exported STL…','preflight',m);
@@ -397,6 +416,7 @@ async function doAction(id){
  }
  if(id==='preview'||id==='flip')offset=num('offset');
  const [key,token]=id.split('-'),i=+token,m=fixed(),b=m.box;
+ if(key.startsWith('cloud'))return cloudAction(key,i);
  switch(key){
   case 'demo':
    if((!doc.demo||undo.length)&&!confirm('Clear this session and load the practice bracket?'))return;
@@ -418,6 +438,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
+   if(cloudPreview)return cloudAction('cloudDiscard');
    if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }

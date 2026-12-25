@@ -68,6 +68,7 @@ function cadPanel(){
   ${a&&!step?`<div class="row end"><span class="cadLabel">${a.mtlName?cadEsc(a.mtlName):'Optional material colors'}</span>${act('cadMtl','Load MTL','open','mini')}</div>
    ${a.mtlName?'':'<p>If the MTL is dimmed, add .txt to a copy of its name and select the copy.</p>'}`:''}
   </section>${cadAssemblyPanel()}
+  ${a?'':densityExportCard(fixed())}
   ${step?`<section><h3>STEP tessellation</h3>
    ${ctl('Linear deflection','cadDeflection',cadDeflection,'mm',.005)}
    ${ctl('Angular deflection','cadAngle',cadAngle,'°',.25)}
@@ -83,7 +84,7 @@ function cadPanel(){
    <div class="row end small"><b>${count(total)} faces</b><span>${count(c.objects)} ${c.objects===1?'object':'objects'} · ${count(n)} input tris</span></div>`:''}
    ${r?.crossings?note(count(r.crossings)+' crossing triangle pairs in the assembly. Check fit and tessellation before using the output.','warn'):''}
    ${n?cadViewControls():''}
-   ${!n?note('Open a triangle mesh or STEP model to preview polygons.'):
+   ${!n?note('Mesh this point cloud in Prepare to preview polygons.')+cloudLink():
    n>(cadMode?250000:1000000)?note(cadMode?'Switch to Triangles or reduce the input to 250,000 triangles.':'Use coarser settings to stay below 1,000,000 triangles.','warn'):
    c?act('cadSave',r.crossings?'Save ZIP with crossings':'Save OBJ + MTL · ZIP','save','primary wide'):act('cadPreview','Preview polygon output','eye','primary wide')}
    ${a?'<p>Preview counts and ZIP include all parts, even when isolated.</p>':'<p>Preview the current '+(doc.b?'scan layer':'mesh')+' without changing its triangles.</p>'}

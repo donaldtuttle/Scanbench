@@ -19,16 +19,18 @@ Choose **Open** or drop a file onto the viewport. Scanbench interprets coordinat
 | Input | What to check |
 | --- | --- |
 | STL, OBJ or PLY mesh | Use a triangle mesh for hole repair and STL export. |
-| PLY or OBJ point cloud | Align and crop the points, then reconstruct a mesh in your scanning software before filling holes. |
+| PLY or OBJ point cloud | Crop away stray points. Choose [Surface or Density](point-cloud.md) in **Prepare**, preview the result and apply the mesh before repairing gaps. |
 | Revo Scan 3MF | Use a simple single-mesh archive in millimeters. For assemblies, transformed builds and slicer projects, export the part as STL or OBJ first. |
 
 In **Prepare**, crop away the table and loose fragments. The crop rectangle passes through the entire part. Rotate the view afterward to check for lost tabs or contact faces. **Keep largest surface** keeps the connected surface with the most triangles.
+
+Use **Surface** for samples on a part’s skin. If the points instead cluster around wires or fill a volume, try **Density** at **Medium** detail and **25%**. Choose **Preview mesh** and compare **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density). Density estimates the thickness of the material, so check that clearances remain open. To keep its original quads, choose **Apply mesh → Export → OBJ · Quads** in Prepare before editing.
 
 ## Match two passes
 
 If tracking slipped, export the clean portions as separate passes with some shared geometry. In **Register**, choose **Add moving scan**. Pick at least three widely spaced, noncollinear landmarks on **Fixed**, then pick the same landmarks in the same order on **Moving**. Choose **Fit pairs**, then **Refine in place**. Check for doubled edges around mounting holes from several views.
 
-**Join triangle sets** keeps both surfaces, including overlap. **Merge as point cloud** averages the samples in each voxel and discards the faces. Export the resulting points for meshing if you need a continuous surface.
+**Join triangle sets** keeps both surfaces, including overlap. **Merge as point cloud** averages the samples in each voxel and discards the faces. Choose **Prepare → Preview mesh** on the resulting cloud. Check thin walls because merging can average both sides into a single layer.
 
 ## Align and mirror
 
@@ -55,7 +57,7 @@ A cap spans the existing edges. If the gap wraps around a corner or follows a cu
 
 Choose **Denoise** to reduce noise and check **Motion** for displacement in millimeters. Choose **Subdivide** for an even fourfold increase in triangle count, or **Adaptive Remesh** to add triangles near bends. Switch **Before** and **After** in **Wireframe** to see the edge layout. **Discard preview** lets you compare another method against the same original. **Apply edit** adds one undo step.
 
-[See the defaults and bracket results](refine.md). Density changes alone cannot recover detail that was never scanned.
+[See the defaults and bracket results](refine.md). Increasing the triangle count alone cannot recover detail that was never scanned.
 
 ## Check the result
 

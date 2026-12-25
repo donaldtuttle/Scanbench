@@ -328,15 +328,24 @@ const Formats = (() => {
     }
     return new Blob([header,buf],{type:'application/octet-stream'});
   }
-  function writeObj({p,f}) {
+  function writeObj({p,f,quads},asQuads=false) {
+    if(asQuads&&(!quads?.length||quads.length%4||quads.length*3!==f.length*2))
+      throw Error('Apply a Density mesh to export its original quads.');
     const chunks=['# Units: mm\n'], lines=[];
     const flush=()=>{ chunks.push(lines.join('')); lines.length=0; };
     for (let i=0;i<p.length;i+=3) {
       lines.push('v '+p[i]+' '+p[i+1]+' '+p[i+2]+'\n');
       if (lines.length>=16384) flush();
     }
-    for (let i=0;i<f.length;i+=3) {
-      lines.push('f '+(f[i]+1)+' '+(f[i+1]+1)+' '+(f[i+2]+1)+'\n');
+    if(asQuads)lines.push('s 1\n');
+    for (let i=0;i<f.length;i+=asQuads?6:3) {
+      if(asQuads){
+        const j=i/6*4,a=quads[j],b=quads[j+1],c=quads[j+2],d=quads[j+3];
+        if(f[i]!==a||f[i+1]!==b||f[i+2]!==c||f[i+3]!==a||f[i+4]!==c||f[i+5]!==d||
+           a===b||a===c||a===d||b===c||b===d||c===d)
+          throw Error('The triangles no longer match the Density quads. Export the current mesh as triangles.');
+        lines.push('f '+(a+1)+' '+(b+1)+' '+(c+1)+' '+(d+1)+'\n');
+      }else lines.push('f '+(f[i]+1)+' '+(f[i+1]+1)+' '+(f[i+2]+1)+'\n');
       if (lines.length>=16384) flush();
     }
     flush();
@@ -347,6 +356,7 @@ const Formats = (() => {
     if (fmt==='stl') return writeStl(g);
     if (fmt==='ply') return writePly(g);
     if (fmt==='obj') return writeObj(g);
+    if (fmt==='quads') return writeObj(g,true);
     throw Error('Choose STL, PLY or OBJ.');
   }
   return {parse,exportFile};

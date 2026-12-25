@@ -11,7 +11,7 @@ const Cap = (() => {
     return v.map(t=>t/len);
   };
 
-  function project(p,ids){
+  function project(p,ids,importQuad){
     const n=ids.length, lo=[Infinity,Infinity,Infinity], hi=lo.map(v=>-v);
     if(new Set(ids).size!==n) throw Error('The rim passes through a vertex twice.');
     for(const i of ids){
@@ -34,15 +34,29 @@ const Cap = (() => {
     }
     const w=unit(sum), u=unit(cross(Math.abs(w[0])<.8?[1,0,0]:[0,1,0],w)), v=cross(w,u);
     const x=q.map(t=>dot(u,t)), y=q.map(t=>dot(v,t)), z=q.map(t=>dot(w,t));
-    if(Math.max(...z)-Math.min(...z)>.12) throw Error('The rim bends too far out of plane.');
+    if(Math.max(...z)-Math.min(...z)>.12){
+      // A measured OBJ quad can curve across its diagonal. Only allow this
+      // for a convex projection and a mild fold. Hole repair stays strict.
+      if(!importQuad||n!==4)throw Error('The rim bends too far out of plane.');
+      const normal=i=>{
+        const [a,b,c]=[i,(i+1)%4,(i+2)%4];
+        const ab=q[b].map((v,k)=>v-q[a][k]),ac=q[c].map((v,k)=>v-q[a][k]);
+        const face=unit(cross(ab,ac));
+        if(dot(face,w)<minCos)throw Error('Folded or nonconvex OBJ quad.');
+        return face;
+      };
+      const normals=[0,1,2,3].map(normal);
+      if(dot(normals[0],normals[2])<Math.SQRT1_2)throw Error('OBJ quad bends too far across its diagonal.');
+      return {x,y,z,split:true};
+    }
     return {x,y,z};
   }
 
-  function triangulate(p,ids){
+  function triangulate(p,ids,importQuad=false){
     const n=ids?.length;
     if(!p || p.length%3 || !Number.isInteger(n) || n<3) throw Error('A rim needs at least three vertices.');
     if(n>limit) throw Error('More than 1,024 rim vertices. Split or simplify this gap first.');
-    const {x,y,z}=project(p,ids);
+    const {x,y,z,split}=project(p,ids,importQuad);
     const turn=(a,b,c)=>(x[b]-x[a])*(y[c]-y[a])-(y[b]-y[a])*(x[c]-x[a]);
     const len2=(a,b)=>(x[b]-x[a])**2+(y[b]-y[a])**2+(z[b]-z[a])**2;
     const apart=(a,b)=>a>eps && b>eps || a< -eps && b< -eps;
@@ -70,6 +84,10 @@ const Cap = (() => {
       const ny=(z[b]-z[a])*(x[c]-x[a])-(x[b]-x[a])*(z[c]-z[a]);
       if(area**2<minCos**2*(area**2+nx**2+ny**2)) return 0;
       return area/(len2(a,b)+len2(b,c)+len2(c,a));
+    }
+    if(split){
+      if(!quality(0,1,2)||!quality(0,2,3))throw Error('Degenerate OBJ quad.');
+      return [ids[0],ids[1],ids[2],ids[0],ids[2],ids[3]];
     }
     const prev=Array.from(ids,(_,i)=>(i+n-1)%n), next=prev.map((_,i)=>(i+1)%n);
     function ear(b){

@@ -46,6 +46,18 @@ Open a pull request against `main` with the change and the checks you ran. Inclu
 
 The files in [versions](versions) preserve earlier builds. For a new version, archive a copy of the tested HTML under its new version number and add the milestone to the [changelog](CHANGELOG.md).
 
+## Point cloud tests
+
+The regular suite exercises both meshers. Run the [synthetic scanner comparison](docs/point-cloud.md) after building to check Surface coverage and openings against the reference bracket. The optional browser checks use Python Playwright with Chromium and WebKit installed. They open the standalone HTML offline, import OBJ and PLY and compare the rendered views at desktop and phone sizes. They also exercise apply, discard, undo, redo, OBJ export and reimport.
+
+```sh
+node tests/cloud-bracket.cjs
+python3 tests/cloud-browser.py
+python3 tests/cloud-browser.py --webkit
+```
+
+For a manual Density check, use a synthetic cloud around a closed ring. Choose **Prepare → Density → Medium**, keep **Threshold** at **25%** and select **Preview mesh**. Check for a clear center, one connected surface and zero open edges. **Apply mesh**, then choose **Export → OBJ · Quads** in Prepare. Verify four distinct indices on each face and two incident faces per edge. Reopen the OBJ and check the center and topology again.
+
 ## CAD tests
 
 The regular suite checks the STEP adapter with synthetic inputs. To run the real reader and the full canvas suite on macOS or Linux, use the repository root and Node.js 22+.

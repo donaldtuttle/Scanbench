@@ -14,6 +14,14 @@ The tests exposed a limitation of counting open edges. A cap can seal a bolt hol
 
 OpenAI Codex also assisted with the Refine controls, mesh operations and [bracket measurements](refine.md). Denoise exposes Scanbench’s existing constrained smoothing. The adaptive pass uses midpoint splits and limited planar edge flips. The references below give background on these families of methods.
 
+## Point cloud meshing
+
+OpenAI Codex assisted with both meshers, the preview controls, quad export and [synthetic scanner tests](../tests/cloud-bracket.cjs). Both methods run locally without additional third-party runtime dependencies.
+
+[Surface](../src/cloud-mesh.js) reuses Scanbench’s registration search tree and plane fitting math. M. Gopi, S. Krishnan and C. T. Silva (2000) describe related work in [Surface Reconstruction based on Lower Dimensional Localized Delaunay Triangulation](https://doi.org/10.1111/1467-8659.00439). Scanbench uses local tangent planes, weighted bisectors, a check for parallel layers and agreement between neighboring samples. The paper provides background. Scanbench implements its own rules and makes no claim to the paper’s guarantees.
+
+[Density](../src/density.js) draws on the surface nets approach described by S. Frisken Gibson in [Mitsubishi Electric Research Laboratories report TR99-24](https://merl.com/publications/TR99-24). Scanbench independently implements a smoothed point-density grid, averages threshold crossings to place vertices, then smooths their positions along the quad edges. Thickness depends on point distribution and user settings.
+
 ## Methods and references
 
 These works explain the techniques behind the tools and experiments. The links in the first column lead to Scanbench’s implementation or documentation.

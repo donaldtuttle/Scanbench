@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I6PXT1WuKmENnbcZbdLPWLKL16PXmn+SQ8j+8HHkU7M=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.0.2 • CAD and mesh repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NkhSUVJFRJYj5ta7YGYDIJV8zsgMwB4JRT2Y4d6njkU=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.1 • Point clouds, CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -193,7 +193,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0.2</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -553,15 +553,24 @@ const Formats = (() => {
     }
     return new Blob([header,buf],{type:'application/octet-stream'});
   }
-  function writeObj({p,f}) {
+  function writeObj({p,f,quads},asQuads=false) {
+    if(asQuads&&(!quads?.length||quads.length%4||quads.length*3!==f.length*2))
+      throw Error('Apply a Density mesh to export its original quads.');
     const chunks=['# Units: mm\n'], lines=[];
     const flush=()=>{ chunks.push(lines.join('')); lines.length=0; };
     for (let i=0;i<p.length;i+=3) {
       lines.push('v '+p[i]+' '+p[i+1]+' '+p[i+2]+'\n');
       if (lines.length>=16384) flush();
     }
-    for (let i=0;i<f.length;i+=3) {
-      lines.push('f '+(f[i]+1)+' '+(f[i+1]+1)+' '+(f[i+2]+1)+'\n');
+    if(asQuads)lines.push('s 1\n');
+    for (let i=0;i<f.length;i+=asQuads?6:3) {
+      if(asQuads){
+        const j=i/6*4,a=quads[j],b=quads[j+1],c=quads[j+2],d=quads[j+3];
+        if(f[i]!==a||f[i+1]!==b||f[i+2]!==c||f[i+3]!==a||f[i+4]!==c||f[i+5]!==d||
+           a===b||a===c||a===d||b===c||b===d||c===d)
+          throw Error('The triangles no longer match the Density quads. Export the current mesh as triangles.');
+        lines.push('f '+(a+1)+' '+(b+1)+' '+(c+1)+' '+(d+1)+'\n');
+      }else lines.push('f '+(f[i]+1)+' '+(f[i+1]+1)+' '+(f[i+2]+1)+'\n');
       if (lines.length>=16384) flush();
     }
     flush();
@@ -572,6 +581,7 @@ const Formats = (() => {
     if (fmt==='stl') return writeStl(g);
     if (fmt==='ply') return writePly(g);
     if (fmt==='obj') return writeObj(g);
+    if (fmt==='quads') return writeObj(g,true);
     throw Error('Choose STL, PLY or OBJ.');
   }
   return {parse,exportFile};
@@ -1098,7 +1108,7 @@ const Registration = (() => {
   }
 
   // Balanced kd tree over fixed vertices. Exact nearest neighbor on this sample.
-  function makeSearch(p) {
+  function makeSearch(p,collect=null) {
     const indices=new Uint32Array(p.length/3);
     for (let i=0;i<indices.length;i++) indices[i]=3*i;
     function swap(i,j) { const x=indices[i];indices[i]=indices[j];indices[j]=x; }
@@ -1150,7 +1160,10 @@ const Registration = (() => {
       } else {
         for (let i=n.lo;i<n.hi;i++) {
           const k=indices[i],a=p[k]-x,b=p[k+1]-y,c=p[k+2]-z,d=a*a+b*b+c*c;
-          if (d<=best) { best=d;id=k; }
+          if (d<=best) {
+            if(collect)best=collect(k/3,d);
+            else{best=d;id=k}
+          }
         }
       }
     }
@@ -1237,7 +1250,7 @@ const Registration = (() => {
     const {R,t,rms,count,fraction,iterations:used}=winner;
     return {R,t,rms,count,fraction,iterations:used};
   }
-  return {pairs,icp};
+  return {pairs,icp,makeSearch,eigen};
 })();
 
 // Mesh operations in model coordinates. No input buffers are mutated.
@@ -1608,10 +1621,11 @@ const Crossings = (() => {
     return Math.min(Math.max(t[12],t[13]),Math.max(t[14],t[15])) -
            Math.max(Math.min(t[12],t[13]),Math.min(t[14],t[15])) > 1e-9;
   }
-  function check({p,f},marked) {
+  function check({p,f},marked,markedFaces) {
     if(!p || !f || p.length%3 || f.length%3) throw Error('Expected indexed triangle geometry.');
     if(marked && marked.length!==p.length/3) throw Error('Expected one mark per vertex.');
     const n=f.length/3;
+    if(markedFaces && markedFaces.length!==n) throw Error('Expected one mark per face.');
     if(n<2) return {crossings:0,tests:0};
     const leaf=8, ArrayType=p instanceof Float32Array ? Float32Array : Float64Array;
     const ids=new Uint32Array(n), box=new ArrayType(n*6);
@@ -1689,6 +1703,7 @@ const Crossings = (() => {
           tests++;
           if(proper(3*a,3*b,3*c,3*u,3*v,3*w,p,t)){
             crossings++;
+            if(markedFaces)markedFaces[ids[i]]=markedFaces[ids[j]]=1;
             if(marked)marked[a]=marked[b]=marked[c]=marked[u]=marked[v]=marked[w]=1;
           }
         }
@@ -3290,7 +3305,7 @@ const Cap = (() => {
     return v.map(t=>t/len);
   };
 
-  function project(p,ids){
+  function project(p,ids,importQuad){
     const n=ids.length, lo=[Infinity,Infinity,Infinity], hi=lo.map(v=>-v);
     if(new Set(ids).size!==n) throw Error('The rim passes through a vertex twice.');
     for(const i of ids){
@@ -3313,15 +3328,29 @@ const Cap = (() => {
     }
     const w=unit(sum), u=unit(cross(Math.abs(w[0])<.8?[1,0,0]:[0,1,0],w)), v=cross(w,u);
     const x=q.map(t=>dot(u,t)), y=q.map(t=>dot(v,t)), z=q.map(t=>dot(w,t));
-    if(Math.max(...z)-Math.min(...z)>.12) throw Error('The rim bends too far out of plane.');
+    if(Math.max(...z)-Math.min(...z)>.12){
+      // A measured OBJ quad can curve across its diagonal. Only allow this
+      // for a convex projection and a mild fold. Hole repair stays strict.
+      if(!importQuad||n!==4)throw Error('The rim bends too far out of plane.');
+      const normal=i=>{
+        const [a,b,c]=[i,(i+1)%4,(i+2)%4];
+        const ab=q[b].map((v,k)=>v-q[a][k]),ac=q[c].map((v,k)=>v-q[a][k]);
+        const face=unit(cross(ab,ac));
+        if(dot(face,w)<minCos)throw Error('Folded or nonconvex OBJ quad.');
+        return face;
+      };
+      const normals=[0,1,2,3].map(normal);
+      if(dot(normals[0],normals[2])<Math.SQRT1_2)throw Error('OBJ quad bends too far across its diagonal.');
+      return {x,y,z,split:true};
+    }
     return {x,y,z};
   }
 
-  function triangulate(p,ids){
+  function triangulate(p,ids,importQuad=false){
     const n=ids?.length;
     if(!p || p.length%3 || !Number.isInteger(n) || n<3) throw Error('A rim needs at least three vertices.');
     if(n>limit) throw Error('More than 1,024 rim vertices. Split or simplify this gap first.');
-    const {x,y,z}=project(p,ids);
+    const {x,y,z,split}=project(p,ids,importQuad);
     const turn=(a,b,c)=>(x[b]-x[a])*(y[c]-y[a])-(y[b]-y[a])*(x[c]-x[a]);
     const len2=(a,b)=>(x[b]-x[a])**2+(y[b]-y[a])**2+(z[b]-z[a])**2;
     const apart=(a,b)=>a>eps && b>eps || a< -eps && b< -eps;
@@ -3349,6 +3378,10 @@ const Cap = (() => {
       const ny=(z[b]-z[a])*(x[c]-x[a])-(x[b]-x[a])*(z[c]-z[a]);
       if(area**2<minCos**2*(area**2+nx**2+ny**2)) return 0;
       return area/(len2(a,b)+len2(b,c)+len2(c,a));
+    }
+    if(split){
+      if(!quality(0,1,2)||!quality(0,2,3))throw Error('Degenerate OBJ quad.');
+      return [ids[0],ids[1],ids[2],ids[0],ids[2],ids[3]];
     }
     const prev=Array.from(ids,(_,i)=>(i+n-1)%n), next=prev.map((_,i)=>(i+1)%n);
     function ear(b){
@@ -4095,7 +4128,7 @@ const CadObj=(()=>{
         }else{
           // The capper checks crossing edges and projects a simple loop into
           // its own oriented plane before ear clipping. Keep each corner normal.
-          const tris=Cap.triangulate(t.p,ids);
+          const tris=Cap.triangulate(t.p,ids,ids.length===4);
           const lookup=t.vn?new Map(ids.map((v,k)=>[v,vn[k]])):null;
           for(const id of tris){t.f.push(id);if(t.vn)t.vn.push(lookup.get(id))}
           for(let j=0;j<tris.length;j+=3)t.mat.push(mat);
@@ -4449,6 +4482,484 @@ const CadWorker=(()=>{
   return {obj,step,output,updateNormals};
 })();
 
+// Unorganized scanner samples, not a height map. Each sample proposes faces
+// from a local tangent plane. See docs/credits.md for related prior work.
+const CloudMesh=(()=>{
+  'use strict';
+  const LIMIT=65536,K=24;
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const unit=v=>{const d=Math.hypot(...v);return d?v.map(x=>x/d):[0,0,0]};
+  const delta=(p,i,j)=>[p[3*j]-p[3*i],p[3*j+1]-p[3*i+1],p[3*j+2]-p[3*i+2]];
+  const byXYZ=p=>(a,b)=>p[a*3]-p[b*3]||p[a*3+1]-p[b*3+1]||p[a*3+2]-p[b*3+2];
+
+  // Bound the working set. Use a measured point near each occupied voxel's
+  // center, never an interpolated point between two sheets.
+  function sample(p){
+    const n=p.length/3,order=byXYZ(p);
+    let ids=[],voxel=0;
+    if(n<=LIMIT){
+      for(let i=0;i<n;i++)ids.push(i);
+    }else{
+      const {lo,size}=bounds({p}),span=Math.max(...size);
+      if(!span)throw Error('All the samples coincide.');
+      for(let res=32768;res>=1;res=Math.floor(res*.72)){
+        voxel=span/res;
+        const cells=new Map(),r=res+1;
+        function cell(i){
+          const x=(p[3*i]-lo[0])/voxel,y=(p[3*i+1]-lo[1])/voxel,z=(p[3*i+2]-lo[2])/voxel;
+          const a=Math.floor(x),b=Math.floor(y),c=Math.floor(z);
+          const key=(a*r+b)*r+c,dist=(x-a-.5)**2+(y-b-.5)**2+(z-c-.5)**2;
+          const prev=cells.get(key);
+          if(!prev||dist<prev.dist||dist===prev.dist&&order(i,prev.i)<0)cells.set(key,{i,dist});
+        }
+        for(let i=0;i<n&&cells.size<=LIMIT;i++)cell(i);
+        if(cells.size<=LIMIT){ids=Array.from(cells.values(),v=>v.i);break}
+      }
+    }
+    ids.sort(order);
+    let len=0;
+    for(const id of ids)if(!len||order(id,ids[len-1]))ids[len++]=id;
+    if(len<3)throw Error('At least three distinct points are needed.');
+    const out=new p.constructor(3*len);
+    for(let i=0;i<len;i++)for(let k=0;k<3;k++)out[3*i+k]=p[3*ids[i]+k];
+    return {points:out,voxel};
+  }
+
+  function neighbors(p){
+    const n=p.length/3,k=Math.min(K,n-1),ids=new Uint32Array(k*n);
+    const dist=new Float64Array(k),local=new Float64Array(n);
+    let row,first,used;
+    // The same kd tree as ICP. The farthest of k retained points bounds
+    // the next search branch. Resolve equal distances by sorted position.
+    const query=Registration.makeSearch(p,(id,d)=>{
+      if(id!==row){
+        let t=used;
+        while(t&&(dist[t-1]>d||dist[t-1]===d&&ids[first+t-1]>id)){
+          if(t<k){dist[t]=dist[t-1];ids[first+t]=ids[first+t-1]}
+          t--;
+        }
+        if(t<k){ids[first+t]=id;dist[t]=d;if(used<k)used++}
+      }
+      return used<k?Infinity:dist[k-1];
+    });
+    for(row=0;row<n;row++){
+      first=row*k;used=0;
+      query(p[3*row],p[3*row+1],p[3*row+2],Infinity);
+      local[row]=Math.sqrt(dist[Math.min(3,k-1)]);
+    }
+    const spacing=local.slice().sort()[n>>1];
+    return {ids,k,spacing,local};
+  }
+
+  // Centering the full neighborhood reduces the bias at a thin rim,
+  // where the query lies to one side of both the edge and the midplane.
+  function centered(offsets){
+    const sum=[0,0,0],n=offsets.length+1;
+    for(const d of offsets)for(let k=0;k<3;k++)sum[k]+=d[k];
+    const cov=Array(9);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      let value=-sum[i]*sum[j]/n;
+      for(const d of offsets)value+=d[i]*d[j];
+      cov[3*i+j]=value;
+    }
+    return Registration.eigen(cov,3)[2].axis;
+  }
+
+  // A plane cutting across the rim of a thin sheet can outvote either
+  // face. Test for two tight parallel bands in the larger neighborhood.
+  // Fit both bands with a common normal after removing their own centroids.
+  function layers(offsets,axis,scale,refine=false){
+    let far=0,low=0,high=0;
+    for(const d of offsets){
+      const h=dot(axis,d);
+      low=Math.min(low,h);high=Math.max(high,h);
+      if(Math.abs(h)>Math.abs(far))far=h;
+    }
+    if(Math.abs(far)<.09*scale||Math.abs(far)>2*scale)return;
+    const mid=(low+high)/2;
+    const sums=[[0,0,0],[0,0,0]],counts=[1,0];
+
+    for(let i=0;i<offsets.length;i++){
+      const d=offsets[i],t=dot(axis,d)/far;
+      if(!refine&&(t<-.46||t>.45&&t<.55))return;
+      const side=refine?Number((t*far-mid)*mid>0):Number(t>.5);
+      counts[side]++;
+      for(let k=0;k<3;k++)sums[side][k]+=d[k];
+    }
+    if(Math.min(...counts)<4)return;
+    const [left,right]=sums.map((v,i)=>v.map(x=>x/counts[i]));
+    let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0;
+    for(let i=0;i<offsets.length;i++){
+      const [x,y,z]=offsets[i];
+      xx+=x*x;xy+=x*y;xz+=x*z;yy+=y*y;yz+=y*z;zz+=z*z;
+    }
+    for(const [j,[x,y,z]] of [left,right].entries()){
+      const w=counts[j];
+      xx-=x*x*w;xy-=x*y*w;xz-=x*z*w;yy-=y*y*w;yz-=y*z*w;zz-=z*z*w;
+    }
+    const [,b,c]=Registration.eigen([xx,xy,xz,xy,yy,yz,xz,yz,zz],3);
+    if(b.value<scale*scale)return;
+    const normal=c.axis,h0=dot(normal,left),h1=dot(normal,right),gap=Math.abs(h1-h0);
+
+    if(gap<.09*scale||gap>1.8*scale)return;
+    if(c.value>(offsets.length+1)*Math.min(.026*scale,.17*gap)**2)
+      return refine?layers(offsets,normal,scale):undefined;
+    return {normal,flat:true,gap,slab:gap*.5,center:h0};
+  }
+
+  // Fit the plane around the query, looking for an especially strong
+  // coplanar subset when another wall contributes to the neighborhood.
+  function tangent(offsets,scale){
+    const v=offsets.slice(0,16);
+    let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0;
+    for(const [x,y,z] of v){
+      const w=1/(scale*scale+x*x+y*y+z*z);
+      xx+=x*x*w;xy+=x*y*w;xz+=x*z*w;yy+=y*y*w;yz+=y*z*w;zz+=z*z*w;
+    }
+    const [a,b,c]=Registration.eigen([xx,xy,xz,xy,yy,yz,xz,yz,zz],3);
+    if(!(b.value>a.value*1e-5))return null;
+    let normal=c.axis,flat=c.value<=b.value*.012;
+    if(v.length>=6&&c.value>b.value*.00005){
+      let best=0,layer=c.value<b.value*.11?layers(offsets,centered(offsets),scale,true):null;
+      if(layer)return layer;
+      const tol=scale*.075;
+      for(let i=0;i<Math.min(9,v.length);i++)for(let j=0;j<i;j++){
+        const candidate=unit(cross(v[i],v[j]));
+        if(!dot(candidate,candidate))continue;
+        let score=0;
+        for(const d of v)score+=Math.max(0,1-Math.abs(dot(candidate,d))/tol);
+        if(!layer&&score>=2.8)layer=layers(offsets,candidate,scale);
+        if(score>best){best=score;normal=candidate}
+      }
+      if(layer)return layer;
+      if(flat)return {normal:c.axis,flat};
+      if(best>=Math.max(5,v.length*.42))flat=true;
+      else if(c.value>b.value*.65)return null;
+      else normal=c.axis;
+    }
+    return {normal,flat};
+  }
+
+  // In the local tangent plane, clip a perpendicular bisector against all
+  // the other sites. Each finite upper endpoint proposes one incident
+  // triangle. Use full 3-D squared distances on the right side, so points
+  // on a different surface don't collapse onto this one. A tiny stable
+  // weight breaks ties on exactly circular samples such as square grids.
+  function propose(p,nn,maxEdge){
+    const {ids,k,local,spacing}=nn,n=p.length/3;
+    const votes=new Map(),planes=new Array(n);
+    const weight=new Float64Array(n);
+    for(let i=0;i<n;i++){
+      let t=Math.imul(i+1,0x9e3779b1);
+      t=Math.imul(t^(t>>>16),0x85ebca6b);
+      weight[i]=(t>>>0)/4294967296*1e-7*Math.min(spacing,local[i])**2;
+    }
+    const x=new Float64Array(k),y=new Float64Array(k),rhs=new Float64Array(k),sites=new Uint32Array(k);
+    for(let i=0;i<n;i++){
+      const offsets=[];
+      for(let q=0;q<k;q++){
+        const d=delta(p,i,ids[i*k+q]);
+        if(dot(d,d)>(local[i]*2.6)**2)break;
+        offsets.push(d);
+      }
+      const plane=tangent(offsets,local[i]);
+      if(!plane)continue;
+      planes[i]=plane;
+      const normal=plane.normal;
+      const u=unit(cross(normal,Math.abs(normal[0])<.8?[1,0,0]:[0,1,0])),v=cross(normal,u);
+      const limit=plane.flat ? .22 : .76;
+      let count=0;
+      for(let q=0;q<offsets.length;q++){
+        const d=offsets[q],d2=dot(d,d),j=ids[i*k+q];
+        const height=dot(normal,d);
+        if(Math.abs(height)>limit*Math.sqrt(d2)||plane.slab&&Math.abs(height-plane.center)>plane.slab)continue;
+        sites[count]=j;x[count]=dot(u,d);y[count]=dot(v,d);
+        rhs[count++]=(d2+weight[i]-weight[j])/2;
+      }
+      for(let j=0;j<count;j++){
+        const X=x[j],Y=y[j],den=X*X+Y*Y;
+        if(!(den>0))continue;
+        let hi=Infinity,lo=-Infinity,last=-1;
+        for(let q=0;q<count;q++){
+          if(q===j)continue;
+          const side=X*y[q]-Y*x[q],rem=den*rhs[q]-rhs[j]*(X*x[q]+Y*y[q]);
+          if(side>0){
+            const t=rem/side;
+            if(t<hi){hi=t;last=q}
+          }else if(side<0)lo=Math.max(lo,rem/side);
+          else if(rem<0){last=-1;break}
+          if(lo>=hi)break;
+        }
+        if(last<0||lo>=hi||(rhs[j]**2+hi**2)>den*(maxEdge*.64)**2)continue;
+        const m=sites[j],s=sites[last];
+        const a=Math.min(i,m,s),c=Math.max(i,m,s),b=i+m+s-a-c;
+        const key=(a*n+b)*n+c;
+        votes.set(key,(votes.get(key)||0)+1);
+      }
+    }
+    function misses({slab,normal,center},u,v,s,t){
+      return slab&&(Math.abs(s*dot(normal,u)-center)>slab||Math.abs(t*dot(normal,v)-center)>slab);
+    }
+    const faces=[];
+    for(const [key,support] of votes){
+      if(support<2)continue;
+      const c=key%n,b=Math.floor(key/n)%n,a=Math.floor(key/n/n);
+      if(!planes[a]||!planes[b]||!planes[c])continue;
+      const ab=delta(p,a,b),ac=delta(p,a,c),bc=delta(p,b,c);
+      const d=Math.max(dot(ab,ab),dot(ac,ac),dot(bc,bc));
+      if(d>maxEdge**2*(1+1e-12))continue;
+      // Even a single vertex with a reliable two-layer fit can veto a bridge.
+      if(misses(planes[a],ab,ac,1,1)||misses(planes[b],ab,bc,-1,1)||misses(planes[c],ac,bc,-1,-1))continue;
+      const normal=cross(ab,ac),area=Math.sqrt(dot(normal,normal));
+      if(!(area>.035*d))continue;
+      const fit=Math.min(...[a,b,c].map(i=>Math.abs(dot(planes[i].normal,normal))/area));
+      if(fit<.38)continue;
+      faces.push({a,b,c,score:support+.3*fit+.5*area/d});
+    }
+    return faces.sort((a,b)=>b.score-a.score);
+  }
+
+  // Strongest local agreement first. Avoid triangles folded back onto
+  // an occupied side, and never admit a third face to the same edge.
+  function assemble(p,faces,screen=true){
+    const n=p.length/3,edge=new Map(),f=[],mate=new Int32Array(3*faces.length).fill(-1);
+    const next=i=>i%3===2?i-2:i+1;
+    const key=(a,b)=>Math.min(a,b)*n+Math.max(a,b);
+    const compatible=(i,a,b,c)=>{
+      if(i===undefined)return true;
+      if(mate[i]>=0)return false;
+      const ab=delta(p,a,b),u=cross(ab,delta(p,a,c)),v=cross(ab,delta(p,a,f[next(next(i))]));
+      return dot(u,v)<=.10*Math.sqrt(dot(u,u)*dot(v,v));
+    };
+    for(const {a,b,c} of faces){
+      const i=edge.get(key(a,b)),j=edge.get(key(b,c)),k=edge.get(key(c,a));
+      if(!compatible(i,a,b,c)||!compatible(j,b,c,a)||!compatible(k,c,a,b))continue;
+      const start=f.length;
+      f.push(a,b,c);
+      for(let t=start;t<start+3;t++){
+        const id=key(f[t],f[next(t)]),other=edge.get(id);
+        if(other===undefined)edge.set(id,t);
+        else{mate[t]=other;mate[other]=t}
+      }
+    }
+    if(!f.length)throw Error('No supported triangles. Check spacing, increase the edge limit or try a denser scan.');
+
+    // Propagate winding across each edge-connected patch. Use positive
+    // signed volume on closed shells. Open patches have no intrinsic outside.
+    const flip=new Int8Array(f.length/3),queue=new Uint32Array(f.length/3);
+    for(let start=0;start<flip.length;start++)if(!flip[start]){
+      const origin=f[start*3];
+      let end=1,volume=0;
+      queue[0]=start;flip[start]=1;
+      for(let j=0;j<end;j++){
+        const t=queue[j],i=t*3;
+        const a=delta(p,origin,f[i]),b=delta(p,origin,f[i+1]),c=delta(p,origin,f[i+2]);
+        volume+=flip[t]*dot(a,cross(b,c));
+        for(let u=i;u<i+3;u++){
+          const v=mate[u];
+          if(v<0)continue;
+          const r=Math.floor(v/3);
+          if(flip[r])continue;
+          flip[r]=(f[u]===f[v]?-1:1)*flip[t];queue[end++]=r;
+        }
+      }
+      if(volume<0)for(let j=0;j<end;j++)flip[queue[j]]*=-1;
+    }
+    // Compact only vertices that have triangle support. Separate fans
+    // that touch only at one point, rather than welding two surfaces.
+    const indices=new Uint32Array(f.length),visited=new Uint8Array(f.length),used=new Uint8Array(n),positions=[];
+    let unique=0;
+    for(let i=0;i<f.length;i++)if(!visited[i]){
+      const v=f[i],id=positions.length/3;
+      if(!used[v]){used[v]=1;unique++}
+      positions.push(p[v*3],p[v*3+1],p[v*3+2]);
+      queue[0]=i;visited[i]=1;
+      let end=1;
+      for(let j=0;j<end;j++){
+        const t=queue[j];
+        indices[t]=id;
+        for(const e of [t,next(next(t))]){
+          let u=mate[e];
+          if(u<0)continue;
+          if(f[u]!==v)u=next(u);
+          if(!visited[u]){visited[u]=1;queue[end++]=u}
+        }
+      }
+    }
+    for(let i=0;i<flip.length;i++)if(flip[i]<0){
+      const t=3*i+1,h=indices[t];indices[t]=indices[t+1];indices[t+1]=h;
+    }
+    const m={p:new p.constructor(positions),f:indices};
+    // Leave a gap where candidates disagree. Rebuild edge adjacency after
+    // removing both participants in each detected interior crossing.
+    if(screen){
+      const bad=new Uint8Array(f.length/3);
+      if(Crossings.check(m,null,bad).crossings){
+        const kept=[];
+        for(let t=0;t<f.length;t+=3)if(!bad[t/3])kept.push({a:f[t],b:f[t+1],c:f[t+2]});
+        return {...assemble(p,kept,false),omitted:bad.length-kept.length};
+      }
+    }
+    return {m,used:unique};
+  }
+
+  function run(input,{maxEdge=0}={}){
+    if(!input?.p||input.p.length%3||input.p.length<9||input.f?.length)
+      throw Error('Open a point cloud with at least three points and no faces.');
+    if(!Number.isFinite(maxEdge)||maxEdge<0)throw Error('Use 0 for automatic spacing or a positive edge length.');
+    for(const v of input.p)if(!Number.isFinite(v))throw Error('Invalid point coordinates.');
+    const {points:p,voxel}=sample(input.p),nn=neighbors(p);
+    const limit=maxEdge||1.95*nn.spacing;
+    const faces=propose(p,nn,limit);
+    const {m,used,omitted=0}=assemble(p,faces);
+    m.box=bounds(m);
+    return {m,info:{input:input.p.length/3,samples:p.length/3,used,voxel,omitted,
+      spacing:nn.spacing,maxEdge:limit,now:Quality.audit(m)}};
+  }
+  return {run};
+})();
+
+// Density is an inferred envelope, not a measurement of the original skin.
+// Background on surface nets: S. Frisken Gibson, https://merl.com/publications/TR99-24
+// This version uses mean edge crossings and a short relaxation on the quad graph.
+const Density=(()=>{
+  'use strict';
+  function field(p,res){
+    const {lo,size}=bounds({p}),span=Math.max(...size);
+    if(!(span>0))throw Error('The points coincide.');
+    const step=span/res,sigma=1.65,pad=8;
+    const origin=lo.map(v=>v-step*pad);
+    const dims=size.map(d=>Math.ceil(d/step)+2*pad+1);
+    const [nx,ny,nz]=dims,inc=[1,nx,nx*ny],length=nx*ny*nz;
+    let v=new Float32Array(length),tmp=new Float32Array(length);
+    // Trilinear splats include every sample, even ones that share a grid cell.
+    for(let i=0;i<p.length;i+=3){
+      const x=(p[i]-origin[0])/step,y=(p[i+1]-origin[1])/step,z=(p[i+2]-origin[2])/step;
+      const a=Math.floor(x),b=Math.floor(y),c=Math.floor(z);
+      const u=x-a,w=y-b,t=z-c,j=a+b*nx+c*inc[2];
+      for(let k=0;k<2;k++)for(let l=0;l<2;l++){
+        const h=(k?t:1-t)*(l?w:1-w),idx=j+k*inc[2]+l*nx;
+        v[idx]+=(1-u)*h;v[idx+1]+=u*h;
+      }
+    }
+    const input=v.slice(),kernel=Array.from({length:6},(_,k)=>Math.exp(-.5*(k/sigma)**2));
+    // Each pass spreads into a previously padded axis. Padding exceeds the
+    // kernel radius so neither array wrap nor forced boundary caps are needed.
+    for(const stride of inc){
+      tmp.fill(0);
+      for(let i=0;i<length;i++){
+        const value=v[i];if(!value)continue;
+        tmp[i]+=value;
+        for(let k=1;k<kernel.length;k++){
+          const d=k*stride,r=value*kernel[k];tmp[i-d]+=r;tmp[i+d]+=r;
+        }
+      }
+      [v,tmp]=[tmp,v];
+    }
+    let total=0;
+    for(let i=0;i<length;i++)total+=input[i]*v[i];
+    return {origin,step,sigma,dims,inc,v,mean:3*total/p.length};
+  }
+
+  // An alternating sign pattern on a grid face would connect four quads
+  // to the same edge. For near-threshold ties, move the least certain
+  // grid value to the other side. Report changes and audit the final mesh.
+  function resolve({v,inc},level){
+    let edits=0;
+    for(let pass=0;pass<3;pass++){
+      const start=edits;
+      for(let i=0;i<v.length;i++){
+        const sign=v[i]>level;
+        // Density has a zero border at least two cells wide on all sides.
+        if(!sign&&v[i]===0)continue;
+        for(let axis=0;axis<3;axis++){
+          const a=i+inc[axis],b=i+inc[(axis+1)%3],c=a+inc[(axis+1)%3];
+          if((v[a]>level)===sign||(v[b]>level)===sign||(v[c]>level)!==sign)continue;
+          let j=i;
+          for(const k of [a,b,c])if(Math.abs(v[k]-level)<Math.abs(v[j]-level))j=k;
+          if(Math.abs(v[j]-level)>.2*level)continue;
+          v[j]=v[j]>level?level*.999:level*1.001;
+          edits++;break;
+        }
+      }
+      if(start===edits)break;
+    }
+    return edits;
+  }
+
+  function net({origin,step,dims,inc,v},level){
+    const [nx,ny,nz]=dims,ids=new Int32Array(v.length).fill(-1);
+    const offsets=Array.from({length:8},(_,t)=>(t&1)+((t>>1)&1)*nx+(t>>2)*nx*ny);
+    const positions=[],quads=[],d=new Float64Array(8);
+    // Two disjoint sheets can share just the cell's vertex even when every
+    // edge has exactly two faces. These opposite-corner cases need a new grid.
+    const pinch=new Set([129,66,36,24,126,189,219,231]);
+    for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
+      const q=x+nx*(y+ny*z);
+      let mask=0;
+      for(let t=0;t<8;t++){
+        d[t]=v[q+offsets[t]]-level;
+        if(d[t]>0)mask|=1<<t;
+      }
+      if(!mask||mask===255)continue;
+      if(pinch.has(mask))throw Error('Two surfaces meet at a single grid point. Change detail or threshold and preview again.');
+      if(positions.length>=3*165000)throw Error('Too many surface cells. Crop the cloud or lower detail.');
+      const id=ids[q]=positions.length/3;
+      let a=0,b=0,c=0,count=0;
+      for(let axis=0;axis<3;axis++){
+        const bit=1<<axis;
+        for(let t=0;t<8;t++)if(!(t&bit)&&(d[t]>0)!==(d[t+bit]>0)){
+          const u=d[t]/(d[t]-d[t+bit]);
+          a+=axis===0?u:t&1;b+=axis===1?u:(t>>1)&1;c+=axis===2?u:t>>2;count++;
+        }
+        if((d[0]>0)===(d[bit]>0))continue;
+        const r=inc[(axis+1)%3],s=inc[(axis+2)%3];
+        const j=ids[q-r],k=ids[q-r-s],l=ids[q-s];
+        if(j<0||k<0||l<0)throw Error('The density surface touches the grid edge.');
+        if(d[0]>0)quads.push(id,j,k,l);else quads.push(id,l,k,j);
+      }
+      positions.push(x+a/count,y+b/count,z+c/count);
+    }
+    if(!quads.length)throw Error('No density surface found. Lower the threshold or change detail.');
+    const p=new Float64Array(positions),sum=new Float64Array(p.length),degree=new Uint16Array(p.length/3);
+    // Relax along the four grid edges only. Avoid a directional bias from
+    // the triangle diagonals. Apply a small reverse pass to limit shrinkage.
+    for(const factor of [.5,-.46,.5,-.46,.35]){
+      sum.fill(0);degree.fill(0);
+      for(let t=0;t<quads.length;t++){
+        const i=quads[t],j=quads[t%4===3?t-3:t+1];
+        degree[i]++;degree[j]++;
+        for(let k=0;k<3;k++){sum[3*i+k]+=p[3*j+k];sum[3*j+k]+=p[3*i+k]}
+      }
+      for(let i=0;i<p.length;i++)p[i]+=factor*(sum[i]/degree[Math.floor(i/3)]-p[i]);
+    }
+    for(let i=0;i<p.length;i++)p[i]=origin[i%3]+step*p[i];
+    const f=new Uint32Array(6*quads.length/4),q=new Uint32Array(quads.length);
+    const dist=(a,b)=>(p[3*a]-p[3*b])**2+(p[3*a+1]-p[3*b+1])**2+(p[3*a+2]-p[3*b+2])**2;
+    for(let t=0;t<quads.length;t+=4){
+      const a=quads[t],b=quads[t+1],c=quads[t+2],d=quads[t+3];
+      // Rotate, preserving winding, so the shorter diagonal is always 1–3.
+      // The two display triangles and the OBJ face share exactly four IDs.
+      q.set(dist(a,c)<=dist(b,d)?[a,b,c,d]:[d,a,b,c],t);
+      f.set([q[t],q[t+1],q[t+2],q[t],q[t+2],q[t+3]],t*1.5);
+    }
+    return {p,f,quads:q};
+  }
+
+  function run(input,{detail=112,threshold=25}={}){
+    if(!input?.p||input.p.length%3||input.p.length<9||input.f?.length)throw Error('Open a point cloud first.');
+    if(![80,112,144].includes(detail)||!Number.isFinite(threshold)||threshold<5||threshold>95)
+      throw Error('Use a density threshold from 5 to 95 percent.');
+    const grid=field(input.p,detail),level=grid.mean*threshold/100;
+    const edits=resolve(grid,level),m=net(grid,level);
+    m.box=bounds(m);
+    const now=Quality.audit(m);
+    return {m,info:{density:true,edits,input:input.p.length/3,threshold,detail,step:grid.step,blur:grid.step*grid.sigma,now}};
+  }
+  return {run};
+})();
+
 "use strict";
 function bounds(m) {
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -4470,7 +4981,7 @@ function transform(m,{R=[1,0,0,0,1,0,0,0,1],t=[0,0,0],flip=false}){
     }
   }
   if(flip) for(let i=0;i<f.length;i+=3){let a=f[i]; f[i]=f[i+1];f[i+1]=a}
-  return {p,f};
+  return m.quads&&!flip?{p,f,quads:m.quads.slice()}:{p,f};
 }
 function crop(m,{u,v,c,rect,inside}){
   const p=m.p, f=m.f,n=p.length/3, index=new Int32Array(n).fill(-1),dest=new Float32Array(p.length),F=new Uint32Array(f.length);
@@ -4528,6 +5039,8 @@ function work({op,a,b,opt}){
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
+    case 'meshCloud':return CloudMesh.run(a,opt);
+    case 'densityCloud':return Density.run(a,opt);
     case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
@@ -4566,7 +5079,7 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
    if(out.m&&e.data.a?.mat&&e.data.a.normals&&['denoise','smooth','reconstruct','relax','fillHoles'].includes(e.data.op))
      CadWorker.updateNormals(e.data.a,out.m);
    const buffers=out.m?[out.m.p.buffer,out.m.f.buffer]:[];
-   for(const key of ['mat','patch','normals'])if(out.m?.[key])buffers.push(out.m[key].buffer);
+   for(const key of ['mat','patch','normals','quads'])if(out.m?.[key])buffers.push(out.m[key].buffer);
    for(const part of out.parts||[])for(const key of ['p','f','mat','patch','normals']){
      if(part[key])buffers.push(part[key].buffer);
    }
@@ -4603,7 +5116,7 @@ function transform(m,{R=[1,0,0,0,1,0,0,0,1],t=[0,0,0],flip=false}){
     }
   }
   if(flip) for(let i=0;i<f.length;i+=3){let a=f[i]; f[i]=f[i+1];f[i+1]=a}
-  return {p,f};
+  return m.quads&&!flip?{p,f,quads:m.quads.slice()}:{p,f};
 }
 
 // A machined test coupon, symmetric at X=0. This is synthetic geometry in mm.
@@ -4800,6 +5313,19 @@ function repairDemo() {
     [29.14,7.83],[29.29,6.18],[29.87,4.52],[31.23,3.61],[32.81,2.97],[34.23,4.01]
   ]);
   return {p:new Float32Array(p),f:new Uint32Array(f)};
+}
+
+// Curved sheet sampled in millimeters. The missing circle is intentional.
+// No faces, precomputed normals or boundary labels enter the mesher.
+function cloudDemo(){
+ const xyz=[];
+ for(let y=-17;y<=17;y++)for(let x=-30;x<=30;x++){
+   if(x*x+y*y<=7*7)continue;
+   xyz.push(x,y,7*Math.cos(x/16));
+ }
+ const m={p:new Float32Array(xyz),f:new Uint32Array()};
+ m.box=bounds(m);
+ return m;
 }
 
 "use strict";
@@ -5221,7 +5747,7 @@ function refPreview(m,d){
 }
 function refHTML(){
  const m=fixed();
- if(!m.f.length)return '<section>'+note('Surface tools need triangles. Open a meshed OBJ, STL, PLY or simple 3MF. Keep the original point cloud for comparison.')+'</section>';
+ if(!m.f.length)return '<section>'+note('Mesh the point cloud in Prepare to use surface tools.')+cloudLink()+'</section>';
  if(proposal)return refPreview(m,proposal.info);
  const pick=refTool>0&&refTool<4;
  let settings='';
@@ -5568,7 +6094,7 @@ function repairTip(){
 }
 function repairHTML(){
  const demo=act('wallDemo','Try missing walls','Repair','wide')+act('holeDemo','Try the two-hole example','Repair','wide');
- if(!fixed().f.length)return `<section>${note('Point clouds have no triangle edges. Open a meshed STL, PLY, OBJ or supported 3MF to fill gaps.','warn')}${demo}</section>`;
+ if(!fixed().f.length)return `<section>${note('Mesh the point cloud in Prepare to check and fill openings.')}${cloudLink()}${demo}</section>`;
  if(repairResult){
    const {before,after,filled,added,held}=repairResult;
    const clean=!after.boundary&&!after.degenerate&&!after.nonmanifold&&!after.inconsistent&&!after.crossings&&after.components===1;
@@ -5887,6 +6413,7 @@ function cadPanel(){
   ${a&&!step?`<div class="row end"><span class="cadLabel">${a.mtlName?cadEsc(a.mtlName):'Optional material colors'}</span>${act('cadMtl','Load MTL','open','mini')}</div>
    ${a.mtlName?'':'<p>If the MTL is dimmed, add .txt to a copy of its name and select the copy.</p>'}`:''}
   </section>${cadAssemblyPanel()}
+  ${a?'':densityExportCard(fixed())}
   ${step?`<section><h3>STEP tessellation</h3>
    ${ctl('Linear deflection','cadDeflection',cadDeflection,'mm',.005)}
    ${ctl('Angular deflection','cadAngle',cadAngle,'°',.25)}
@@ -5902,7 +6429,7 @@ function cadPanel(){
    <div class="row end small"><b>${count(total)} faces</b><span>${count(c.objects)} ${c.objects===1?'object':'objects'} · ${count(n)} input tris</span></div>`:''}
    ${r?.crossings?note(count(r.crossings)+' crossing triangle pairs in the assembly. Check fit and tessellation before using the output.','warn'):''}
    ${n?cadViewControls():''}
-   ${!n?note('Open a triangle mesh or STEP model to preview polygons.'):
+   ${!n?note('Mesh this point cloud in Prepare to preview polygons.')+cloudLink():
    n>(cadMode?250000:1000000)?note(cadMode?'Switch to Triangles or reduce the input to 250,000 triangles.':'Use coarser settings to stay below 1,000,000 triangles.','warn'):
    c?act('cadSave',r.crossings?'Save ZIP with crossings':'Save OBJ + MTL · ZIP','save','primary wide'):act('cadPreview','Preview polygon output','eye','primary wide')}
    ${a?'<p>Preview counts and ZIP include all parts, even when isolated.</p>':'<p>Preview the current '+(doc.b?'scan layer':'mesh')+' without changing its triangles.</p>'}
@@ -6114,6 +6641,136 @@ async function cadAction(key,i){
  refresh();
 }
 
+// Keep the input available at the same camera pose until Apply.
+let cloudPreview=null;
+const cloudLimits=new WeakMap();
+function cloudLink(){
+ return act('cloudPrepare','Mesh point cloud','Prepare','wide');
+}
+const densityChoices=new WeakMap();
+const densityDetail=[80,112,144];
+function densityExportCard(m){
+ if(!m.quads?.length)return '';
+ return `<section><h3>Density mesh</h3>
+   ${act('cloudExport','Export '+count(m.quads.length/4)+' quads · OBJ','save','primary wide')}
+   <p>Save the original grid faces before editing the mesh. Edits can replace the grid with triangles.</p></section>`;
+}
+function densityWire(m){
+ if(!m.quads)return;
+ const mask=new Uint8Array(m.f.length).fill(1);
+ for(let i=0;i<mask.length;i+=6)mask[i+2]=mask[i+3]=0;
+ return mask;
+}
+function cloudControls(layer){
+ const source=fixed(),settings=densityChoices.get(source)??{active:false,index:1,threshold:25};
+ const controls=settings.active?`
+   <p>Wrap a solid around dense groups of points. Thickness is inferred. This may close small gaps or thicken a sheet.</p>
+   <h3>Grid detail</h3>${seg('cloudDetail',['Low','Medium','High'],settings.index)}
+   ${ctl('Threshold','cloudThreshold',settings.threshold,'%','any')}
+   <p>5–95% of average density at the points. Raise it for thinner shapes. Lower it for a thicker wrap.</p>
+ `:`
+   ${ctl('Maximum edge','cloudMaxEdge',cloudLimits.get(source)??0,'mm','any')}
+   <p>0 = Auto from point spacing. Use a smaller limit to avoid bridging narrow gaps.</p>
+ `;
+ return `<section><h2>Mesh point cloud</h2>${layer}
+   ${seg('cloudMethod',['Surface','Density'],+settings.active)}
+   ${controls}
+   ${act('cloudPreview','Preview mesh','eye','primary wide')}
+   ${settings.active?'<p>All points contribute. Crop the scan bed and remove outliers before previewing.</p>':
+     '<p>Use Surface for points on a skin. Try Density for points scattered around wires or through a volume.</p>'}
+   ${!settings.active&&source.p.length>65536*3?note('Surface uses up to 65,536 samples. Crop to a smaller area to keep fine detail.'):''}
+ </section>`;
+}
+function cloudCanApply(){
+ const q=cloudPreview.info.now;
+ return preview.f.length>0&&(!cloudPreview.info.density||!q.boundary)&&q.nonmanifold===0&&q.degenerate===0&&q.inconsistent===0&&q.crossings===0;
+}
+function cloudReview(){
+ const {info,view}=cloudPreview,{input,samples,used,spacing,maxEdge,now}=info;
+ const ok=cloudCanApply(),mm=x=>+x.toPrecision(4)+' mm',density=info.density;
+ const sampling=density?`
+   ${dat('Density threshold',info.threshold+'%')}${dat('Grid step',mm(info.step))}
+   ${dat('Gaussian blur (σ)',mm(info.blur))}
+   ${info.edits?note('Adjusted '+count(info.edits)+' ambiguous grid values. Review nearby gaps.','warn'):''}
+   <p>Inferred envelope. Compare the thickness and openings against Points. A closed mesh can still bridge a gap.</p>`:`
+   ${dat('Point spacing',mm(spacing))}${dat('Maximum edge',mm(maxEdge))}
+   ${samples<input?note('Reduced to '+count(samples)+' samples before meshing. Check small details against Points.') : ''}
+   ${info.omitted?note('Removed '+count(info.omitted)+' crossing triangles. Inspect the resulting gaps.','warn'):''}
+   ${used<samples?note(count(samples-used)+' samples did not form triangles and will be omitted.','warn'):''}`;
+
+ return `<section><div class="row end"><h2>${density?'Density':'Mesh'} preview</h2>
+   <div class="row">
+     <button data-action="cloudZoom-0" aria-label="Zoom out" title="Zoom out">−</button>
+     <button data-action="cloudZoom-1" aria-label="Zoom in" title="Zoom in">+</button>
+   </div></div>
+   ${seg('cloudView',['Points','Shaded',density?'Quad wire':'Wireframe'],view)}
+   ${density?dat('Input points',count(input)):dat('Used / input points',count(used)+' / '+count(input))}
+   ${dat('Triangles',count(preview.f.length/3))}
+   ${density?dat('OBJ quads',count(preview.quads.length/4)):''}
+   ${dat('Open edges',count(now.boundary))}
+   ${!density&&used<samples*.65?note('Sparse mesh. Try Density for wires or filled clouds. Rescan missing areas on surface scans.','warn'):''}
+   ${ok?'<p>Inspect gaps and thin walls for unwanted bridges. '+(now.components>1?'There are '+count(now.components)+' separate surfaces. ':'')+(now.boundary?'This mesh is open.':'')+'</p>':
+     note('Cannot apply this mesh. Discard and adjust '+(density?'detail or threshold':'the edge limit')+' or crop the scan.','warn')}
+   <div class="row fill">${act('cloudApply','Apply mesh','check','primary',!ok)}${act('cloudDiscard','Discard','close')}</div>
+ </section><section><h3>Sampling</h3>
+   ${sampling}
+ </section><section><h3>Mesh checks</h3>${auditHTML(now)}</section>`;
+}
+async function cloudAction(key,i){
+ if(key==='cloudExport'&&fixed().quads&&!preview){
+   return saveQuads(fixed(),which&&doc.b?doc.other:doc.name);
+ }
+ if(key==='cloudDemo'){
+   if((!doc.demo||undo.length||redo.length||preview||doc.b)&&!confirm('Open a sample point cloud and clear this session? Export unsaved work first.'))return;
+   newProject();undo=[];redo=[];clearTools();which=0;show=2;axis=0;side=-1;offset=0;
+   doc={a:cloudDemo(),b:null,name:'Curved plate with an opening',other:'',demo:true,history:'Point cloud example'};
+   tab='Prepare';view.cam('Iso');refresh(true,true);return;
+ }
+ if(key==='cloudPrepare'){
+   if(preview)return;
+   clearTools();tab='Prepare';refresh(false,true);return;
+ }
+ if(tab!=='Prepare')return;
+ if(!preview&&(key==='cloudMethod'||key==='cloudDetail')){
+   const source=fixed(),old=densityChoices.get(source)??{active:false,index:1,threshold:25};
+   const value=$(old.active?'cloudThreshold':'cloudMaxEdge')?.valueAsNumber;
+   if(!old.active&&Number.isFinite(value)&&value>=0)cloudLimits.set(source,value);
+   densityChoices.set(source,{
+     active:key==='cloudMethod'?!!i:old.active,index:key==='cloudDetail'?i:old.index,
+     threshold:old.active&&Number.isFinite(value)?value:old.threshold
+   });
+   refresh();return;
+ }
+ if(key==='cloudPreview'){
+   const source=fixed(),settings=densityChoices.get(source),density=!!settings?.active;
+   if(source.f.length||preview)return;
+   let options;
+   if(density){
+     const threshold=$('cloudThreshold').valueAsNumber;
+     if(!Number.isFinite(threshold)||threshold<5||threshold>95)throw Error('Enter a density threshold from 5 to 95 percent.');
+     settings.threshold=threshold;
+     options={threshold,detail:densityDetail[settings.index]};
+   }else{
+     const maxEdge=$('cloudMaxEdge').valueAsNumber;
+     if(!Number.isFinite(maxEdge)||maxEdge<0)throw Error('Enter a positive maximum edge in mm or 0 for Auto.');
+     cloudLimits.set(source,maxEdge);
+     options={maxEdge};
+   }
+   clearTimeout(noticeTimer);$('notice').hidden=true;
+   const {m,info}=await execute('Meshing point cloud…',density?'densityCloud':'meshCloud',source,null,options);
+   if(tab!=='Prepare'||fixed()!==source||preview)return;
+   clearTools();preview=m;cloudPreview={info,source,mask:densityWire(m),view:density?1:2};refresh(false,true);return;
+ }
+ if(!cloudPreview||!preview)return;
+ if(key==='cloudDiscard'||fixed()!==cloudPreview.source){clearTools();refresh(false,true);return}
+ if(key==='cloudView'){cloudPreview.view=i;refresh();return}
+ if(key==='cloudZoom'){view.zoom(view.w/2,view.h/2,i?1.5:1/1.5);paint();return}
+ if(key==='cloudApply'&&cloudCanApply()){
+   commit(editShape(preview),'Meshed point cloud');refresh(true,true);
+   tell(fixed().quads?'Mesh applied. Export the original quads now or Undo to restore the points.':'Mesh applied. Use Inspect to check topology or Undo to restore the points.');
+ }
+}
+
 "use strict";
 const $=id=>document.getElementById(id);
 const icons={
@@ -6168,7 +6825,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();clearRepair();mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();cloudPreview=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -6180,6 +6837,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
+ if(cloudPreview)return cloudAction('cloudDiscard');
  if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
@@ -6192,6 +6850,7 @@ function historyStep(back){
 }
 function scene(){
  if(tab==='CAD')return cadScene();
+ if(cloudPreview)return {items:[{mesh:cloudPreview.view?preview:fixed(),mask:cloudPreview.mask,moving:!!(doc.b&&which)}],wire:cloudPreview.view===2,markers:[]};
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
  [{mesh:shown(),moving:!!(doc.b&&which)}];
@@ -6232,6 +6891,7 @@ function updateStatus(){
  }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(cloudPreview)$('tip').textContent='Compare the original points with the mesh    ·    Drag to orbit';
  if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll or use + and − to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
  for(let el of document.querySelectorAll('[data-cam]'))el.classList.toggle('active',view.name===el.dataset.cam);
@@ -6247,6 +6907,7 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(cloudPreview){$('panel').innerHTML=cloudReview();return}
  if(tab==='CAD'){
    $('panel').innerHTML=cadPanel();
    const item=$('panel').querySelector('.cadPart.active');
@@ -6256,7 +6917,8 @@ function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
  const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Reduce noise, add triangles or fit a surface.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
- let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
+ const layer=doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):'';
+ let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${layer}</section>`;
  if(doc.cad){
    top+='<section><h3 class="cadLabel">'+cadEsc(doc.a.name)+'</h3>'+act('cadBack','Back to assembly','CAD','wide')+'</section>';
    if(!cadSafeTabs.includes(tab)){
@@ -6279,12 +6941,14 @@ function panel(){
    </section><section>
    ${preview?note('Preview only. Check the seam and the dimensions below. The teal side is new.','good')+act('commitMirror','Apply repair','check','primary wide')+act('stop','Discard preview','','wide'):
      act('preview','Preview repair','eye','primary wide')+act('flip','Reflect entire part','Mirror','wide')}
-   ${doc.demo&&!preview&&!undo.length?note('<b>Practice part</b> &nbsp; The break shifts the box center. Keep −X at 0 mm to restore both mounting ears.'):''}
+   ${doc.demo&&m.f.length&&!preview&&!undo.length?note('<b>Practice part</b> &nbsp; The break shifts the box center. Keep −X at 0 mm to restore both mounting ears.'):''}
    </section>`;
  }
  if(tab==='Prepare'){
+   if(!m.f.length)top=cloudControls(layer);
+   else if(m.quads)top+=densityExportCard(m);
    const crop=mode==='inside'||mode==='outside';
-   content=`<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
+   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
      <div class="row fill">${act('inside','Keep inside','','mini'+(mode==='inside'?' active':''))}${act('outside','Erase inside','','mini'+(mode==='outside'?' active':''))}</div>
      ${crop?act('stop','Cancel selection','close','mini'):''}
    </section><section><h3>Trim the scan bed</h3>
@@ -6316,11 +6980,11 @@ function panel(){
    </section>`;
  }
  if(tab==='Inspect'){
-    content=`<section><h3>Point to point</h3>
+    content=`${!m.f.length?cloudLink():''}<section><h3>Point to point</h3>
      ${mode!=='measure'?act('measure','Measure distance','pick','wide'):pts===2?note('<b>'+fmt(measured(),3)+' mm</b><br>'+add(points[1],points[0],-1).map((n,i)=>'Δ'+axes[i]+' '+fmt(n)).join(' &nbsp; '),'good')+pickButtons()+`<label class="label" for="known">Known length for scale calibration</label><div class="row">${field('known',+measured().toFixed(3))}${act('calibrate','Rescale')}</div>`:note('Select two visible surface points. '+pts+' of 2.')+pickButtons()}
      <p>Surface picks depend on zoom and scan quality. Verify a critical span with calipers.</p>
     </section>${sectionHTML()}<section><h3>Mesh checks</h3>
-      ${!m.f.length?note('Point clouds have no faces to check. Export PLY and reconstruct a surface before printing.'):act('audit','Check topology','','wide')}
+      ${!m.f.length?note('Mesh the point cloud in Prepare to check its triangles.'):act('audit','Check topology','','wide')}
       ${m.f.length?act('findHoles','Fill holes / Close mesh','Repair','wide'):''}
       ${audit?auditHTML(audit):''}
       ${audit?.crossings>0&&audit?.components===1&&!audit.boundary&&!audit.nonmanifold&&!audit.degenerate&&!audit.inconsistent?
@@ -6362,7 +7026,7 @@ function registrationHTML(){
   </section><section><h3>Combine geometry</h3>
    <div class="row end"><label for="voxel" class="label">Voxel size</label><div style="width:121px">${field('voxel',voxel,'mm',.05)}</div></div>
    ${act('merge','Merge as point cloud','','wide')}
-   <p>Averages points within each cell and discards triangles. Export PLY for meshing.</p>
+   <p>Averages points within each cell and discards triangles. Use Prepare to mesh the merged cloud.</p>
    ${act('join','Join triangle sets','','wide',!doc.a.f.length||!doc.b.f.length)}
    <p>Preserves separate surfaces and overlap. This operation does not create a solid union.</p>
   </section>`;
@@ -6377,7 +7041,12 @@ function guide(){
  <p>Select a part to inspect, repair or refine. Return to CAD to preview a polygon layout and export the complete assembly. Keep finishes on the part for repair. Choose Part + material for separate render meshes.</p>
  <p>Extract the ZIP first. Open the OBJ and MTL together, or open the OBJ and choose Load MTL. If Files dims the MTL, add .txt to a copy of its name and select that copy with Load MTL. Matching material names receive diffuse colors across all parts. Undo restores the previous colors.</p>
  <h3>1 &nbsp; Prepare the scan</h3>
- <p>In Revo Scan, remove frames with double images before fusion. Export a fused PLY or a meshed STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
+ <p>In Revo Scan, remove frames with double images before fusion. Export a point cloud in OBJ or PLY, or a mesh in STL, PLY or OBJ. Simple single-mesh millimeter 3MF files from Revo Scan also work. 3MF assemblies, printer projects and transformed builds are unsupported. Use a mesh for a repaired STL. CAD supports STEP colors and OBJ diffuse materials. Texture maps and raw Revo projects are unsupported.</p>
+ <p>For points without faces, crop stray geometry and check the scale. In Prepare, choose Preview mesh. Compare Points and Wireframe for bridges across openings and thin walls. Discard and lower the maximum edge if needed. Apply mesh enables surface repair and STL export. Use Undo to recover the original points.</p>
+ <h3>Density preview</h3>
+ <p>Choose Density for points scattered around wires or through a volume. Start at Medium and 25%. The app smooths a 3D grid of point counts and wraps a surface at the chosen density. The threshold is relative to the mean density sampled at the input points. Higher values usually give thinner shapes. Changing detail also changes the smoothing distance.</p>
+ <p>Density estimates thickness. It can merge close parts, close gaps and create a second skin on sheet scans. Compare Points, Shaded and Quad wire. After Apply mesh, use Export → OBJ · Quads to save the grid faces before other edits. Use Surface for measured skins.</p>
+ <p>Background on surface nets &middot; S. Frisken Gibson, Mitsubishi Electric Research Laboratories, TR99-24. Independent Scanbench implementation with OpenAI Codex assistance.</p>
  <h3>2 &nbsp; Register additional passes if needed</h3>
  <p>Use the same scale for both scans. Crop the surroundings from each first. Pick corresponding landmarks in the same order, fit the pairs, then refine in place. Check for double edges from multiple views. A low RMS only describes matched samples.</p>
  <h3>3 &nbsp; Establish the datums</h3>
@@ -6407,7 +7076,7 @@ async function loadScan(file,whichFile){
  if(!file||pending)return;
  if(!/\.(ply|obj|stl|3mf)$/i.test(file.name))throw Error('Choose PLY, STL, OBJ or a single-mesh Revo 3MF. Raw BIN needs its companion data.');
  if(file.size>1024**3)throw Error('File exceeds 1 GiB. Crop the scan first.');
- if(whichFile==='base'&&(!doc.demo||undo.length)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
+ if(whichFile==='base'&&(!doc.demo||undo.length||redo.length||preview||doc.b)&&!confirm('Open a new scan and clear this session? Export unsaved work first.'))return;
  const buf=await file.arrayBuffer();
  const {m}=await execute('Reading geometry…','load',null,null,{buf,name:file.name});
  if(whichFile==='base')return openGeometry(m,file.name);
@@ -6456,22 +7125,29 @@ function reviewSTL(data,name){
  $('modal').addEventListener('close',()=>{if(! $('modal').open)target.replaceChildren()},{once:true});
 }
 
+const exportStem=target=>target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
+async function saveQuads(m,target){
+ const {blob}=await execute('Encoding OBJ quads…','save',m,null,{type:'quads'});
+ downloadGeometry(blob,exportStem(target)+'-quads.obj');
+}
 function chooseExport(m,label){
  if(preview)throw Error('Apply or discard the preview before exporting.');
  if(tab==='Compare'&&mapResult&&mapResult.query!==m)throw Error('The map is showing a reference. Hide the map or switch direction before exporting.');
- const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
+ const target=label==='moving'?doc.other:doc.name,source=exportStem(target);
  dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
  ${m===fixed()&&(repair?.sites.length||repairResult?.held)?note('Some boundaries need a rescan. Export keeps them open. Use Repair → Find holes to review or save the list.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
  ${doc.cad?act('cadExport','Export all parts · OBJ + MTL','CAD','primary wide')+'<p>Individual geometry formats below use only the selected part.</p>':''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
- ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}
+ ${m.quads?act('download-quads','OBJ · Quads ('+count(m.quads.length/4)+')','save','primary wide'):''}
+ ${m.f.length?act('download-stl','STL  ·  Check before saving','save',m.quads?'wide':'primary wide'):''}
  ${act('download-ply','PLY  ·  '+(m.f.length?'Mesh':'Points'),'save',m.f.length?'wide':'primary wide')}
- ${act('download-obj','OBJ  ·  '+(m.f.length?'Mesh':'Vertices'),'save','wide')}
- ${!m.f.length?note('STL requires faces. Reconstruct the point cloud in a separate meshing tool first.'):''}`);
+ ${act('download-obj','OBJ  ·  '+(m.quads?'Triangles':m.f.length?'Mesh':'Vertices'),'save','wide')}
+ ${!m.f.length?note('STL requires faces. Choose Prepare → Preview mesh, then Apply mesh.'):''}`);
  $('dialogContent').querySelectorAll('[data-action^="download-"]').forEach(btn=>btn.onclick=guard(async()=>{
    const type=btn.dataset.action.split('-')[1];$('modal').close();
+   if(type==='quads')return saveQuads(m,target);
    const filename=source+'-scanbench.'+type;
    if(type==='stl'){
      const data=await execute('Checking the exported STL…','preflight',m);
@@ -6513,6 +7189,7 @@ async function doAction(id){
  }
  if(id==='preview'||id==='flip')offset=num('offset');
  const [key,token]=id.split('-'),i=+token,m=fixed(),b=m.box;
+ if(key.startsWith('cloud'))return cloudAction(key,i);
  switch(key){
   case 'demo':
    if((!doc.demo||undo.length)&&!confirm('Clear this session and load the practice bracket?'))return;
@@ -6534,6 +7211,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
+   if(cloudPreview)return cloudAction('cloudDiscard');
    if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }

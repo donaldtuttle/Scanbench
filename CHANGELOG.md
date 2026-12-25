@@ -6,6 +6,10 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.1](versions/Scanbench-2.1.html) · Mesh point clouds
+
+Open a point-only OBJ or PLY in **Prepare**. **Surface** connects samples on the outside of a part. **Density** wraps a surface around concentrations of points and estimates thickness. Compare the source points, shaded mesh and wireframe before applying. Save the original Density faces with **Export → OBJ · Quads**. The OBJ reader also accepts gently bent convex quads while hole repairs keep their existing flatness check. [Point cloud guide and tests](docs/point-cloud.md)
+
 ## [2.0.2](versions/Scanbench-2.0.2.html) · CAD wireframe controls
 
 CAD opens shaded. One button switches the wireframe on and off, and a label in the viewport identifies the active view. Output preview shows just the exported edges. Lines switch between light and dark to stay visible against material colors. Use **+** and **−** beside the button to inspect closely spaced edges on a phone.
