@@ -19,6 +19,16 @@ How do you fill gaps in a 3D scan without sealing the mounting holes? Try it on 
 
 Each edge around a missing patch belongs to just one triangle. Around a mounting hole, the top face meets the inner wall, so two triangles share each edge.
 
+## Reproduce the labeled bracket
+
+The [labeled-bracket example](examples/labeled-bracket/README.md) exports the
+existing intact and damaged practice meshes as indexed geometry in millimeters.
+Its two defect labels cover all **30 open edges** in ordered loops of **12 and 18**;
+the intact mesh has zero. An annotated view distinguishes those defects from the
+intentional bores and slot. Geometry, provenance, labels and the image regenerate
+with one Node.js command. This is a controlled synthetic example; real scanner
+noise and generalization to other parts remain untested.
+
 ## Work with your own scan
 
 Choose **Open scan** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Your geometry stays in the browser.

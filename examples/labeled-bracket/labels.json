@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "units": "mm",
+  "provenance": {
+    "repository": "https://github.com/donaldtuttle/Scanbench",
+    "source_commit": "a3fc95a242202c0143a0e978019c85e42a30c772",
+    "generators": [
+      {
+        "path": "src/demo.js",
+        "entry_point": "demoMesh(false)",
+        "sha256": "41bfeb7186d61f7700851790f94d1b95808b1e31cfe96a71d7da26561134f23b"
+      },
+      {
+        "path": "src/repairDemo.js",
+        "entry_point": "repairDemo()",
+        "sha256": "453c5d15e3dc5930e9baf97df2a4df38f88e3933f97c8eab72ec6b5a942a8baf"
+      }
+    ]
+  },
+  "scope": {
+    "mesh": "damaged.mesh.json",
+    "sha256": "36148b1028cd6124a61f6f4d52526e20453b7dda1baffb2094b767ed6ac3c73d",
+    "index_base": 0,
+    "vertex_count": 3448,
+    "triangle_count": 6894
+  },
+  "boundary_order": "Incident triangle edge direction; lowest index first; closing vertex omitted; last connects to first.",
+  "defects": [
+    {
+      "id": "small-top-patch",
+      "kind": "missing_surface_patch",
+      "edge_count": 12,
+      "boundary_vertex_indices": [
+        3418,
+        3429,
+        3428,
+        3427,
+        3426,
+        3425,
+        3424,
+        3423,
+        3422,
+        3421,
+        3420,
+        3419
+      ]
+    },
+    {
+      "id": "large-top-patch",
+      "kind": "missing_surface_patch",
+      "edge_count": 18,
+      "boundary_vertex_indices": [
+        3430,
+        3447,
+        3446,
+        3445,
+        3444,
+        3443,
+        3442,
+        3441,
+        3440,
+        3439,
+        3438,
+        3437,
+        3436,
+        3435,
+        3434,
+        3433,
+        3432,
+        3431
+      ]
+    }
+  ]
+}
