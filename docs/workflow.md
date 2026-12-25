@@ -4,7 +4,7 @@
 
 ## Open the offline edition
 
-Download [Scanbench.html](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) and open it in desktop Edge or Chrome. If GitHub shows the source, choose **Download raw file**. You can also [download the project ZIP](https://github.com/donaldtuttle/Scanbench/archive/refs/heads/main.zip), extract it and open the HTML at the top level.
+Download [Scanbench.html](../Scanbench.html) and open it in desktop Edge or Chrome. If GitHub shows the source, choose **Download raw file**. You can also [download the project ZIP](https://github.com/donaldtuttle/Scanbench/archive/refs/heads/main.zip), extract it and open the HTML at the top level.
 
 Drag to orbit, hold Shift and drag to pan, scroll to zoom and press **F** to fit the view. **Esc** cancels a preview. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo. Scanbench keeps up to ten edits in memory.
 
@@ -37,7 +37,11 @@ On the built-in broken bracket, keep the negative X side at 0 mm. The repaired b
 
 ## Fill the remaining gaps
 
-Choose **Repair → Find holes** or **Inspect → Mesh checks → Fill holes / Close mesh**. Click an orange rim or its numbered row. The focus icon zooms to a rim. Outlines show through the part, so rotate to check the far side. The list explains why dashed rims are excluded.
+Choose **Repair → Find holes** or **Inspect → Mesh checks → Fill holes / Close mesh**. Click an orange rim or its numbered row. The focus icon zooms to a rim. Outlines show through the part, so rotate to check the far side. Dashed magenta outlines mark areas that Scanbench will leave open.
+
+Under **Rescan first**, choose **Focus** to center the marked area. **Previous** and **Next** move between areas. Two rims with one area number need inspection together. On a bore, scan into both ends at a tilt and look for a shoulder or a floor. If the middle stays hidden, measure the depth from each end.
+
+Choose **Save rescan list** before leaving Repair. The CSV lists the active layer, rim numbers, XYZ locations in millimeters, and what to capture. Use the same part orientation and origin or align to the same datums. The coordinates change when you move the model. Overlap each new pass with intact material, rebuild the mesh and run **Find holes** again.
 
 **Select within limit** replaces your selection using the diagonal of each rim’s XYZ bounding box. **Select eligible** includes every suitable rim. Leave intentional sheet openings unchecked. Preview the caps and check the open-edge count before applying the fill.
 

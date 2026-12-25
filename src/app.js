@@ -111,7 +111,7 @@ const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','und
 function panel(){
  let m=fixed(),b=m.box,pts=points.length,content='';
  const titles={Repair:'Fill holes / Close mesh',Refine:'Refine surfaces',Compare:'Deviation map',Mirror:'Mirror repair',Align:'Align to XYZ',Prepare:'Prepare scan',Register:'Register scans',Inspect:'Inspect & measure'};
- const help={Repair:'Cap missing patches without moving the scan.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
+ const help={Repair:'Check suspicious openings before filling gaps.',Refine:'Fit local geometry with a controlled movement limit.',Compare:'Check the effect of a repair or compare two scans.',Mirror:'Rebuild a missing side from the intact half.',Align:'Set the part’s world orientation and origin.',Prepare:'Isolate your part before aligning it.',Register:'Align a moving scan to a fixed reference.',Inspect:'Verify scale and check the mesh before export.'};
  let top=`<section><h2>${titles[tab]}</h2><p>${help[tab]}</p>${doc.b&&tab!=='Register'&&!preview&&!(tab==='Compare'&&comparePair)?seg('layer',['Fixed','Moving'],which):''}</section>`;
  if(tab==='Mirror'){
    const a=axes[axis],planes=['YZ','XZ','XY'];
@@ -232,7 +232,9 @@ function guide(){
  <p>Reflect entire part creates an opposite-handed copy and replaces the current geometry. It leaves the break intact. Undo restores the original.</p>
  <h3>5 &nbsp; Fill holes or close a mesh</h3>
  <p>Choose Repair → Find holes. Click an orange rim or its row, or select small gaps by the diagonal of their bounding boxes. The focus button zooms to one rim. Outlines are visible through the part. On scans with many openings, page through the list to draw different groups of rims.</p>
+ <p>Dashed magenta rims need review. Choose Focus for a close view and use Next to move between areas. Paired rims can hide a passage or a divider. Scan into both ends and check for steps or blind floors. Save rescan list records XYZ locations in the active layer’s current coordinates. After rescanning, remesh and run Find holes again.</p>
  <p>Use Select eligible to try every suitable rim together. Preview the result and check both sides. Teal shows the new triangles. Each cap spans a simple rim using the original vertices. Inspect slots, vents and mounting faces before applying. A cap cannot recover the original contour of a missing curved surface. Re-scan complex gaps.</p>
+ ${act('wallDemo','Try missing walls','Repair','wide')}
  ${act('holeDemo','Try the two-hole example','Repair','wide')}
  ${extraGuide()}<h3>Verify the mesh</h3>
  <p>Inspect the topology and measure the actual mounting gap, hook depth and wall thickness against the part. Mirroring can copy defects. Export checks the encoded STL in memory and shows the result before saving. STL lacks vertex indices. The reader joins coincident positions, which can expose nonmanifold edges. The crossing screen looks for triangle interiors passing through one another. It skips shared indices, tangencies and coplanar overlap. Relax local crossings smooths small folds on a single closed shell. Check dimensions afterward and undo if needed. Check the slicer layers and test fit off the crate before use.</p>
@@ -295,6 +297,7 @@ function chooseExport(m,label){
  const target=label==='moving'?doc.other:doc.name,source=target.replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9_\-.]+/g,'-').slice(0,95)||'scan';
  dialog('Export '+label,`<p>${count(m.p.length/3)} vertices · ${count(m.f.length/3)} triangles · mm</p>
  ${doc.b?note('Only the '+label+' will be exported. Combine scans first to save them together.','warn'):''}
+ ${m===fixed()&&(repair?.sites.length||repairResult?.held)?note('Some boundaries need a rescan. Export keeps them open. Use Repair → Find holes to review or save the list.','warn'):''}
  ${doc.demo?note('This practice model has no product dimensions.','warn'):''}
  <p>Geometry only. PLY and STL use binary encoding. Colors and material files are omitted.</p>
  ${m.f.length?act('download-stl','STL  ·  Check before saving','save','primary wide'):''}

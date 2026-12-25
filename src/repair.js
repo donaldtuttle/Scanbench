@@ -4,13 +4,14 @@ const rimPageSize=5;
 function clearRepair(){repair=null;repairResult=null;repairBefore=false}
 function repairTip(){
  if(preview)return repairBefore?'Original surface · Gaps outlined in orange':'Teal = new triangles    ·    Drag to orbit';
+ if(repair?.sites.length)return 'Dashed magenta = rescan   ·   Orange = check before filling';
  return repair?.loops.length?'Click a rim to select    ·    Outlines show through the part':'';
 }
 function repairHTML(){
- const demo=act('holeDemo','Try the two-hole example','Repair','wide');
+ const demo=act('wallDemo','Try missing walls','Repair','wide')+act('holeDemo','Try the two-hole example','Repair','wide');
  if(!fixed().f.length)return `<section>${note('Point clouds have no triangle edges. Open a meshed STL, PLY, OBJ or supported 3MF to fill gaps.','warn')}${demo}</section>`;
  if(repairResult){
-   const {before,after,filled,added}=repairResult;
+   const {before,after,filled,added,held}=repairResult;
    const clean=!after.boundary&&!after.degenerate&&!after.nonmanifold&&!after.inconsistent&&!after.crossings&&after.components===1;
    const comparison=(label,key)=>dat(label,count(before[key])+' → '+count(after[key]));
    return `<section>
@@ -20,7 +21,8 @@ function repairHTML(){
     <b>${count(filled)} ${filled===1?'hole':'holes'} ${preview?'in preview':'filled'}</b>
     <span>Open edges &nbsp; ${count(before.boundary)} → ${count(after.boundary)}</span>
     </div>
-    ${clean?note('Edge and crossing checks passed. Check the cap shape and fit before printing.','good'):
+    ${held?note(count(held)+' rescan '+(held===1?'area remains':'areas remain')+' open. Return to the list to inspect the marked boundaries.','warn'):''}
+    ${held?'':clean?note('Edge and crossing checks passed. Check the cap shape and fit before printing.','good'):
       note(after.boundary?'Open edges remain. Review the unfilled regions.':'No open edges remain. Other mesh checks still need attention.','warn')}
     ${preview?act('applyFill','Apply fill','check','wide primary')+act('discardFill','Back to selection','undo','wide'):
         (after.boundary?act('findHoles','Review remaining holes','Repair','wide primary'):'')+act('inspectFill','Inspect mesh','Inspect','wide')}
@@ -32,8 +34,8 @@ function repairHTML(){
  }
  if(!repair)return `<section>
    ${act('findHoles','Find holes','Repair','primary wide')}
-   <p>Inspect each open rim before you fill it. An intact screw hole with an inner wall already has a continuous surface.</p>
-   </section><section><h3>Practice on a bracket</h3><p>Patch two missing areas and leave the machined holes open.</p>${demo}</section>`;
+   <p>Scanbench flags opposing rims, possible missing walls and irregular gaps. Check unflagged rims against the part before filling.</p>
+   </section><section><h3>Practice on a bracket</h3><p>Find a missing bore wall and a partial sidewall, or practice filling two surface gaps.</p>${demo}</section>`;
  const {loops,boundary,blocked,selected,page,limit,focus,eligible}=repair;
  if(!boundary)return `<section>${note('<b>No open edges found.</b><br>This mesh has no boundary to fill. Run the other mesh checks before export.','good')}
    ${act('inspectFill','Inspect mesh','Inspect','wide')}${demo}</section>`;
@@ -41,22 +43,22 @@ function repairHTML(){
  const all=selected.size&&selected.size===loops.length&&!blocked;
  const rows=repair.order.slice(first,last).map(l=>{
    const on=selected.has(l.id);
-   return `<div class="rimRow${focus===l.id?' focused':''}">
-    <button data-action="rim-${l.id}" aria-pressed="${on}" class="rimChoice${on?' chosen':''}" ${l.reason?'disabled':''}>
-    <span class="rimCheck">${on?ico('check'):l.reason?'–':''}</span><b>#${l.id+1}</b>
+   return `<div class="rimRow${l.rescan?' held':''}${focus===l.id?' focused':''}">
+    <button data-action="rim-${l.id}" ${l.rescan?'aria-label="Rescan area '+(l.site+1)+', rim '+(l.id+1)+'"':'aria-pressed="'+on+'"'} class="rimChoice${on?' chosen':''}" ${l.reason&&!l.rescan?'disabled':''}>
+    <span class="rimCheck">${on?ico('check'):l.rescan?'!':l.reason?'–':''}</span><b>#${l.id+1}</b>
     <span>${fmt(l.span)} mm</span><small>${count(l.ids.length)} edges</small></button>
     <button data-action="rimZoom-${l.id}" class="mini" title="Focus on rim ${l.id+1}" aria-label="Focus on rim ${l.id+1}">${ico('fit')}</button>
-    ${l.reason?`<p>${l.reason}</p>`:''}
+    ${l.rescan?`<p>Rescan ${l.site+1} · ${l.rescan.label}${l.rescan.check?' · '+l.rescan.check:''}</p>`:l.reason?`<p>${l.reason}</p>`:''}
    </div>`;
  }).join('');
- return `<section>
+ return rescanHTML()+`<section>
     <div class="row end"><h3>${count(loops.length)} ${loops.length===1?'rim':'rims'}</h3><span class="label">${count(boundary)} open edges</span></div>
     ${blocked?note(count(blocked)+' edges do not form isolated rims. These edges will stay open.','warn'):''}
     ${eligible?act('previewFill',all?'Preview close mesh':'Preview fill ('+count(selected.size)+')','Repair','primary wide',!selected.size):note('No suitable rims. Re-scan missing surfaces or clean up the mesh before trying again.','warn')}
     ${eligible?`<div class="row fill">${act('rimAll','Select eligible ('+count(eligible)+')','','mini')}${act('rimNone','Clear','','mini',!selected.size)}</div>`:''}
     ${loops.length?`<div class="rimRows">${rows}</div>`:''}
     ${loops.length>rimPageSize?`<div class="row end">${act('rimPage-'+(page-1),'Previous','','mini',!page)}<span class="label">${first+1}–${last} of ${count(loops.length)}</span>${act('rimPage-'+(page+1),'Next','','mini',last>=loops.length)}</div>`:''}
-    <p>Orange outlines mark open rims. Teal marks your selection. Dashed rims are excluded. Outlines show through the part.${loops.length>250?' Page through the list to see each group.':''}</p>
+    <p>Orange rims need inspection. Teal marks your selection. Dashed magenta rims need a rescan and stay open. Outlines show through the part.${loops.length>250?' Page through the list to see each group.':''}</p>
    </section>
    ${eligible?`<section><h3>Select small gaps</h3>
     ${ctl('Maximum span','rimLimit',limit,'mm',.1)}
@@ -70,12 +72,14 @@ async function findHoles(){
  clearTools();tab='Repair';
  // Present actionable rims first, retaining the worker IDs across previews.
  const order=info.loops.slice().sort((a,b)=>Number(!!a.reason)-Number(!!b.reason));
- repair={...info,order,selected:new Set(),page:0,limit:5,focus:-1,eligible};
+ const sites=rescanSites(info);
+ repair={...info,order,sites,site:0,selected:new Set(),page:0,limit:5,focus:-1,eligible};
  refresh(false,true);
 }
 function selectRim(i,zoom=false){
  if(!repair||preview||!repair.loops[i])return;
  const l=repair.loops[i];
+ if(l.rescan)return focusSite(l.site);
  repair.focus=i;repair.page=Math.floor(repair.order.indexOf(l)/rimPageSize);
  if(zoom){
    view.cx=Array.from(l.center);
@@ -91,11 +95,16 @@ function cancelFill(){
 }
 async function repairAction(key,i){
  switch(key){
-  case 'holeDemo':{
-   if((!doc.demo||undo.length)&&!confirm('Open the two-hole example and clear this session? Export unsaved work first.'))return;
+  case 'areaPrev':return focusSite(repair.site-1);
+  case 'areaNext':return focusSite(repair.site+1);
+  case 'areaFocus':return focusSite(repair.site);
+  case 'areaCSV':return downloadGeometry(new Blob([rescanCSV()],{type:'text/csv;charset=utf-8'}),'scanbench-rescan.csv');
+  case 'wallDemo':case 'holeDemo':{
+   const walls=key==='wallDemo';
+   if((!doc.demo||undo.length)&&!confirm('Open the practice bracket and clear this session? Export unsaved work first.'))return;
    $('modal').close();newProject();clearTools();undo=[];redo=[];which=0;show=2;axis=0;side=-1;offset=0;
-   const a=repairDemo();a.box=bounds(a);
-   doc={a,b:null,name:'Bracket with two gaps',other:'',demo:true,history:'Repair example'};
+   const a=walls?wallDemo():repairDemo();a.box=bounds(a);
+   doc={a,b:null,name:walls?'Bracket with missing walls':'Bracket with two gaps',other:'',demo:true,history:'Repair example'};
    tab='Repair';view.cam('Iso');refresh(true,true);return findHoles();
   }
   case 'findHoles':return findHoles();
@@ -125,7 +134,7 @@ async function repairAction(key,i){
    if(!repair?.selected.size||preview)return;
    const ids=Array.from(repair.selected).sort((a,b)=>a-b);
    const result=await execute('Filling rims and checking the mesh…','fillHoles',fixed(),null,{ids});
-   preview=result.m;repairResult=result.info;repairBefore=false;
+   preview=result.m;repairResult={...result.info,held:repair.sites.length};repairBefore=false;
    refresh(false,true);return;
   }
   case 'rimView':repairBefore=i===0;break;
@@ -149,19 +158,20 @@ function visibleRims(){
  if(!repair||!repair.loops.length)return [];
  const {loops,page,focus}=repair;
  if(loops.length<=250)return loops;
- const ids=new Set([focus,...repair.order.slice(page*rimPageSize,(page+1)*rimPageSize).map(l=>l.id)]);
+ const ids=new Set([...(repair.sites[repair.site]?.ends||[]).map(l=>l.id),focus,...repair.order.slice(page*rimPageSize,(page+1)*rimPageSize).map(l=>l.id)]);
  for(const id of repair.selected){if(ids.size>=250)break;ids.add(id)}
  return Array.from(ids,id=>loops[id]).filter(Boolean);
 }
 function drawRims(viewer,model,tag){
  const c=viewer.ctx, {p}=model;
  const rims=visibleRims();
+ drawJunctions(viewer,p,tag);
  const labels=[];
  c.save();c.lineJoin='round';
  for(const l of rims){
-   const selected=repair.selected.has(l.id),focus=repair.focus===l.id;
+   const selected=repair.selected.has(l.id),focus=repair.focus===l.id||l.site===repair.site;
    if(preview&&selected&&!repairBefore)continue;
-   const color=l.reason?'#6c405a':(selected&&!preview)?'#00856f':'#ea640b';
+   const color=l.rescan?'#ab245a':l.reason?'#6c405a':(selected&&!preview)?'#00856f':'#ea640b';
    const w=focus?3.6:selected?2.8:2.2;
    c.beginPath();
    let top=null;
@@ -172,7 +182,7 @@ function drawRims(viewer,model,tag){
      if(pt[1]<top[1])top=pt;
    }
    c.closePath();
-   c.setLineDash(l.reason?[4,4]:[]);
+   c.setLineDash(l.rescan?[7,4]:l.reason?[4,4]:[]);
    c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=w+2;c.stroke();
    c.strokeStyle=color;c.lineWidth=w;c.stroke();
    if(top&&(focus||rims.length<=6)&&top[0]>0&&top[0]<viewer.w&&top[1]>=0&&top[1]<viewer.h)
@@ -180,7 +190,7 @@ function drawRims(viewer,model,tag){
  }
  c.restore();
  for(const {top:[x,y],l,color} of labels)
-   tag(x,y-18,'#'+(l.id+1)+(repair.focus===l.id?'   '+fmt(l.span)+' mm':''),color==='#ea640b'?'#a44509':color);
+   tag(x,y-18,(l.rescan?'Rescan '+(l.site+1)+'  ·  ':'')+'#'+(l.id+1)+(!l.rescan&&repair.focus===l.id?'   '+fmt(l.span)+' mm':''),color==='#ea640b'?'#a44509':color);
 }
 function pickRim(x,y){
  const {p}=fixed();
