@@ -156,7 +156,7 @@ const Registration = (() => {
   }
 
   // Balanced kd tree over fixed vertices. Exact nearest neighbor on this sample.
-  function makeSearch(p) {
+  function makeSearch(p,collect=null) {
     const indices=new Uint32Array(p.length/3);
     for (let i=0;i<indices.length;i++) indices[i]=3*i;
     function swap(i,j) { const x=indices[i];indices[i]=indices[j];indices[j]=x; }
@@ -208,7 +208,10 @@ const Registration = (() => {
       } else {
         for (let i=n.lo;i<n.hi;i++) {
           const k=indices[i],a=p[k]-x,b=p[k+1]-y,c=p[k+2]-z,d=a*a+b*b+c*c;
-          if (d<=best) { best=d;id=k; }
+          if (d<=best) {
+            if(collect)best=collect(k/3,d);
+            else{best=d;id=k}
+          }
         }
       }
     }
@@ -295,5 +298,5 @@ const Registration = (() => {
     const {R,t,rms,count,fraction,iterations:used}=winner;
     return {R,t,rms,count,fraction,iterations:used};
   }
-  return {pairs,icp};
+  return {pairs,icp,makeSearch,eigen};
 })();

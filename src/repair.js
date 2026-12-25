@@ -9,7 +9,7 @@ function repairTip(){
 }
 function repairHTML(){
  const demo=act('wallDemo','Try missing walls','Repair','wide')+act('holeDemo','Try the two-hole example','Repair','wide');
- if(!fixed().f.length)return `<section>${note('Point clouds have no triangle edges. Open a meshed STL, PLY, OBJ or supported 3MF to fill gaps.','warn')}${demo}</section>`;
+ if(!fixed().f.length)return `<section>${note('Mesh the point cloud in Prepare to check and fill openings.')}${cloudLink()}${demo}</section>`;
  if(repairResult){
    const {before,after,filled,added,held}=repairResult;
    const clean=!after.boundary&&!after.degenerate&&!after.nonmanifold&&!after.inconsistent&&!after.crossings&&after.components===1;

@@ -37,10 +37,11 @@ const Crossings = (() => {
     return Math.min(Math.max(t[12],t[13]),Math.max(t[14],t[15])) -
            Math.max(Math.min(t[12],t[13]),Math.min(t[14],t[15])) > 1e-9;
   }
-  function check({p,f},marked) {
+  function check({p,f},marked,markedFaces) {
     if(!p || !f || p.length%3 || f.length%3) throw Error('Expected indexed triangle geometry.');
     if(marked && marked.length!==p.length/3) throw Error('Expected one mark per vertex.');
     const n=f.length/3;
+    if(markedFaces && markedFaces.length!==n) throw Error('Expected one mark per face.');
     if(n<2) return {crossings:0,tests:0};
     const leaf=8, ArrayType=p instanceof Float32Array ? Float32Array : Float64Array;
     const ids=new Uint32Array(n), box=new ArrayType(n*6);
@@ -118,6 +119,7 @@ const Crossings = (() => {
           tests++;
           if(proper(3*a,3*b,3*c,3*u,3*v,3*w,p,t)){
             crossings++;
+            if(markedFaces)markedFaces[ids[i]]=markedFaces[ids[j]]=1;
             if(marked)marked[a]=marked[b]=marked[c]=marked[u]=marked[v]=marked[w]=1;
           }
         }

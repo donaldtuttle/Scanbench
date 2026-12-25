@@ -113,7 +113,7 @@ function refPreview(m,d){
 }
 function refHTML(){
  const m=fixed();
- if(!m.f.length)return '<section>'+note('Surface tools need triangles. Open a meshed OBJ, STL, PLY or simple 3MF. Keep the original point cloud for comparison.')+'</section>';
+ if(!m.f.length)return '<section>'+note('Mesh the point cloud in Prepare to use surface tools.')+cloudLink()+'</section>';
  if(proposal)return refPreview(m,proposal.info);
  const pick=refTool>0&&refTool<4;
  let settings='';

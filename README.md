@@ -1,10 +1,25 @@
 # Scanbench
 
-**By Don Tuttle** · OpenAI Codex assisted with the CAD, repair and refinement tools and tests. [Credits and references](docs/credits.md)
+**By Don Tuttle** · OpenAI Codex assisted with the CAD, point cloud, repair and refinement tools and tests. [Credits and references](docs/credits.md)
 
 Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0.2](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
+
+## Turn scanner points into a mesh
+
+Open an OBJ or PLY with points and no faces. In **Prepare → Mesh point cloud**, choose a method based on where the points lie.
+
+| Method | Use it for | Start with |
+| --- | --- | --- |
+| **Surface** | Points measured on a part’s surface, such as a plate with holes | **Maximum edge** at **0** for automatic spacing |
+| **Density** | Points scattered around wires or throughout a volume | **Medium** detail and a **25%** threshold |
+
+Choose **Preview mesh**. Switch between **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density) to check thin walls and openings. Density estimates thickness and can join nearby parts. Choose **Apply mesh** to keep the result. **Undo** restores the points.
+
+For the original Density quads, stay in **Prepare** and choose **Export → OBJ · Quads** immediately after applying. For a Surface mesh, **CAD → Quads + tris** pairs compatible triangles and leaves the others intact.
+
+To try Surface without a scan, choose **Prepare → Try point cloud → Preview mesh** from the starting bracket. The curved plate has one intentional opening. [See how to adjust both methods and check the results](docs/point-cloud.md).
 
 ## From a STEP assembly to separate render meshes
 
@@ -87,6 +102,7 @@ Choose **Open** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Select an O
 ## Save a result
 
 - **CAD → Save OBJ + MTL · ZIP** preserves object names, material assignments and polygon output.
+- **Export → OBJ · Quads** saves the original four-sided faces of an applied Density mesh.
 - **Export → STL** reopens the encoded mesh in memory so you can check the result before saving.
 - **Export → PLY** saves a mesh or point cloud. Outside CAD, **Export → OBJ** saves faces and vertices, or just the vertices of a point cloud.
 - **Compare → Save CSV** records sampled positions and distances in millimeters.
