@@ -13,7 +13,7 @@ example = root / 'examples' / 'cad'
 
 def verify(browser, width, height):
     page = browser.new_page(viewport=dict(width=width, height=height),
-                            has_touch=width < 500, accept_downloads=True)
+                            is_mobile=width < 500, has_touch=width < 500, accept_downloads=True)
     page.set_default_timeout(15000)
     errors, network = [], []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -24,9 +24,16 @@ def verify(browser, width, height):
     def act(key):
         page.locator(f'[data-action="{key}"]').click()
 
-    def upload(files):
+    def upload(files, action=None):
         with page.expect_file_chooser() as chooser:
-            page.locator('#open').click()
+            if action:
+                act(action)
+            else:
+                page.locator('#open').click()
+        # Playwright can supply a file even when a native picker would gray it
+        # out. Check the input as it actually appeared to the OS.
+        assert chooser.value.element.get_attribute('accept') is None
+        assert chooser.value.is_multiple() == (action != 'cadMtl')
         chooser.value.set_files(files)
 
     def export(objects, faces=None):
@@ -85,7 +92,31 @@ def verify(browser, width, height):
     expect(panel).to_contain_text('No open edges')
     upload([example / 'parts-source.obj', example / 'parts.mtl'])
     expect(panel).to_contain_text('Amber')
-    export(2)
+    paired = export(2)
+    for entry in (example / 'parts.mtl').read_bytes().split(b'\n\n'):
+        assert entry.strip() in paired[1]['buffer']
+
+    # Open the OBJ first, with no companion selected. Export once before
+    # attaching the MTL so a stale preview cannot hide a failed color update.
+    upload([example / 'parts-source.obj'], 'cadOpen')
+    expect(panel.locator('[data-action="cadPreview"]')).to_be_visible()
+    expect(panel.locator('[data-action="cadMtl"]')).to_be_in_viewport()
+    plain = export(2)
+    assert plain[0] == paired[0] and plain[1] != paired[1]
+    upload([example / 'parts.mtl'], 'cadMtl')
+    expect(page.locator('#undo')).to_be_enabled()
+    assert export(2) == paired
+    page.locator('#undo').click()
+    assert export(2) == plain
+    page.locator('#redo').click()
+    upload([dict(name='wrong.png', mimeType='image/png', buffer=b'unrelated')], 'cadMtl')
+    expect(page.locator('#notice.error')).to_be_visible()
+    assert export(2) == paired
+    page.locator('#undo').click()
+    upload([dict(name='parts.mtl.txt', mimeType='text/plain',
+                 buffer=(example / 'parts.mtl').read_bytes())], 'cadMtl')
+    expect(panel).to_contain_text('parts.mtl.txt')
+    assert export(2) == paired
     act('cadGroup-1')
     export(6)
     act('cadPart-1')
@@ -98,12 +129,15 @@ def verify(browser, width, height):
     expect(panel).to_contain_text('108 tris')
     export(6)
     assert not errors and not network, (errors, network)
-    print(f'PASS {width} × {height}, STEP, OBJ, MTL, reader verification, isolated edits, undo, ZIP, offline')
+    print(f'PASS {width} × {height}, STEP, OBJ, paired and separate MTL, .txt fallback, reader verification, isolated edits, undo, ZIP, offline')
     page.close()
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv('SCANBENCH_CHROMIUM'))
+    if '--webkit' in sys.argv[2:]:
+        browser = pw.webkit.launch(executable_path=os.getenv('SCANBENCH_WEBKIT'))
+    else:
+        browser = pw.chromium.launch(executable_path=os.getenv('SCANBENCH_CHROMIUM'))
     for viewport in [(1440, 980), (390, 844)]:
         verify(browser, *viewport)
     browser.close()

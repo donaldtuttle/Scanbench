@@ -36,7 +36,8 @@ const CadObj=(()=>{
     let name;
     lines(text,'MTL',(key,s)=>{
       if(key==='newmtl'){
-        name=label(s);colors.set(name,fallback);
+        // A newmtl without Kd must not erase a color on a later import.
+        name=label(s);colors.set(name,null);
         if(colors.size>65536)throw Error('Too many materials.');
       }else if(key==='Kd'){
         if(!name)throw Error('Kd requires a material.');
@@ -164,5 +165,5 @@ const CadObj=(()=>{
     if(!parts.length)throw Error('No polygon faces in OBJ.');
     return parts.map(part=>finish(part,normals));
   }
-  return {read};
+  return {read,readColors};
 })();

@@ -6,6 +6,10 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.0.1](versions/Scanbench-2.0.1.html) · Load OBJ materials separately
+
+The model picker now shows all files and Scanbench checks the selection after you choose it. Open an OBJ, then use **Load MTL** to add colors without replacing the mesh. A plain-text copy also works if a file provider dims the MTL. [iPhone and iPad workflow](docs/cad.md#open-an-obj-and-its-materials)
+
 ## [2.0](versions/Scanbench-2.0.html) · CAD assemblies and polygon output
 
 Open STEP with an optional local reader or load OBJ and MTL together. Select a part to repair or refine, and preview the entire assembly as triangles, mixed quads or convex n-gons. Export OBJ and MTL together by part or by part and material. The STEP example contains a separate plate and bushing.

@@ -50,9 +50,11 @@ function cadPanel(){
  return `<section>
   <div class="row end"><h2>CAD &amp; polygons</h2>${a?act('cadOpen','Open','open','mini'):''}</div>
   ${a?'<p class="cadLabel">'+cadEsc(a.filename)+'</p>':
-    '<p>Keep individual parts, finish assignments and sharp edges. Choose an OBJ and its MTL together.</p>'+
+    '<p>Open an OBJ with its MTL, or open the OBJ first and choose Load MTL for colors.</p>'+
     act('cadOpen','Open STEP or OBJ','open','primary wide')+
     '<div class="row fill">'+act('cadDemo','Try STEP assembly','','mini')+act('cadColors','Try finishes','','mini')+'</div>'}
+  ${a&&!step?`<div class="row end"><span class="cadLabel">${a.mtlName?cadEsc(a.mtlName):'Optional material colors'}</span>${act('cadMtl','Load MTL','open','mini')}</div>
+   ${a.mtlName?'':'<p>If the MTL is dimmed, add .txt to a copy of its name and select the copy.</p>'}`:''}
   </section>${cadAssemblyPanel()}
   ${step?`<section><h3>STEP tessellation</h3>
    ${ctl('Linear deflection','cadDeflection',cadDeflection,'mm',.005)}
@@ -178,10 +180,42 @@ async function cadStepImport(source,filename,replace=false){
  const {parts}=await execute('Tessellating STEP in millimeters…','cadStep',null,null,{...params,buf:source,wasm:StepReader.engine.wasm});
  cadEnter(parts,filename,source,params,replace);
 }
+// Match names on the current meshes. Reimporting the original OBJ here would
+// silently discard edits, selections and per-face material assignments.
+async function cadLoadMtl(file){
+ const session=doc,a=session.cad;
+ if(!a||a.source)throw Error('Open an OBJ first, then choose Load MTL in CAD.');
+ if(preview)throw Error('Apply or discard the current preview first.');
+ if(file.size>16*1024**2)throw Error('Choose an MTL up to 16 MiB.');
+ const mtl=await file.text();
+ if(doc!==session||preview)throw Error('The model changed. Choose Load MTL again.');
+ const {colors}=await execute('Reading material colors…','cadMtl',null,null,{mtl});
+ if(doc!==session)throw Error('The model changed. Choose Load MTL again.');
+ const used=new Set(),matched=new Set();
+ const parts=a.parts.map(part=>{
+   const materials=part.materials.map(material=>{
+     used.add(material.name);
+     const rgb=colors.get(material.name);
+     if(!rgb)return material;
+     matched.add(material.name);
+     return {...material,rgb};
+   });
+   return {...part,materials};
+ });
+ if(!matched.size)throw Error('No matching diffuse colors. Check the OBJ material names and MTL Kd values.');
+ const history='Loaded '+count(matched.size)+' of '+count(used.size)+' material colors';
+ commit({a:parts[a.selected],cad:{...a,parts,mtlName:file.name}},history);
+ refresh();tell(history+'.'+(matched.size<used.size?' Other colors are unchanged.':''));
+}
 async function cadFiles(files,what){
  const input=Array.from(files);
  if(!input.length||pending)return;
- const mtls=input.filter(f=>/\.mtl$/i.test(f.name)),models=input.filter(f=>!mtls.includes(f));
+ if(what==='mtl'){
+   if(input.length!==1||!/\.(mtl|txt)$/i.test(input[0].name))throw Error('Choose one .mtl file or its .txt copy.');
+   return cadLoadMtl(input[0]);
+ }
+ const mtls=input.filter(f=>/\.mtl(?:\.txt)?$/i.test(f.name)),models=input.filter(f=>!mtls.includes(f));
+ if(what!=='moving'&&input.length===1&&mtls.length)return cadLoadMtl(mtls[0]);
  if(models.length!==1||mtls.length>1||mtls.length&&!/\.obj$/i.test(models[0].name))
    throw Error('Choose one model. For OBJ you can include one matching MTL file.');
  const file=models[0],name=file.name;
@@ -201,14 +235,15 @@ async function cadFiles(files,what){
  const mtl=mtls[0]?await mtls[0].text():'';
  const {parts,m}=await execute('Indexing OBJ parts and materials…','cadObj',null,null,{buf,name,mtl,force:what==='cad'});
  if(parts){
-   cadEnter(parts,name,null,{});
-   if(!mtl)tell('Using default colors. Choose OBJ and MTL together for diffuse colors.');
+   cadEnter(parts,name,null,{mtlName:mtl?mtls[0].name:''});
+   if(!mtl)tell('Using default colors. Choose Load MTL to add material colors.');
  }else openGeometry(m,name);
 }
 async function cadAction(key,i){
  const a=doc.cad;
  switch(key){
    case 'cadOpen':chooseFile('cad');return;
+   case 'cadMtl':chooseFile('mtl');return;
    case 'cadReader':await cadReaderDialog();refresh();return;
    case 'cadDemo':case 'cadColors':{
      const bytes=s=>new TextEncoder().encode(s).buffer;

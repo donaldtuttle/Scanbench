@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-APP_DIGEST' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.0 • CAD and mesh repair</title>
+<title>Scanbench 2.0.1 • CAD and mesh repair</title>
 <!-- SCANBENCH_LICENSE -->
 <style>
 *{box-sizing:border-box}
@@ -166,7 +166,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.0.1</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -194,7 +194,7 @@ aside{overflow:hidden}
 <footer><span class="row" style="color:#007363"><span class="dot"></span>Local files</span><span id="verts"></span><span id="faces"></span><span id="stat"></span><span class="mobilehide">mm</span></footer>
 <dialog id="modal"><div class="row end"><h2 id="modalTitle"></h2><button class="flat" title="Close" data-icon="close" id="close"></button></div><div id="dialogContent" class="stack"></div></dialog>
 <div hidden id="busy"><div class="row"><span class="spinner"></span><span id="job"></span><button id="cancel" class="flat mini">Cancel</button></div></div>
-<input hidden type="file" id="files" multiple accept=".stl,.obj,.ply,.3mf,.step,.stp,.mtl">
+<input hidden type="file" id="files" multiple>
 <script type="text/plain" id="worker">
 /* ENGINE */
 </script>

@@ -77,6 +77,7 @@ function work({op,a,b,opt}){
     case 'compare':return Surface.compare(a,b,opt);
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
+    case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
     case 'load':m=Formats.parse(opt.buf,opt.name);break;
     case 'save':return {blob:Formats.exportFile(a,opt.type)};

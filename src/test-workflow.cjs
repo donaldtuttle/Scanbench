@@ -139,6 +139,25 @@ const select=(x,y)=>api.pick(...view.project([x,y,14]));
  assert.equal(cap.mat.filter(x=>x===1).length,26);assert.equal(run.Surgery.audit(cap).boundary,0);
  await go('cadBack');await go('cadPreview');
  assert.ok(api.cadValid().blob.size>100);
+ // Adding colors to an edited OBJ must not reload geometry or lose caps.
+ const painted=get().doc;
+ const swatch=(name,text)=>Object.assign(new Blob([text]),{name});
+ await assert.rejects(api.cadFiles([swatch('other.MTL','newmtl Unused\nKd 1 0 0')],'base'),/No matching/);
+ await assert.rejects(api.cadFiles([swatch('bad.mtl','newmtl Finish\nKd nope')],'mtl'),/Invalid numeric/);
+ await assert.rejects(api.cadFiles([{name:'big.mtl',size:16*1024**2+1}],'mtl'),/16 MiB/);
+ assert.equal(get().doc,painted);assert.ok(api.cadValid());
+ await api.cadFiles([swatch('colors.MTL.txt','newmtl Finish\nKd 0.3 0.1 0.6\nnewmtl Repair\nNs 10')],'mtl');
+ assert.equal(api.cadValid(),null);
+ const changed=get().doc;
+ assert.equal(changed.a,changed.cad.parts[0]);
+ assert.deepEqual(changed.a.materials[0].rgb,[.3,.1,.6]);
+ assert.deepEqual(changed.a.materials.at(-1),cap.materials.at(-1));
+ for(const key of ['p','f','mat','normals'])assert.equal(changed.a[key],cap[key]);
+ assert.equal(changed.cad.parts[1].p,other.p);
+ assert.equal(changed.cad.pins,painted.cad.pins);
+ api.historyStep(true);assert.equal(get().doc,painted);
+ api.historyStep(false);assert.equal(get().doc,changed);
+ console.log('PASS • Late MTL attachment preserves edits, repair faces, pins and undo. Rejected libraries leave the preview intact.');
  await go('demo');
  console.log('PASS • CAD part isolation, seam handling, preview counts, repair material, all refinement modes and assembly undo.');
  // Interactive repair on the real embedded example, plus both layers of a pair.

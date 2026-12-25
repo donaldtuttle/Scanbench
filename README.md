@@ -4,15 +4,17 @@
 
 Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Explore all eight versions](CHANGELOG.md)
+**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.0.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
 
 ## From a STEP assembly to separate render meshes
 
-In the [2.0 download](Scanbench.html), choose **CAD → Try STEP assembly**. Enable the optional reader from npm or choose a previously saved package. Click the bushing, isolate it and inspect the bore. Return to **Assembly**, choose **N-gons** and click **Preview polygon output**.
+In [Scanbench](Scanbench.html), choose **CAD → Try STEP assembly**. Enable the optional reader from npm or choose a previously saved package. Click the bushing, isolate it and inspect the bore. Return to **Assembly**, choose **N-gons** and click **Preview polygon output**.
 
 ![Scanbench 2.0 showing a plate with a separate bushing and polygon output counts.](docs/cad.png)
 
 The example goes from **1,568 triangles to 850 faces** with 632 quads, 34 larger polygons and 184 triangles. Choose **By part** to keep a closed part with several materials. **Part + material** creates separate meshes for each finish at export. Save the ZIP and extract the OBJ and MTL together.
+
+**On iPhone or iPad**, extract the ZIP in Files. Open the OBJ first, then choose **CAD → Load MTL** and select the matching MTL. If Files still dims it, duplicate the MTL and add `.txt` to the copy’s name. Load the copy with **Load MTL**. [See the file steps](docs/cad.md#open-an-obj-and-its-materials).
 
 **Try finishes** opens two touching parts with three finishes each. The working parts stay separate and the color boundaries remain connected during repair. [See the CAD guide, test results and limits](docs/cad.md).
 
@@ -72,7 +74,7 @@ with one Node.js command. These examples use simulated damage. The rescan rules 
 
 ## Work with your own scan
 
-Choose **Open** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Select an OBJ and its MTL together for colors. Your geometry stays in the browser.
+Choose **Open** to load an STL, OBJ, PLY or supported Revo Scan 3MF. Select an OBJ and its MTL together or add colors later with **Load MTL**. Your geometry stays in the browser.
 
 - **Register** matches two passes of the same part. **Align** squares the part to XYZ.
 - **Mirror** rebuilds a broken side from the intact half. **Repair → Find holes** lets you select individual gaps.
