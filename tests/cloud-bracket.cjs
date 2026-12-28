@@ -231,10 +231,17 @@ function checkDense(d){
   assert(d.outputToReference.within_025_pct>90,d.name+' created unsupported surfaces');
 }
 const dense=sampleBracket();
+function diagnostic(name,rows){
+  const {info}=work({op:'analyzeCloud',a:cloud(shuffled(rows)),opt:{}});
+  console.log(JSON.stringify({diagnostic:name,...info}));
+  assert.equal(info.recommendation,'surface');
+}
+diagnostic('even',dense);
 run('even',dense,bracket,checkDense);
 const noise=rng(765);
 // Delete an 8 mm disk on the upper surface and add ±0.03 mm noise per axis.
 const noisy=dense.filter(([x,y,z])=>z<13.5||Math.hypot(x+35,y-7)>4).map(q=>q.map(x=>x+(noise()-.5)*.06));
+diagnostic('dropout',noisy);
 run('dropout',noisy,m=>({
   ...bracket(m),gap_mm:rnd(work({op:'compare',a:cloud([[-35,7,14]]),b:m,opt:{}}).values[0])
 }),d=>{

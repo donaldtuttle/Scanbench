@@ -52,7 +52,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();clearRepair();cloudPreview=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();cloudPreview=null;cloudDiag=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -64,7 +64,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
- if(cloudPreview)return cloudAction('cloudDiscard');
+ if(cloudPreview||cloudDiag)return cloudAction('cloudDiscard');
  if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
@@ -77,6 +77,7 @@ function historyStep(back){
 }
 function scene(){
  if(tab==='CAD')return cadScene();
+ if(cloudDiag)return cloudDiagScene();
  if(cloudPreview)return {items:[{mesh:cloudPreview.view?preview:fixed(),mask:cloudPreview.mask,moving:!!(doc.b&&which)}],wire:cloudPreview.view===2,markers:[]};
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
@@ -118,6 +119,7 @@ function updateStatus(){
  }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(cloudDiag)$('tip').textContent='Analysis preview · Drag to orbit';
  if(cloudPreview)$('tip').textContent='Compare the original points with the mesh    ·    Drag to orbit';
  if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll or use + and − to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
@@ -134,6 +136,7 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(cloudDiag){$('panel').innerHTML=cloudDiagReview();return}
  if(cloudPreview){$('panel').innerHTML=cloudReview();return}
  if(tab==='CAD'){
    $('panel').innerHTML=cadPanel();
@@ -175,7 +178,7 @@ function panel(){
    if(!m.f.length)top=cloudControls(layer);
    else if(m.quads)top+=densityExportCard(m);
    const crop=mode==='inside'||mode==='outside';
-   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
+   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide')+act('cloudUneven','Try uneven scan','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
      <div class="row fill">${act('inside','Keep inside','','mini'+(mode==='inside'?' active':''))}${act('outside','Erase inside','','mini'+(mode==='outside'?' active':''))}</div>
      ${crop?act('stop','Cancel selection','close','mini'):''}
    </section><section><h3>Trim the scan bed</h3>
@@ -183,8 +186,8 @@ function panel(){
      <div class="row">${field('height',0.3,'mm',.05)}${act('trim','Keep above Z')}</div>
      <p>This can remove contact surfaces and leave holes. Use Undo if the trim cuts into the part.</p>
    </section><section><h3>Remove noise</h3><p>Filter isolated vertices by local spacing. Lower values remove more. Check thin tabs for damage.</p>
-     <div class="row end"><label class="label" for="cutoff">Cutoff</label><div style="width:130px">${field('cutoff',kStd,'σ',.1)}</div></div>
-     ${act('clean','Filter outliers','','wide')}
+     ${m.f.length?`<div class="row end"><label class="label" for="cutoff">Cutoff</label><div style="width:130px">${field('cutoff',kStd,'σ',.1)}</div></div>
+     ${act('clean','Filter outliers','','wide')}`:act('cloudAnalyzeOutliers','Preview outliers','eye','wide')}
      ${act('largest','Keep largest surface','','wide',!m.f.length)}
      <p>Largest uses connected triangle count. Crop away the table first.</p>
    </section><section><h3>Set scale</h3><div class="row">${field('scale',1,'×') }${act('scale','Scale XYZ')}</div><p>Coordinates are read as mm. Use 25.4 for source inches or 1,000 for meters.</p></section>`;
@@ -438,7 +441,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
-   if(cloudPreview)return cloudAction('cloudDiscard');
+   if(cloudPreview||cloudDiag)return cloudAction('cloudDiscard');
    if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }

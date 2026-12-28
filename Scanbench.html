@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/Ggtw+Qh2j6ntKQyYSgwvSYm2pd4NZWfmknUTwHPwyA=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
-<title>Scanbench 2.1.1 • Point clouds, CAD and mesh repair</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ei80kjGY+w/DjiiWCAKtJWX2tmaVmgaz1Nfd8zRQmVg=' 'unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz; base-uri 'none'; form-action 'none'">
+<title>Scanbench 2.3 • Point clouds, CAD and mesh repair</title>
 <!--
 MIT License
 
@@ -88,6 +88,10 @@ section:first-child{padding-top:0}
 .note b{font-weight:650}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);vertical-align:1px}
 .cloudRetry{justify-content:space-between}
 .cloudRetry button{min-height:44px;flex:none;touch-action:manipulation}
+.segments button[data-action^="cloudMethod-"]{min-height:44px;touch-action:manipulation}
+.cloudDiagnostic button{min-height:44px;touch-action:manipulation}
+.cloudDiagnostic .segments button{font-size:11px;padding:3px 4px}
+.cloudDiagnostic .note div{margin-top:3px}
 #dims{background:#fafbfc;border-top:1px solid var(--line);padding:14px 20px 18px}
 #dims .row.end{font-size:11px;color:var(--text);letter-spacing:.75px;font-weight:650;text-transform:uppercase}
 #dims .row.fill{margin-top:8px;gap:1px}
@@ -195,7 +199,7 @@ aside{overflow:hidden}
 </head>
 <body>
 <header>
- <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.1.1</small></span></div>
+ <div class="logo"><svg viewBox="0 0 36 36" stroke="none" style="stroke:none"><rect width="36" height="36" rx="9" fill="#00766a"/><path d="M6 11L16 5V30L6 24Z" fill="#fff"/><path d="M20 5L30 11V24L20 30Z" fill="#9ce3cf"/><path d="M6 13L16 19M20 19L30 13" stroke="#00766a" stroke-width="2"/></svg><span>Scanbench <small style="font-size:11px;color:#617585;letter-spacing:0">2.3</small></span></div>
  <span class="split"></span><span id="title"></span><span id="badge">DEMO</span><div class="grow"></div>
  <button id="undo" class="flat" title="Undo (Ctrl+Z)" data-icon="undo"></button>
  <button id="redo" class="flat" title="Redo (Ctrl+Y)" data-icon="redo"></button>
@@ -4488,7 +4492,7 @@ const CadWorker=(()=>{
 // from a local tangent plane. See docs/credits.md for related prior work.
 const CloudMesh=(()=>{
   'use strict';
-  const LIMIT=65536,K=24;
+  const LIMIT=65536,K=24,AUTO=1.95,EXPANSION=1.4;
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const unit=v=>{const d=Math.hypot(...v);return d?v.map(x=>x/d):[0,0,0]};
@@ -4528,8 +4532,8 @@ const CloudMesh=(()=>{
     return {points:out,voxel};
   }
 
-  function neighbors(p){
-    const n=p.length/3,k=Math.min(K,n-1),ids=new Uint32Array(k*n);
+  function neighbors(p,limit=K){
+    const n=p.length/3,k=Math.min(limit,n-1),ids=new Uint32Array(k*n);
     const dist=new Float64Array(k),local=new Float64Array(n);
     let row,first,used;
     // The same kd tree as ICP. The farthest of k retained points bounds
@@ -4643,14 +4647,35 @@ const CloudMesh=(()=>{
     return {normal,flat};
   }
 
+  // In Auto only, allow a larger triangle in a genuinely sparser patch.
+  // Use a low quantile across nearby sites so one-sided support at a rim
+  // or one far-away point cannot inflate the local spacing by itself.
+  function supportLimits(p,{ids,k,local,spacing},maxEdge){
+    const n=local.length,limit=new Float64Array(n);
+    if(k<8)return limit;
+    const nearby=new Float64Array(9);
+    for(let i=0;i<n;i++){
+      if(local[i]<=spacing*1.10)continue;
+      nearby[0]=local[i];
+      for(let j=0;j<8;j++)nearby[j+1]=local[ids[i*k+j]];
+      const support=Math.min(local[i],nearby.sort()[2]);
+      if(support<=spacing*1.10)continue;
+      const near=delta(p,i,ids[i*k+1]);
+      limit[i]=Math.min(maxEdge*EXPANSION,1.70*support,1.85*Math.sqrt(dot(near,near)));
+    }
+    return limit;
+  }
+
   // In the local tangent plane, clip a perpendicular bisector against all
   // the other sites. Each finite upper endpoint proposes one incident
   // triangle. Use full 3-D squared distances on the right side, so points
   // on a different surface don't collapse onto this one. A tiny stable
   // weight breaks ties on exactly circular samples such as square grids.
-  function propose(p,nn,maxEdge){
+  function propose(p,nn,maxEdge,extra,crease){
     const {ids,k,local,spacing}=nn,n=p.length/3;
     const votes=new Map(),planes=new Array(n);
+    const extended=extra?new Map():null;
+    const limits=extra?supportLimits(p,nn,maxEdge):null;
     const weight=new Float64Array(n);
     for(let i=0;i<n;i++){
       let t=Math.imul(i+1,0x9e3779b1);
@@ -4693,38 +4718,99 @@ const CloudMesh=(()=>{
           else if(rem<0){last=-1;break}
           if(lo>=hi)break;
         }
-        if(last<0||lo>=hi||(rhs[j]**2+hi**2)>den*(maxEdge*.64)**2)continue;
+        if(last<0||lo>=hi)continue;
+        const radius2=rhs[j]**2+hi**2;
+        const standard=radius2<=den*(maxEdge*.64)**2;
+        const grow=extra&&limits[i]>maxEdge&&radius2<=den*(limits[i]*.60)**2;
+        if(!standard&&!grow)continue;
         const m=sites[j],s=sites[last];
         const a=Math.min(i,m,s),c=Math.max(i,m,s),b=i+m+s-a-c;
         const key=(a*n+b)*n+c;
-        votes.set(key,(votes.get(key)||0)+1);
+        if(standard)votes.set(key,(votes.get(key)||0)+1);
+        if(grow)extended.set(key,(extended.get(key)||0)+1);
       }
     }
     function misses({slab,normal,center},u,v,s,t){
       return slab&&(Math.abs(s*dot(normal,u)-center)>slab||Math.abs(t*dot(normal,v)-center)>slab);
     }
     const faces=[];
-    for(const [key,support] of votes){
-      if(support<2)continue;
-      const c=key%n,b=Math.floor(key/n)%n,a=Math.floor(key/n/n);
-      if(!planes[a]||!planes[b]||!planes[c])continue;
-      const ab=delta(p,a,b),ac=delta(p,a,c),bc=delta(p,b,c);
-      const d=Math.max(dot(ab,ab),dot(ac,ac),dot(bc,bc));
-      if(d>maxEdge**2*(1+1e-12))continue;
-      // Even a single vertex with a reliable two-layer fit can veto a bridge.
-      if(misses(planes[a],ab,ac,1,1)||misses(planes[b],ab,bc,-1,1)||misses(planes[c],ac,bc,-1,-1))continue;
-      const normal=cross(ab,ac),area=Math.sqrt(dot(normal,normal));
-      if(!(area>.035*d))continue;
-      const fit=Math.min(...[a,b,c].map(i=>Math.abs(dot(planes[i].normal,normal))/area));
-      if(fit<.38)continue;
-      faces.push({a,b,c,score:support+.3*fit+.5*area/d});
+    function collect(map,out,additional){
+      for(const [key,support] of map){
+        if(additional&&support!==3)continue;
+        if(support<2&&(!crease||additional))continue;
+        const c=key%n,b=Math.floor(key/n)%n,a=Math.floor(key/n/n);
+        if(!planes[a]||!planes[b]||!planes[c])continue;
+        const ab=delta(p,a,b),ac=delta(p,a,c),bc=delta(p,b,c);
+        const d=Math.max(dot(ab,ab),dot(ac,ac),dot(bc,bc));
+        const longer=d>maxEdge**2*(1+1e-12);
+        if(longer!==additional)continue;
+        if(additional){
+          if(d>Math.min(limits[a],limits[b],limits[c])**2)continue;
+          // Only the diagonal may exceed the standard edge cap. Both other
+          // sides must supply a short path between its endpoints. This keeps
+          // separate groups farther apart than the base cap disconnected.
+          const short=maxEdge**2*(1+1e-12);
+          if((dot(ab,ab)>short)+(dot(ac,ac)>short)+(dot(bc,bc)>short)>1)continue;
+          // Keep larger triangles off mixed planes and recognized parallel layers.
+          if([a,b,c].some(i=>!planes[i].flat||planes[i].slab))continue;
+        }
+        // Even a single vertex with a reliable two-layer fit can veto a bridge.
+        if(misses(planes[a],ab,ac,1,1)||misses(planes[b],ab,bc,-1,1)||misses(planes[c],ac,bc,-1,-1))continue;
+        const normal=cross(ab,ac),area=Math.sqrt(dot(normal,normal));
+        if(!(area>.035*d))continue;
+        const fit=Math.min(...[a,b,c].map(i=>Math.abs(dot(planes[i].normal,normal))/area));
+        if(crease&&!additional){
+          // Two mutually agreeing planes may support a triangle at a shared crease,
+          // even when the third vertex's single estimated normal belongs to the other face.
+          // Normal agreement alone permits a slanted triangle at a sparse or
+          // nonplanar edge. Its interior must also lie within one tenth of
+          // the local fourth-neighbor spacing of the agreeing tangent plane.
+          const center=[0,1,2].map(k=>(p[3*a+k]+p[3*b+k]+p[3*c+k])/3);
+          const aligned=[a,b,c].filter(i=>{
+            const d=center.map((x,k)=>x-p[3*i+k]);
+            return Math.abs(dot(planes[i].normal,normal))/area>=.88&&
+              Math.abs(dot(planes[i].normal,d))<=.10*local[i];
+          }).length;
+          const strong=[a,b,c].some(i=>planes[i].flat&&Math.abs(dot(planes[i].normal,normal))/area>=.96&&
+            Math.abs(dot(planes[i].normal,center.map((x,k)=>x-p[3*i+k])))<=.10*local[i]);
+          if(area>.15*d&&[a,b,c].every(i=>!planes[i].slab)&&
+             (aligned>=2&&[a,b,c].some(i=>planes[i].flat)||aligned===1&&strong&&area>.25*d))
+            crease.push({a,b,c,support,aligned,score:support+.5*area/d});
+        }
+        if(fit<.38||support<2)continue;
+        if(additional&&(fit<.975||area<.30*d))continue;
+        out.push({a,b,c,score:support+.3*fit+.5*area/d});
+      }
+      out.sort((a,b)=>b.score-a.score);
     }
-    return faces.sort((a,b)=>b.score-a.score);
+    collect(votes,faces,false);
+    if(extra)collect(extended,extra,true);
+    return faces;
   }
 
-  // Strongest local agreement first. Avoid triangles folded back onto
-  // an occupied side, and never admit a third face to the same edge.
-  function assemble(p,faces,screen=true){
+  // Flood short links from the original mesh only when a proposed patch
+  // has no shared edge with it. A sparse, separate part may have no
+  // accepted legacy triangle of its own. Keep substantial isolated patches
+  // while suppressing scattered islands beside an already sampled surface.
+  function linkedToBase(p,f,supported,nn){
+    const {ids,k,spacing}=nn,cap2=(AUTO*spacing)**2*(1+1e-12);
+    const seen=new Uint8Array(p.length/3),queue=new Uint32Array(seen.length);
+    let end=0;
+    function enter(i){if(!seen[i]){seen[i]=1;queue[end++]=i}}
+    for(let i=0;i<3*supported;i++)enter(f[i]);
+    for(let i=0;i<end;i++){
+      const a=queue[i];
+      for(let j=0;j<k;j++){
+        const b=ids[a*k+j],d=delta(p,a,b);
+        if(dot(d,d)>cap2)break;
+        enter(b);
+      }
+    }
+    return seen;
+  }
+
+  // Strongest local agreement first. Reject folds and third faces on an edge.
+  function assemble(p,faces,screen=true,base=faces.length,nn=null){
     const n=p.length/3,edge=new Map(),f=[],mate=new Int32Array(3*faces.length).fill(-1);
     const next=i=>i%3===2?i-2:i+1;
     const key=(a,b)=>Math.min(a,b)*n+Math.max(a,b);
@@ -4734,9 +4820,13 @@ const CloudMesh=(()=>{
       const ab=delta(p,a,b),u=cross(ab,delta(p,a,c)),v=cross(ab,delta(p,a,f[next(next(i))]));
       return dot(u,v)<=.10*Math.sqrt(dot(u,u)*dot(v,v));
     };
-    for(const {a,b,c} of faces){
+    // Additional candidates are processed only after every standard face.
+    let supported=0;
+    for(let candidate=0;candidate<faces.length;candidate++){
+      const {a,b,c}=faces[candidate];
       const i=edge.get(key(a,b)),j=edge.get(key(b,c)),k=edge.get(key(c,a));
       if(!compatible(i,a,b,c)||!compatible(j,b,c,a)||!compatible(k,c,a,b))continue;
+      if(candidate<base)supported++;
       const start=f.length;
       f.push(a,b,c);
       for(let t=start;t<start+3;t++){
@@ -4745,11 +4835,12 @@ const CloudMesh=(()=>{
         else{mate[t]=other;mate[other]=t}
       }
     }
-    if(!f.length)throw Error('No supported triangles. Check spacing, increase the edge limit or try a denser scan.');
+    if(!supported)throw Error('No supported triangles. Check spacing, increase the edge limit or try a denser scan.');
 
     // Propagate winding across each edge-connected patch. Use positive
     // signed volume on closed shells. Open patches have no intrinsic outside.
     const flip=new Int8Array(f.length/3),queue=new Uint32Array(f.length/3);
+    let orphan=null,linked=null;
     for(let start=0;start<flip.length;start++)if(!flip[start]){
       const origin=f[start*3];
       let end=1,volume=0;
@@ -4766,7 +4857,28 @@ const CloudMesh=(()=>{
           flip[r]=(f[u]===f[v]?-1:1)*flip[t];queue[end++]=r;
         }
       }
+      // Original faces occupy the prefix. Any new component first visited
+      // beyond that prefix lacks an edge connection to the measured patch.
+      if(start>=supported){
+        let reject=end<16;
+        if(!reject){
+          linked??=linkedToBase(p,f,supported,nn);
+          for(let j=0;j<end&&!reject;j++){
+            const a=queue[j]*3;
+            reject=linked[f[a]]||linked[f[a+1]]||linked[f[a+2]];
+          }
+        }
+        if(reject){
+          orphan??=new Uint8Array(flip.length);
+          for(let j=0;j<end;j++)orphan[queue[j]]=1;
+        }
+      }
       if(volume<0)for(let j=0;j<end;j++)flip[queue[j]]*=-1;
+    }
+    if(orphan){
+      const kept=[];
+      for(let t=0;t<f.length;t+=3)if(!orphan[t/3])kept.push({a:f[t],b:f[t+1],c:f[t+2]});
+      return assemble(p,kept,screen,supported,nn);
     }
     // Compact only vertices that have triangle support. Separate fans
     // that touch only at one point, rather than welding two surfaces.
@@ -4798,28 +4910,215 @@ const CloudMesh=(()=>{
     if(screen){
       const bad=new Uint8Array(f.length/3);
       if(Crossings.check(m,null,bad).crossings){
+        // An extra face must never cost a pre-existing face. Rebuild the
+        // standard patch before applying the original crossing screen.
+        if(flip.length>supported)return assemble(p,faces.slice(0,base));
         const kept=[];
         for(let t=0;t<f.length;t+=3)if(!bad[t/3])kept.push({a:f[t],b:f[t+1],c:f[t+2]});
         return {...assemble(p,kept,false),omitted:bad.length-kept.length};
       }
     }
-    return {m,used:unique};
+    return {m,used:unique,recovered:flip.length-supported};
   }
 
-  function run(input,{maxEdge=0}={}){
+  // Revisit short, locally proposed faces against actual screened topology.
+  // Start with two free edges; allow one only with two votes and two aligned
+  // normals. Weak single-plane proposals also need an observed sharp corner.
+  function finishCreases(p,base,proposals,nn){
+    if(!proposals.length)return;
+    const n=p.length/3,edge=new Map(),vertex=new Map(),faces=[];
+    const id=(a,b)=>Math.min(a,b)*n+Math.max(a,b);
+    const coord=(p,i)=>[p[3*i],p[3*i+1],p[3*i+2]].join(',');
+    for(let i=0;i<n;i++)vertex.set(coord(p,i),i);
+    const old=Array.from({length:base.m.p.length/3},(_,i)=>vertex.get(coord(base.m.p,i)));
+    function add(a,b,c){
+      faces.push({a,b,c});
+      for(const [i,j] of [[a,b],[b,c],[c,a]]){
+        const key=id(i,j);
+        const o=edge.get(key);
+        if(o)o.push(a+b+c-i-j);else edge.set(key,[a+b+c-i-j]);
+      }
+    }
+    for(let i=0;i<base.m.f.length;i+=3)add(...[0,1,2].map(j=>old[base.m.f[i+j]]));
+    const count=faces.length;
+    proposals.sort((a,b)=>b.score-a.score);
+    for(let round=0;round<5;round++){
+      const before=faces.length;
+      for(const {a,b,c,support,aligned} of proposals){
+        const sides=[[a,b,c],[b,c,a],[c,a,b]];
+        const links=sides.map(([i,j])=>edge.get(id(i,j))||[]);
+        if(links.some(x=>x.length>=2)||links.filter(x=>x.length===1).length<(support>=2&&aligned>=2&&round>=2?1:2))continue;
+        if(aligned===1){
+          // Need evidence of both incident surface planes where this corner
+          // lacks a second agreeing point normal.
+          const fit=sides.flatMap(([i,j,k],e)=>{
+            const q=links[e];
+            if(!q.length)return [];
+            const ab=delta(p,i,j),u=cross(ab,delta(p,i,k)),v=cross(ab,delta(p,i,q[0]));
+            return [Math.abs(dot(u,v))/Math.sqrt(dot(u,u)*dot(v,v))];
+          });
+          if(!fit.some(x=>x>=.97)||!fit.some(x=>x<=.35))continue;
+        }
+        // Reject repeated triangles and incompatible incident normals before assembly.
+        if(sides.some(([i,j,k],e)=>{
+          const q=links[e];
+          if(!q.length)return false;
+          const ab=delta(p,i,j),u=cross(ab,delta(p,i,k)),v=cross(ab,delta(p,i,q[0]));
+          return dot(u,v)>.10*Math.sqrt(dot(u,u)*dot(v,v));
+        }))continue;
+        add(a,b,c);
+      }
+      if(before===faces.length&&round>=2)break;
+    }
+    if(faces.length===count)return;
+    let trial=assemble(p,faces,false,count,nn);
+    if(trial.m.f.length/3!==faces.length)return;
+    const bad=new Uint8Array(faces.length);
+    if(Crossings.check(trial.m,null,bad).crossings){
+      const kept=faces.filter((_,i)=>i<count||!bad[i]);
+      if(kept.length===count)return;
+      trial=assemble(p,kept,true,count,nn);
+      if(trial.m.f.length/3!==kept.length)return;
+    }
+    return {...trial,recovered:base.recovered+trial.recovered};
+  }
+
+  function run(input,{maxEdge=0,advanced=false}={}){
     if(!input?.p||input.p.length%3||input.p.length<9||input.f?.length)
       throw Error('Open a point cloud with at least three points and no faces.');
     if(!Number.isFinite(maxEdge)||maxEdge<0)throw Error('Use 0 for automatic spacing or a positive edge length.');
     for(const v of input.p)if(!Number.isFinite(v))throw Error('Invalid point coordinates.');
     const {points:p,voxel}=sample(input.p),nn=neighbors(p);
-    const limit=maxEdge||1.95*nn.spacing;
-    const faces=propose(p,nn,limit);
-    const {m,used,omitted=0}=assemble(p,faces);
+    const limit=maxEdge||AUTO*nn.spacing;
+    const extra=advanced&&!maxEdge?[]:null;
+    const crease=extra?[]:null;
+    const faces=propose(p,nn,limit,extra,crease);
+    let result=extra?.length?assemble(p,faces.concat(extra),true,faces.length,nn):assemble(p,faces);
+    let now=Quality.audit(result.m);
+    if(result.recovered&&(now.nonmanifold||now.inconsistent||now.degenerate||now.crossings)){
+      result=assemble(p,faces);now=Quality.audit(result.m);
+    }
+    if(crease?.length){
+      const original=result,originalAudit=now;
+      for(const set of [crease.filter(t=>t.aligned>=2),crease.filter(t=>t.aligned===1)]){
+        const trial=finishCreases(p,result,set,nn);
+        if(trial){
+          const audit=Quality.audit(trial.m);
+          if(!audit.nonmanifold&&!audit.inconsistent&&!audit.degenerate&&!audit.crossings){
+            result=trial;now=audit;
+          }
+        }
+      }
+      // Hold both recovery stages as one transaction: the second may close
+      // the first stage's temporary boundary. Never keep a net expansion.
+      if(now.boundary>originalAudit.boundary||now.components>originalAudit.components){
+        result=original;now=originalAudit;
+      }
+    }
+    const {m,used,omitted=0,recovered=0}=result;
     m.box=bounds(m);
-    return {m,info:{input:input.p.length/3,samples:p.length/3,used,voxel,omitted,
-      spacing:nn.spacing,maxEdge:limit,now:Quality.audit(m)}};
+    const info={input:input.p.length/3,samples:p.length/3,used,voxel,omitted,
+      spacing:nn.spacing,maxEdge:extra?limit*EXPANSION:limit,now};
+    if(advanced)Object.assign(info,{advanced:true,autoEdge:!maxEdge,recovered});
+    return {m,info};
   }
-  return {run};
+  return {run,neighbors};
+})();
+
+// Point diagnostics for measured, unoriented XYZ data.
+// Uses CloudMesh's neighborhood search and Registration's Jacobi eigensolver.
+// The recommendation is a geometric heuristic, not a scanner-confidence score.
+const CloudAnalysis=(()=>{
+ const LIMIT=250000,K=16,DEFAULT=4;
+ const median=a=>quantile(a,.5);
+ const quantile=(a,q)=>{const x=(a.length-1)*q,i=Math.floor(x);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(x-i)};
+ const sorted=a=>Float64Array.from(a).sort();
+ function analyze(source){
+  const p=source?.p,n=p?.length/3;
+  if(!Number.isInteger(n)||n<12||source.f?.length)throw Error('Analyze a point cloud with at least 12 distinct points.');
+  if(n>LIMIT)throw Error('Analysis supports up to 250,000 points per pass. Crop to a region first. Meshing limits are unchanged.');
+  // Exact duplicates are mapped back to the source only after analysis.
+  // Stable XYZ order also keeps neighborhood ties independent of file order.
+  const order=Uint32Array.from({length:n},(_,i)=>i),map=new Uint32Array(n);
+  const cmp=(a,b)=>p[3*a]-p[3*b]||p[3*a+1]-p[3*b+1]||p[3*a+2]-p[3*b+2];
+  for(const x of p)if(!Number.isFinite(x))throw Error('Invalid point coordinates.');
+  order.sort(cmp);
+  const unique=[];
+  for(const i of order){
+   if(!unique.length||cmp(i,unique.at(-1)))unique.push(i);
+   map[i]=unique.length-1;
+  }
+  const m=unique.length;
+  if(m<12)throw Error('Analysis needs at least 12 distinct points.');
+  const xyz=new Float64Array(3*m);
+  for(let i=0;i<m;i++)xyz.set(p.subarray(unique[i]*3,unique[i]*3+3),i*3);
+  const nn=CloudMesh.neighbors(xyz,K),{ids,k,local}=nn;
+  const distances=new Float64Array(m),nearest=new Float64Array(m),type=new Uint8Array(m),norm=new Float32Array(3*m);
+  // Center the neighborhood (including the measured point). Eigenvalues
+  // lambda1 >= lambda2 >= lambda3 describe local line, plane or volume.
+  for(let i=0;i<m;i++){
+   const o=3*i;let sx=0,sy=0,sz=0,xx=0,yy=0,zz=0,xy=0,xz=0,yz=0,s=0;
+   for(let j=0;j<k;j++){
+    const h=3*ids[i*k+j],x=xyz[h]-xyz[o],y=xyz[h+1]-xyz[o+1],z=xyz[h+2]-xyz[o+2];
+    if(j===0)nearest[i]=Math.hypot(x,y,z);
+    if(j<8)s+=Math.hypot(x,y,z);
+    sx+=x;sy+=y;sz+=z;xx+=x*x;yy+=y*y;zz+=z*z;xy+=x*y;xz+=x*z;yz+=y*z;
+   }
+   distances[i]=s/Math.min(8,k);
+   const t=1/(k+1),v=Registration.eigen([xx-sx*sx*t,xy-sx*sy*t,xz-sx*sz*t,xy-sx*sy*t,yy-sy*sy*t,yz-sy*sz*t,xz-sx*sz*t,yz-sy*sz*t,zz-sz*sz*t],3);
+   const [a,b,c]=v.map(e=>Math.max(0,e.value));
+   if(!(a>0)||!(local[i]>0))continue;
+   const linear=b/a,scatter=b?c/b:1;
+   if(linear>=.15&&scatter<=.18){
+    type[i]=1;
+    // PCA has no absolute sign. Store an axis with deterministic sign,
+    // draw a centered segment, and do not claim inside/outside orientation.
+    let normal=v[2].axis,major=normal.reduce((a,x,i)=>Math.abs(x)>Math.abs(normal[a])?i:a,0);
+    if(normal[major]<0)normal=normal.map(x=>-x);
+    norm.set(normal,o);
+   }else if(linear<.12||(scatter>.35&&c/a>.05))type[i]=2;
+  }
+  const d=sorted(distances),med=median(d),scale=Math.max(1.4826*median(sorted(distances.map(x=>Math.abs(x-med)))),.15*med);
+  const uscores=new Float32Array(m);
+  let skin=0,volume=0,mixed=0,isolated=0;
+  for(let i=0;i<m;i++){
+   // A global robust 8-neighbor score alone deletes legitimate sparse
+   // surfaces. Require independent local isolation against the nearest
+   // point's fourth-neighbor spacing. Dense disconnected clusters remain.
+   const reference=local[ids[i*k]];
+   const ratio=reference>0?nearest[i]/reference:0;
+   uscores[i]=Math.max(0,Math.min((distances[i]-med)/scale,2*(ratio-1)));
+   if(uscores[i]>DEFAULT){isolated++;continue}
+   if(type[i]===1)skin++;else if(type[i]===2)volume++;else mixed++;
+  }
+  const eligible=m-isolated,planar=eligible?skin/eligible:0,distributed=eligible?volume/eligible:0;
+  const recommendation=eligible<32?'uncertain':planar>=.70?'surface':distributed>=.70?'density':'uncertain';
+  const spacings=new Float32Array(n),normals=new Float32Array(3*n),scores=new Float32Array(n);
+  let reliable=0,flagged=0;
+  for(let i=0;i<n;i++){
+   const j=map[i];spacings[i]=local[j];scores[i]=uscores[j];
+   if(uscores[j]>DEFAULT)flagged++;
+   if(type[j]===1&&uscores[j]<=DEFAULT){normals.set(norm.subarray(3*j,3*j+3),3*i);reliable++}
+  }
+  const stats=sorted(local);
+  return {spacings,normals,scores,info:{input:n,unique:m,eligible,planar,distributed,mixed:eligible?mixed/eligible:0,
+    recommendation,reliable,flagged,spacingMedian:median(stats),spacingP95:quantile(stats,.95),
+    distanceMedian:med,threshold:DEFAULT}};
+ }
+ function flags(scores,threshold=DEFAULT){
+  if(!Number.isFinite(threshold)||threshold<2||threshold>8)throw Error('Sensitivity must be between 2 and 8.');
+  return Uint8Array.from(scores,s=>s>threshold?1:0);
+ }
+ function filter(source,mask){
+  const n=source.p.length/3;
+  if(source.f.length||mask.length!==n)throw Error('Outlier preview no longer matches the source.');
+  let kept=0;for(const x of mask)if(!x)kept++;
+  if(kept<12)throw Error('Too few points would remain. Choose a higher cutoff.');
+  const p=new source.p.constructor(3*kept);
+  for(let i=0,j=0;i<n;i++)if(!mask[i]){p.set(source.p.subarray(i*3,i*3+3),j);j+=3}
+  const m={p,f:new Uint32Array(0)};m.box=bounds(m);return m;
+ }
+ return {analyze,flags,filter,LIMIT};
 })();
 
 // Density is an inferred envelope, not a measurement of the original skin.
@@ -5042,6 +5341,7 @@ function work({op,a,b,opt}){
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
     case 'meshCloud':return CloudMesh.run(a,opt);
+    case 'analyzeCloud':return CloudAnalysis.analyze(a);
     case 'densityCloud':return Density.run(a,opt);
     case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
@@ -5087,6 +5387,7 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
    }
    for(const mask of out.wires||[])buffers.push(mask.buffer);
    if(out.values)buffers.push(out.values.buffer);
+   for(const key of ['spacings','normals','scores'])if(out[key])buffers.push(out[key].buffer);
    if(out.centers)buffers.push(out.centers.buffer);
    self.postMessage(out,buffers)}
   catch(err){self.postMessage({error:err.message||String(err)})}
@@ -5330,6 +5631,18 @@ function cloudDemo(){
  return m;
 }
 
+// Same plate as the offline preview test. The grid coarsens beyond x=22
+// and the intentional opening is in the densely sampled part.
+function unevenCloudDemo(){
+ const xyz=[];
+ for(let x=0;x<=22;x++)for(let y=0;y<=25;y++)
+   if(x<8||x>11||y<10||y>13)xyz.push(x,y,0);
+ for(let x=1;x<=10;x++)for(let y=0;y<=16;y++)xyz.push(22+x*25/16,y*25/16,0);
+ const m={p:new Float32Array(xyz),f:new Uint32Array()};
+ m.box=bounds(m);
+ return m;
+}
+
 "use strict";
 const add=(a,b,s=1)=>a.map((x,i)=>x+s*b[i]), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function extent(meshes){
@@ -5451,6 +5764,22 @@ class Viewer {
      }
    }
    this.render(state,b,fast);
+   if(state.normalAxes&&!fast){
+     const {p}=models[0],axes=state.normalAxes,seen=new Set(),s=this.ss,W=this.off.width,H=this.off.height;
+     const len=13/this.scale,step=3*Math.max(1,Math.floor(p.length/3/20000));
+     c.beginPath();c.lineWidth=1.2;c.strokeStyle='#087d74';c.lineCap='round';
+     for(let i=0;i<p.length;i+=step){
+       if(!axes[i]&&!axes[i+1]&&!axes[i+2])continue;
+       const pt=[p[i],p[i+1],p[i+2]],q=this.project(pt),x=Math.floor(q[0]*s),y=Math.floor(q[1]*s);
+       if(x<0||x>=W||y<0||y>=H||q[2]*s<this.zbuf[y*W+x]-2*s)continue;
+       const key=Math.floor(q[0]/14)+','+Math.floor(q[1]/14);
+       if(seen.has(key))continue;seen.add(key);
+       const axis=[axes[i],axes[i+1],axes[i+2]],a=this.project(add(pt,axis,-len/2)),d=this.project(add(pt,axis,len/2));
+       if(Math.hypot(a[0]-d[0],a[1]-d[1])<2){c.moveTo(q[0]+1.4,q[1]);c.arc(q[0],q[1],1.4,0,2*Math.PI)}
+       else{c.moveTo(a[0],a[1]);c.lineTo(d[0],d[1])}
+     }
+     c.stroke();c.lineCap='butt';
+   }
    if(this.box){
      const pts=corners(b);
      for(let i=0;i<8;i++)for(let k=0;k<3;k++)if(!(i&(1<<k)))line(pts[i],pts[i|(1<<k)],'#344d66a8',1,[4,3]);
@@ -5535,10 +5864,10 @@ class Viewer {
        let x=p[i]-cx[0],y=p[i+1]-cx[1],d=p[i+2]-cx[2];
        const X=(x*u[0]+y*u[1]+d*u[2])*scale+this.w*s*.5,Y=-(x*v[0]+y*v[1]+d*v[2])*scale+this.h*s*.5,Z=(x*n[0]+y*n[1]+d*n[2])*scale;
        if(!usePoints){P[i]=X;P[i+1]=Y;P[i+2]=Z;continue}
-       let col=heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
-       const j=Math.floor(X),k=Math.floor(Y);
-       for(let yy=Math.max(0,k-radius);yy<=Math.min(H-1,k+radius);yy++)for(let xx=Math.max(0,j-radius);xx<=Math.min(W-1,j+radius);xx++){
-         if((xx-j)**2+(yy-k)**2>radius*radius)continue;
+       let col=state.pointFlags?(state.pointFlags[i/3]?[226,50,47]:[91,148,186]):heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
+       const j=Math.floor(X),k=Math.floor(Y),r=state.pointFlags?.[i/3]?Math.round(s*3):radius;
+       for(let yy=Math.max(0,k-r);yy<=Math.min(H-1,k+r);yy++)for(let xx=Math.max(0,j-r);xx<=Math.min(W-1,j+r);xx++){
+         if((xx-j)**2+(yy-k)**2>r*r)continue;
          let t=yy*W+xx;if(Z<=z[t])continue;
          z[t]=Z;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=i;
          if(heat)this.fields[t]=heat[i/3];
@@ -5668,6 +5997,7 @@ function editShape(m){
  return obj;
 }
 function displayHeat(){
+ if(cloudDiag)return cloudDiagHeat();
  if(tab==='Refine'&&proposal?.values&&refDisplay===2)return {values:proposal.values,cap:proposal.cap,label:'Vertex movement'};
  if(tab==='Compare'&&mapResult)return {values:mapResult.values,centers:mapResult.centers,cap:mapResult.tol*2,label:'Absolute distance'};
  return null;
@@ -6643,16 +6973,119 @@ async function cadAction(key,i){
  refresh();
 }
 
+// Point diagnostics for measured, unoriented XYZ data.
+// Uses CloudMesh's neighborhood search and Registration's Jacobi eigensolver.
+// The recommendation is a geometric heuristic, not a scanner-confidence score.
+const CloudAnalysis=(()=>{
+ const LIMIT=250000,K=16,DEFAULT=4;
+ const median=a=>quantile(a,.5);
+ const quantile=(a,q)=>{const x=(a.length-1)*q,i=Math.floor(x);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(x-i)};
+ const sorted=a=>Float64Array.from(a).sort();
+ function analyze(source){
+  const p=source?.p,n=p?.length/3;
+  if(!Number.isInteger(n)||n<12||source.f?.length)throw Error('Analyze a point cloud with at least 12 distinct points.');
+  if(n>LIMIT)throw Error('Analysis supports up to 250,000 points per pass. Crop to a region first. Meshing limits are unchanged.');
+  // Exact duplicates are mapped back to the source only after analysis.
+  // Stable XYZ order also keeps neighborhood ties independent of file order.
+  const order=Uint32Array.from({length:n},(_,i)=>i),map=new Uint32Array(n);
+  const cmp=(a,b)=>p[3*a]-p[3*b]||p[3*a+1]-p[3*b+1]||p[3*a+2]-p[3*b+2];
+  for(const x of p)if(!Number.isFinite(x))throw Error('Invalid point coordinates.');
+  order.sort(cmp);
+  const unique=[];
+  for(const i of order){
+   if(!unique.length||cmp(i,unique.at(-1)))unique.push(i);
+   map[i]=unique.length-1;
+  }
+  const m=unique.length;
+  if(m<12)throw Error('Analysis needs at least 12 distinct points.');
+  const xyz=new Float64Array(3*m);
+  for(let i=0;i<m;i++)xyz.set(p.subarray(unique[i]*3,unique[i]*3+3),i*3);
+  const nn=CloudMesh.neighbors(xyz,K),{ids,k,local}=nn;
+  const distances=new Float64Array(m),nearest=new Float64Array(m),type=new Uint8Array(m),norm=new Float32Array(3*m);
+  // Center the neighborhood (including the measured point). Eigenvalues
+  // lambda1 >= lambda2 >= lambda3 describe local line, plane or volume.
+  for(let i=0;i<m;i++){
+   const o=3*i;let sx=0,sy=0,sz=0,xx=0,yy=0,zz=0,xy=0,xz=0,yz=0,s=0;
+   for(let j=0;j<k;j++){
+    const h=3*ids[i*k+j],x=xyz[h]-xyz[o],y=xyz[h+1]-xyz[o+1],z=xyz[h+2]-xyz[o+2];
+    if(j===0)nearest[i]=Math.hypot(x,y,z);
+    if(j<8)s+=Math.hypot(x,y,z);
+    sx+=x;sy+=y;sz+=z;xx+=x*x;yy+=y*y;zz+=z*z;xy+=x*y;xz+=x*z;yz+=y*z;
+   }
+   distances[i]=s/Math.min(8,k);
+   const t=1/(k+1),v=Registration.eigen([xx-sx*sx*t,xy-sx*sy*t,xz-sx*sz*t,xy-sx*sy*t,yy-sy*sy*t,yz-sy*sz*t,xz-sx*sz*t,yz-sy*sz*t,zz-sz*sz*t],3);
+   const [a,b,c]=v.map(e=>Math.max(0,e.value));
+   if(!(a>0)||!(local[i]>0))continue;
+   const linear=b/a,scatter=b?c/b:1;
+   if(linear>=.15&&scatter<=.18){
+    type[i]=1;
+    // PCA has no absolute sign. Store an axis with deterministic sign,
+    // draw a centered segment, and do not claim inside/outside orientation.
+    let normal=v[2].axis,major=normal.reduce((a,x,i)=>Math.abs(x)>Math.abs(normal[a])?i:a,0);
+    if(normal[major]<0)normal=normal.map(x=>-x);
+    norm.set(normal,o);
+   }else if(linear<.12||(scatter>.35&&c/a>.05))type[i]=2;
+  }
+  const d=sorted(distances),med=median(d),scale=Math.max(1.4826*median(sorted(distances.map(x=>Math.abs(x-med)))),.15*med);
+  const uscores=new Float32Array(m);
+  let skin=0,volume=0,mixed=0,isolated=0;
+  for(let i=0;i<m;i++){
+   // A global robust 8-neighbor score alone deletes legitimate sparse
+   // surfaces. Require independent local isolation against the nearest
+   // point's fourth-neighbor spacing. Dense disconnected clusters remain.
+   const reference=local[ids[i*k]];
+   const ratio=reference>0?nearest[i]/reference:0;
+   uscores[i]=Math.max(0,Math.min((distances[i]-med)/scale,2*(ratio-1)));
+   if(uscores[i]>DEFAULT){isolated++;continue}
+   if(type[i]===1)skin++;else if(type[i]===2)volume++;else mixed++;
+  }
+  const eligible=m-isolated,planar=eligible?skin/eligible:0,distributed=eligible?volume/eligible:0;
+  const recommendation=eligible<32?'uncertain':planar>=.70?'surface':distributed>=.70?'density':'uncertain';
+  const spacings=new Float32Array(n),normals=new Float32Array(3*n),scores=new Float32Array(n);
+  let reliable=0,flagged=0;
+  for(let i=0;i<n;i++){
+   const j=map[i];spacings[i]=local[j];scores[i]=uscores[j];
+   if(uscores[j]>DEFAULT)flagged++;
+   if(type[j]===1&&uscores[j]<=DEFAULT){normals.set(norm.subarray(3*j,3*j+3),3*i);reliable++}
+  }
+  const stats=sorted(local);
+  return {spacings,normals,scores,info:{input:n,unique:m,eligible,planar,distributed,mixed:eligible?mixed/eligible:0,
+    recommendation,reliable,flagged,spacingMedian:median(stats),spacingP95:quantile(stats,.95),
+    distanceMedian:med,threshold:DEFAULT}};
+ }
+ function flags(scores,threshold=DEFAULT){
+  if(!Number.isFinite(threshold)||threshold<2||threshold>8)throw Error('Sensitivity must be between 2 and 8.');
+  return Uint8Array.from(scores,s=>s>threshold?1:0);
+ }
+ function filter(source,mask){
+  const n=source.p.length/3;
+  if(source.f.length||mask.length!==n)throw Error('Outlier preview no longer matches the source.');
+  let kept=0;for(const x of mask)if(!x)kept++;
+  if(kept<12)throw Error('Too few points would remain. Choose a higher cutoff.');
+  const p=new source.p.constructor(3*kept);
+  for(let i=0,j=0;i<n;i++)if(!mask[i]){p.set(source.p.subarray(i*3,i*3+3),j);j+=3}
+  const m={p,f:new Uint32Array(0)};m.box=bounds(m);return m;
+ }
+ return {analyze,flags,filter,LIMIT};
+})();
+
 // Keep the input available at the same camera pose until Apply.
-let cloudPreview=null;
+let cloudPreview=null,cloudDiag=null;
 const cloudLimits=new WeakMap();
 function cloudLink(){
  return act('cloudPrepare','Mesh point cloud','Prepare','wide');
 }
-const densityChoices=new WeakMap();
+const cloudChoices=new WeakMap();
 const densityDetail=[80,112,144];
-const densitySettings=source=>densityChoices.get(source)??{active:false,index:1,threshold:25};
+const cloudSettings=source=>cloudChoices.get(source)??{method:0,index:1,threshold:25};
 const validThreshold=value=>Number.isFinite(value)&&value>=5&&value<=95;
+// Keep manual limits when switching methods or opening the analysis panel.
+function rememberCloudInputs(source){
+ const saved=cloudSettings(source),density=saved.method===1;
+ const value=$(density?'cloudThreshold':'cloudMaxEdge')?.valueAsNumber;
+ if(density&&validThreshold(value))cloudChoices.set(source,{...saved,threshold:value});
+ if(!density&&Number.isFinite(value)&&value>=0)cloudLimits.set(source,value);
+}
 const sparseSurface=info=>!info.density&&info.used<info.samples*.65;
 function densityExportCard(m){
  if(!m.quads?.length)return '';
@@ -6667,23 +7100,75 @@ function densityWire(m){
  return mask;
 }
 function cloudControls(layer){
- const source=fixed(),settings=densitySettings(source);
- const controls=settings.active?`
+ const source=fixed(),settings=cloudSettings(source),density=settings.method===1,advanced=settings.method===2;
+ const controls=density?`
    <p>Wrap a solid around dense groups of points. Thickness is inferred. This may close small gaps or thicken a sheet.</p>
    <h3>Grid detail</h3>${seg('cloudDetail',['Low','Medium','High'],settings.index)}
    ${ctl('Threshold','cloudThreshold',settings.threshold,'%','any')}
    <p>5–95% of average density at the points. Raise it for thinner shapes. Lower it for a thicker wrap.</p>
  `:`
    ${ctl('Maximum edge','cloudMaxEdge',cloudLimits.get(source)??0,'mm','any')}
-   <p>0 = Auto from point spacing. Use a smaller limit to avoid bridging narrow gaps.</p>
+   ${advanced?'<p>Advanced Surface at 0 (Auto) allows longer edges in sparse areas to reduce gaps. A positive value uses standard Surface with that hard limit.</p>':
+     '<p>0 = Auto from point spacing. Use a smaller limit to avoid bridging narrow gaps.</p>'}
  `;
  return `<section><h2>Mesh point cloud</h2>${layer}
-   ${seg('cloudMethod',['Surface','Density'],+settings.active)}
+   ${act('cloudAnalyze','Analyze & recommend','Inspect','wide')}
+   <p>Check sampling, normal axes and isolated points. Scanbench suggests a meshing method.</p>
+   ${seg('cloudMethod',['Surface','Density','Advanced'],settings.method)}
    ${controls}
    ${act('cloudPreview','Preview mesh','eye','primary wide')}
-   ${settings.active?'<p>All points contribute. Crop the scan bed and remove outliers before previewing.</p>':
-     '<p>Use Surface for points on a skin. Try Density for points scattered around wires or through a volume.</p>'}
-   ${!settings.active&&source.p.length>65536*3?note('Surface uses up to 65,536 samples. Crop to a smaller area to keep fine detail.'):''}
+   ${density?'<p>All points contribute. Crop the scan bed and remove outliers before previewing.</p>':
+     advanced?'':'<p>Use Surface for points on a skin. Try Density for wires or volumes, or Advanced for uneven surface scans.</p>'}
+   ${!density&&source.p.length>65536*3?note('Surface uses up to 65,536 samples. Crop to a smaller area to keep fine detail.'):''}
+ </section>`;
+}
+// A diagnostic preview never changes the document. The source reference
+// remains current until Apply outliers or Apply mesh explicitly commits.
+function cloudDiagRefreshMask(){
+ const d=cloudDiag;
+ d.mask=CloudAnalysis.flags(d.scores,d.cutoff);
+ d.removed=d.mask.reduce((n,x)=>n+x,0);
+ d.keptView=false;d.filtered=null;
+}
+function cloudDiagHeat(){
+ const d=cloudDiag;
+ return d?.view===1?{values:d.spacings,cap:Math.max(d.info.spacingP95,Number.MIN_VALUE),label:'Local spacing'}:null;
+}
+function cloudDiagScene(){
+ const d=cloudDiag,source=d.source;
+ return {items:[{mesh:d.view===3&&d.keptView?d.filtered:source,moving:!!(doc.b&&which)}],
+   heat:cloudDiagHeat(),normalAxes:d.view===2?d.normals:null,
+   pointFlags:d.view===3&&!d.keptView?d.mask:null,markers:[]};
+}
+function cloudDiagReview(){
+ const d=cloudDiag,{info}=d,pct1=x=>(100*x).toFixed(1)+'%',mm=x=>+x.toPrecision(4)+' mm';
+ const recommendation=info.recommendation,known=recommendation!=='uncertain';
+ const label=known?(recommendation==='surface'?'Surface':'Density'):'Compare methods';
+ const explanation=recommendation==='surface'?'Most sampled neighborhoods lie on a local plane.':recommendation==='density'?'Most neighborhoods are line-like or distributed in 3D. Density estimates thickness.':'The neighborhoods are mixed or insufficient. Compare both meshers and inspect openings.';
+ const advice=note('<b>'+label+(known?' recommended':'')+'</b><div>'+explanation+'</div>',''+(known?'good':'warn'));
+ const actions=known?act('cloudUseAdvice','Preview '+label,'eye','primary wide'):'';
+ const details=d.view===1?`
+   ${dat('Median spacing',mm(info.spacingMedian))}${dat('95th percentile',mm(info.spacingP95))}
+   <p>Distance to the fourth nearest distinct point. Blue = closely spaced, warm = sparse. The display saturates at the 95th percentile. Sparse coverage can also be intentional.</p>`:
+   d.view===2?`
+   ${dat('Usable normal axes',count(info.reliable)+' / '+count(info.input))}
+   <p>Teal ticks show a local plane normal only where the neighborhood is sufficiently planar. Axes have no inside/outside orientation. Unreliable neighborhoods have no ticks.</p>`:
+   d.view===3?`
+   <h3>Outlier cutoff</h3>${seg('cloudDiagLevel',['More (2)','Balanced (4)','Less (6)'],[2,4,6].indexOf(d.cutoff))}
+   ${dat('Flagged points',count(d.removed))}${dat('Retained points',count(info.input-d.removed))}
+   <p>Red marks isolated candidates. Local and global spacing must both indicate isolation. Connected clutter and sparse features can still be ambiguous.</p>
+   <div class="row fill">${act('cloudDiagKept',d.keptView?'Show flagged':'Show retained','','',!d.removed||info.input-d.removed<12)}
+   ${act('cloudDiagApply','Apply removal','check','primary',!d.removed||info.input-d.removed<12)}</div>`:
+   `${dat('Input points',count(info.input))}${dat('Distinct points',count(info.unique))}`;
+ return `<section class="cloudDiagnostic"><div class="row end"><h2>Cloud analysis</h2>${act('cloudDiagClose','Back','close')}</div>
+   ${seg('cloudDiagView',['Points','Density','Normals','Outliers'],d.view)}
+   ${advice}
+   ${details}
+   ${actions}
+ </section><section><h3>Neighborhood evidence</h3>
+   ${dat('Surface-like',pct1(info.planar))}${dat('Line / volume-like',pct1(info.distributed))}${dat('Ambiguous',pct1(info.mixed))}
+   ${dat('Distinct isolated candidates',count(info.unique-info.eligible))}
+   <p>Measured at 16 nearest distinct neighbors (or fewer for small clouds), excluding default isolation candidates. A 70% majority suggests a method. These are geometric cues, not probabilities or a guarantee of correct reconstruction.</p>
  </section>`;
 }
 function cloudCanApply(){
@@ -6692,7 +7177,7 @@ function cloudCanApply(){
 }
 function cloudReview(){
  const {info,view}=cloudPreview,{input,samples,used,spacing,maxEdge,now}=info;
- const ok=cloudCanApply(),mm=x=>+x.toPrecision(4)+' mm',density=info.density;
+ const ok=cloudCanApply(),mm=x=>+x.toPrecision(4)+' mm',density=info.density,advanced=info.advanced;
  const sparse=sparseSurface(info);
  const sampling=density?`
    ${dat('Density threshold',info.threshold+'%')}${dat('Grid step',mm(info.step))}
@@ -6700,11 +7185,12 @@ function cloudReview(){
    ${info.edits?note('Adjusted '+count(info.edits)+' ambiguous grid values. Review nearby gaps.','warn'):''}
    <p>Inferred envelope. Compare the thickness and openings against Points. A closed mesh can still bridge a gap.</p>`:`
    ${dat('Point spacing',mm(spacing))}${dat('Maximum edge',mm(maxEdge))}
+   ${advanced?dat('Edge limit',info.autoEdge?'Automatic':'Manual · standard Surface'):''}
    ${samples<input?note('Reduced to '+count(samples)+' samples before meshing. Check small details against Points.') : ''}
    ${info.omitted?note('Removed '+count(info.omitted)+' crossing triangles. Inspect the resulting gaps.','warn'):''}
    ${used<samples?note(count(samples-used)+' samples did not form triangles and will be omitted.'+(sparse?' For surface scans, rescan missing areas.':''),'warn'):''}`;
 
- return `<section><div class="row end"><h2>${density?'Density':'Mesh'} preview</h2>
+ return `<section><div class="row end"><h2>${density?'Density':advanced?'Advanced Surface':'Mesh'} preview</h2>
    <div class="row">
      <button data-action="cloudZoom-0" aria-label="Zoom out" title="Zoom out">−</button>
      <button data-action="cloudZoom-1" aria-label="Zoom in" title="Zoom in">+</button>
@@ -6714,9 +7200,10 @@ function cloudReview(){
      ${act('cloudTryDensity','Try Density','','primary')}`,'warn row cloudRetry'):''}
    ${density?dat('Input points',count(input)):dat('Used / input points',count(used)+' / '+count(input))}
    ${dat('Triangles',count(preview.f.length/3))}
+   ${advanced?dat('Extra triangles',count(info.recovered))+dat('Components',count(now.components)):''}
    ${density?dat('OBJ quads',count(preview.quads.length/4)):''}
    ${dat('Open edges',count(now.boundary))}
-   ${ok?'<p>Inspect gaps and thin walls for unwanted bridges. '+(now.components>1?'There are '+count(now.components)+' separate surfaces. ':'')+(now.boundary?'This mesh is open.':'')+'</p>':
+   ${ok?'<p>'+(advanced?'Compare with Points. Check openings and thin walls for unwanted bridges. ':'Inspect gaps and thin walls for unwanted bridges. ')+(!advanced&&now.components>1?'There are '+count(now.components)+' separate surfaces. ':'')+(now.boundary?'This mesh is open.':'')+'</p>':
      note('Cannot apply this mesh. Discard and adjust '+(density?'detail or threshold':'the edge limit')+' or crop the scan.','warn')}
    <div class="row fill">${act('cloudApply','Apply mesh','check','primary',!ok)}${act('cloudDiscard','Discard','close')}</div>
  </section><section><h3>Sampling</h3>
@@ -6727,50 +7214,78 @@ async function cloudAction(key,i){
  if(key==='cloudExport'&&fixed().quads&&!preview){
    return saveQuads(fixed(),which&&doc.b?doc.other:doc.name);
  }
- if(key==='cloudDemo'){
+ if(key==='cloudDemo'||key==='cloudUneven'){
+   const uneven=key==='cloudUneven';
    if((!doc.demo||undo.length||redo.length||preview||doc.b)&&!confirm('Open a sample point cloud and clear this session? Export unsaved work first.'))return;
    newProject();undo=[];redo=[];clearTools();which=0;show=2;axis=0;side=-1;offset=0;
-   doc={a:cloudDemo(),b:null,name:'Curved plate with an opening',other:'',demo:true,history:'Point cloud example'};
-   tab='Prepare';view.cam('Iso');refresh(true,true);return;
+   doc={a:uneven?unevenCloudDemo():cloudDemo(),b:null,name:uneven?'Unevenly sampled plate':'Curved plate with an opening',other:'',demo:true,history:'Point cloud example'};
+   if(uneven)cloudChoices.set(doc.a,{...cloudSettings(doc.a),method:2});
+   tab='Prepare';view.cam(uneven?'Top':'Iso');refresh(true,true);return;
  }
  if(key==='cloudPrepare'){
    if(preview)return;
    clearTools();tab='Prepare';refresh(false,true);return;
  }
  if(tab!=='Prepare')return;
+ if(key==='cloudAnalyze'||key==='cloudAnalyzeOutliers'){
+   const source=fixed();if(source.f.length||preview)return;
+   rememberCloudInputs(source);
+   const result=await execute('Analyzing point neighborhoods…','analyzeCloud',source);
+   if(tab!=='Prepare'||fixed()!==source||preview)return;
+   clearTools();preview=source;cloudDiag={...result,source,view:key==='cloudAnalyzeOutliers'?3:0,cutoff:4};
+   cloudDiagRefreshMask();refresh(false,true);return;
+ }
+ if(cloudDiag){
+   const d=cloudDiag;
+   if(key==='cloudDiagClose'||key==='cloudDiscard'||fixed()!==d.source){clearTools();refresh(false,true);return}
+   if(key==='cloudDiagView'){if(i>=0&&i<=3){d.view=i;d.keptView=false;refresh(false,true)}return}
+   if(key==='cloudDiagLevel'){if(i>=0&&i<=2){d.cutoff=[2,4,6][i];cloudDiagRefreshMask();refresh()}return}
+   if(key==='cloudDiagKept'){
+     if(!d.removed||d.info.input-d.removed<12)return;
+     d.filtered??=CloudAnalysis.filter(d.source,d.mask);d.keptView=!d.keptView;refresh();return;
+   }
+   if(key==='cloudDiagApply'){
+     if(!d.removed||d.info.input-d.removed<12)return;
+     const m=d.filtered??CloudAnalysis.filter(d.source,d.mask);
+     commit(editShape(m),'Removed '+count(d.removed)+' isolated points');refresh(false,true);return;
+   }
+   if(key!=='cloudUseAdvice')return;
+ }
+
  if(!preview&&(key==='cloudMethod'||key==='cloudDetail')){
-   const source=fixed(),old=densitySettings(source);
-   const value=$(old.active?'cloudThreshold':'cloudMaxEdge')?.valueAsNumber;
-   if(!old.active&&Number.isFinite(value)&&value>=0)cloudLimits.set(source,value);
-   densityChoices.set(source,{
-     active:key==='cloudMethod'?!!i:old.active,index:key==='cloudDetail'?i:old.index,
-     threshold:old.active&&Number.isFinite(value)?value:old.threshold
-   });
+   const source=fixed();
+   rememberCloudInputs(source);
+   cloudChoices.set(source,{...cloudSettings(source),[key==='cloudMethod'?'method':'index']:i});
    refresh();return;
  }
- if(key==='cloudPreview'||key==='cloudTryDensity'){
-   const source=fixed(),previous=cloudPreview,retry=key==='cloudTryDensity';
+ if(key==='cloudPreview'||key==='cloudTryDensity'||key==='cloudUseAdvice'){
+   const source=fixed(),previous=cloudPreview,retry=key==='cloudTryDensity',diagnostic=cloudDiag,advice=key==='cloudUseAdvice';
    if(source.f.length)return;
    if(retry){
      if(!preview||previous?.source!==source||!sparseSurface(previous.info))return;
+    }else if(advice){
+     if(!diagnostic||diagnostic.source!==source||diagnostic.info.recommendation==='uncertain')return;
    }else if(preview)return;
-   const settings=densitySettings(source),density=retry||settings.active;
+   const settings=cloudSettings(source);
+   // Recommendations always run the named method. Advanced is explicitly opt-in.
+   const method=advice?Number(diagnostic.info.recommendation==='density'):retry?1:settings.method;
+   const density=method===1,advanced=method===2;
    let options;
    if(density){
-     const threshold=retry?(validThreshold(settings.threshold)?settings.threshold:25):$('cloudThreshold').valueAsNumber;
+     const threshold=(retry||advice)?(validThreshold(settings.threshold)?settings.threshold:25):$('cloudThreshold').valueAsNumber;
      if(!validThreshold(threshold))throw Error('Enter a density threshold from 5 to 95 percent.');
      options={threshold,detail:densityDetail[settings.index]};
    }else{
-     const maxEdge=$('cloudMaxEdge').valueAsNumber;
+     const maxEdge=advice?(cloudLimits.get(source)??0):$('cloudMaxEdge').valueAsNumber;
      if(!Number.isFinite(maxEdge)||maxEdge<0)throw Error('Enter a positive maximum edge in mm or 0 for Auto.');
      cloudLimits.set(source,maxEdge);
-     options={maxEdge};
+     options=advanced?{maxEdge,advanced:true}:{maxEdge};
    }
    clearTimeout(noticeTimer);$('notice').hidden=true;
    // Keep the Surface preview intact until the full source cloud has been remeshed.
-   const {m,info}=await execute(density?'Building Density preview…':'Meshing point cloud…',density?'densityCloud':'meshCloud',source,null,options);
-   if(tab!=='Prepare'||fixed()!==source||cloudPreview!==previous)return;
-   if(density)densityChoices.set(source,{...settings,active:true,threshold:options.threshold});
+   const {m,info}=await execute(density?'Building Density preview…':advanced?'Building Advanced Surface preview…':'Meshing point cloud…',density?'densityCloud':'meshCloud',source,null,options);
+   if(tab!=='Prepare'||fixed()!==source||cloudPreview!==previous||cloudDiag!==diagnostic)return;
+   if(density||advice)cloudChoices.set(source,{...settings,method,threshold:density?options.threshold:settings.threshold});
    clearTools();preview=m;cloudPreview={info,source,mask:densityWire(m),view:density?1:2};refresh(false,true);return;
  }
  if(!cloudPreview||!preview)return;
@@ -6837,7 +7352,7 @@ function execute(job,op,a,b,opt={}){
  }).finally(()=>{w?.terminate();if(url)URL.revokeObjectURL(url);$('busy').hidden=true;pending=false;for(const region of document.querySelectorAll('header,main'))region.inert=false});
 }
 function clearTools(){
- studioReset();clearRepair();cloudPreview=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
+ studioReset();clearRepair();cloudPreview=null;cloudDiag=null;mode='';points=[];pairList=[[],[]];preview=null;regResult='';audit=null;metrics='';drag=null;$('selectbox').hidden=true;
 }
 function resetPlane(){const b=fixed().box;offset=doc.demo&&b.lo[axis]<=0&&b.hi[axis]>=0?0:b.c[axis]}
 function commit(obj,history){
@@ -6849,7 +7364,7 @@ function commit(obj,history){
 }
 function historyStep(back){
  if(pending)return;
- if(cloudPreview)return cloudAction('cloudDiscard');
+ if(cloudPreview||cloudDiag)return cloudAction('cloudDiscard');
  if(preview&&tab==='Repair')return cancelFill();
  if(preview){preview=null;proposal=null;refresh(false);return}
  let from=back?undo:redo,to=back?redo:undo;
@@ -6862,6 +7377,7 @@ function historyStep(back){
 }
 function scene(){
  if(tab==='CAD')return cadScene();
+ if(cloudDiag)return cloudDiagScene();
  if(cloudPreview)return {items:[{mesh:cloudPreview.view?preview:fixed(),mask:cloudPreview.mask,moving:!!(doc.b&&which)}],wire:cloudPreview.view===2,markers:[]};
  const items=tab==='Register'&&doc.b?
  [show!==1&&{mesh:doc.a,moving:false},show!==0&&{mesh:doc.b,moving:true}].filter(Boolean):
@@ -6903,6 +7419,7 @@ function updateStatus(){
  }
  $('tip').className=mode?'guided':'';
  $('tip').textContent=(tab==='Repair'&&repairTip())||tips[mode]||(displayHeat()?'Hover for local values   ·   Drag to orbit':proposal?(refTool>=4?'Switch between Before and After   ·   Scroll to zoom':'Switch between Before, After and Motion'):(preview?'Blue = retained    •    Teal = reflected':'Drag to orbit    ·    Shift + drag to pan    ·    Scroll to zoom'));
+ if(cloudDiag)$('tip').textContent='Analysis preview · Drag to orbit';
  if(cloudPreview)$('tip').textContent='Compare the original points with the mesh    ·    Drag to orbit';
  if(tab==='CAD'&&doc.cad&&!cadSolo)$('tip').textContent='Select a part    ·    Drag to orbit    ·    Scroll or use + and − to zoom';
  $('world').classList.toggle('pick',!!mode||!!(repair?.loops.length&&!preview));
@@ -6919,6 +7436,7 @@ function refresh(fit=false,scroll=false){
 }
 const pickButtons=()=>`<div class="row fill">${act('backPoint','Last point','undo','mini',!(mode==='pairs'?pairList[show].length:points.length))}${act('stop','Cancel','close','mini')}</div>`;
 function panel(){
+ if(cloudDiag){$('panel').innerHTML=cloudDiagReview();return}
  if(cloudPreview){$('panel').innerHTML=cloudReview();return}
  if(tab==='CAD'){
    $('panel').innerHTML=cadPanel();
@@ -6960,7 +7478,7 @@ function panel(){
    if(!m.f.length)top=cloudControls(layer);
    else if(m.quads)top+=densityExportCard(m);
    const crop=mode==='inside'||mode==='outside';
-   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
+   content=`${m.f.length?act('cloudDemo','Try point cloud','Prepare','wide')+act('cloudUneven','Try uneven scan','Prepare','wide'):''}<section><h3>Crop in view</h3><p>Use Top or Front first. A rectangle selects through the entire model and can leave open edges.</p>
      <div class="row fill">${act('inside','Keep inside','','mini'+(mode==='inside'?' active':''))}${act('outside','Erase inside','','mini'+(mode==='outside'?' active':''))}</div>
      ${crop?act('stop','Cancel selection','close','mini'):''}
    </section><section><h3>Trim the scan bed</h3>
@@ -6968,8 +7486,8 @@ function panel(){
      <div class="row">${field('height',0.3,'mm',.05)}${act('trim','Keep above Z')}</div>
      <p>This can remove contact surfaces and leave holes. Use Undo if the trim cuts into the part.</p>
    </section><section><h3>Remove noise</h3><p>Filter isolated vertices by local spacing. Lower values remove more. Check thin tabs for damage.</p>
-     <div class="row end"><label class="label" for="cutoff">Cutoff</label><div style="width:130px">${field('cutoff',kStd,'σ',.1)}</div></div>
-     ${act('clean','Filter outliers','','wide')}
+     ${m.f.length?`<div class="row end"><label class="label" for="cutoff">Cutoff</label><div style="width:130px">${field('cutoff',kStd,'σ',.1)}</div></div>
+     ${act('clean','Filter outliers','','wide')}`:act('cloudAnalyzeOutliers','Preview outliers','eye','wide')}
      ${act('largest','Keep largest surface','','wide',!m.f.length)}
      <p>Largest uses connected triangle count. Crop away the table first.</p>
    </section><section><h3>Set scale</h3><div class="row">${field('scale',1,'×') }${act('scale','Scale XYZ')}</div><p>Coordinates are read as mm. Use 25.4 for source inches or 1,000 for meters.</p></section>`;
@@ -7223,7 +7741,7 @@ async function doAction(id){
     points=[];mode=mode===key?'':key;preview=null;break;
   case 'backPoint':(mode==='pairs'?pairList[show]:points).pop();break;
   case 'stop':{
-   if(cloudPreview)return cloudAction('cloudDiscard');
+   if(cloudPreview||cloudDiag)return cloudAction('cloudDiscard');
    if(tab==='Repair'&&preview)return cancelFill();
    const prev=!!preview||!!mapResult;preview=null;proposal=null;lineResult=null;mapResult=null;mode='';points=[];pairList=[[],[]];drag=null;$('selectbox').hidden=true;refresh(prev);return;
   }

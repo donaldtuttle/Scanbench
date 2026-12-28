@@ -32,6 +32,7 @@ function editShape(m){
  return obj;
 }
 function displayHeat(){
+ if(cloudDiag)return cloudDiagHeat();
  if(tab==='Refine'&&proposal?.values&&refDisplay===2)return {values:proposal.values,cap:proposal.cap,label:'Vertex movement'};
  if(tab==='Compare'&&mapResult)return {values:mapResult.values,centers:mapResult.centers,cap:mapResult.tol*2,label:'Absolute distance'};
  return null;

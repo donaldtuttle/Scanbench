@@ -16,6 +16,10 @@ OpenAI Codex also assisted with the Refine controls, mesh operations and [bracke
 
 ## Point cloud meshing
 
+[Point cloud analysis](../src/cloud-analysis.js) reuses Scanbench’s nearest-neighbor search and Jacobi eigensolver. It uses principal component analysis to estimate local plane normals and median absolute deviation with local spacing checks to flag isolated points.
+
+[Advanced Surface](../src/cloud-mesh.js) extends the Surface implementation below. It considers extra triangles in sparsely sampled areas and checks local plane agreement, distance to the plane and triangle intersections. Don Tuttle developed these tools with assistance from OpenAI Codex. The additions use the [Scanbench MIT license](../LICENSE) and introduce no new runtime libraries.
+
 OpenAI Codex assisted with both meshers, the preview controls, quad export and [synthetic scanner tests](../tests/cloud-bracket.cjs). Both methods run locally without additional third-party runtime dependencies.
 
 [Surface](../src/cloud-mesh.js) reuses Scanbench’s registration search tree and plane fitting math. M. Gopi, S. Krishnan and C. T. Silva (2000) describe related work in [Surface Reconstruction based on Lower Dimensional Localized Delaunay Triangulation](https://doi.org/10.1111/1467-8659.00439). Scanbench uses local tangent planes, weighted bisectors, a check for parallel layers and agreement between neighboring samples. The paper provides background. Scanbench implements its own rules and makes no claim to the paper’s guarantees.

@@ -6,6 +6,10 @@ Each build runs on its own. Open a build on GitHub, choose **Download raw file**
 
 The [current download](https://github.com/donaldtuttle/Scanbench/raw/refs/heads/main/Scanbench.html) includes the MIT notice. The archived builds below are unchanged. Include [LICENSE](LICENSE) when sharing an archived copy.
 
+## [2.3](versions/Scanbench-2.3.html) · Inspect point clouds and mesh uneven scans
+
+Choose **Analyze & recommend** to compare point spacing, estimated normal axes and isolated points. Preview outlier removal before applying it. Use **Advanced** with automatic spacing to connect more of an uneven surface scan. **Surface** and **Density** remain available. [Try the uneven plate and compare methods](docs/point-cloud.md#advanced-surface).
+
 ## [2.1.1](versions/Scanbench-2.1.1.html) · Try Density from a sparse preview
 
 Tap **Try Density** in the sparse Surface warning to preview the same point cloud in Density mode. The camera stays in place. Cancelling the calculation keeps the Surface preview. Choose **Apply mesh** to keep the result.

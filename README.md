@@ -4,22 +4,23 @@
 
 Prepare CAD assemblies for rendering and repair 3D scans in your browser. Tessellate STEP models, keep part names and finishes, and export triangles, quads or larger polygons. The repair tools flag openings that need another look before filling.
 
-**[Open Scanbench](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.1.1](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
+**[Open live app](https://donaldtuttle.github.io/Scanbench/)** · **[Get Scanbench 2.3](Scanbench.html)** · [Work with your own scan](docs/workflow.md) · [Version history](CHANGELOG.md)
 
 ## Turn scanner points into a mesh
 
-Open an OBJ or PLY with points and no faces. In **Prepare → Mesh point cloud**, choose a method based on where the points lie.
+Open an OBJ or PLY with points and no faces. Choose **Prepare → Analyze & recommend** to check point spacing, estimated normal axes and possible outliers. Scanbench suggests Surface or Density when the evidence is clear. You can also choose a method yourself.
 
 | Method | Use it for | Start with |
 | --- | --- | --- |
 | **Surface** | Points measured on a part’s surface, such as a plate with holes | **Maximum edge** at **0** for automatic spacing |
 | **Density** | Points scattered around wires or throughout a volume | **Medium** detail and a **25%** threshold |
+| **Advanced** | A surface scan with patches of uneven spacing | **Maximum edge** at **0** to let the edge limit vary locally |
 
 Choose **Preview mesh**. If Surface shows a sparse mesh warning, tap **Try Density** to preview the same point cloud immediately. Switch between **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density) to check thin walls and openings. Density estimates thickness and can join nearby parts. Choose **Apply mesh** to keep the result. **Undo** restores the points.
 
 For the original Density quads, stay in **Prepare** and choose **Export → OBJ · Quads** immediately after applying. For a Surface mesh, **CAD → Quads + tris** pairs compatible triangles and leaves the others intact.
 
-To try Surface without a scan, choose **Prepare → Try point cloud → Preview mesh** from the starting bracket. The curved plate has one intentional opening. [See how to adjust both methods and check the results](docs/point-cloud.md).
+To compare methods, start on the bracket and choose **Prepare → Try uneven scan → Preview mesh**. Check the opening and the more widely spaced points on the right. Choose **Discard → Surface → Preview mesh** to see the same points with standard settings. [Read the point cloud guide](docs/point-cloud.md).
 
 ## From a STEP assembly to separate render meshes
 

@@ -119,6 +119,22 @@ class Viewer {
      }
    }
    this.render(state,b,fast);
+   if(state.normalAxes&&!fast){
+     const {p}=models[0],axes=state.normalAxes,seen=new Set(),s=this.ss,W=this.off.width,H=this.off.height;
+     const len=13/this.scale,step=3*Math.max(1,Math.floor(p.length/3/20000));
+     c.beginPath();c.lineWidth=1.2;c.strokeStyle='#087d74';c.lineCap='round';
+     for(let i=0;i<p.length;i+=step){
+       if(!axes[i]&&!axes[i+1]&&!axes[i+2])continue;
+       const pt=[p[i],p[i+1],p[i+2]],q=this.project(pt),x=Math.floor(q[0]*s),y=Math.floor(q[1]*s);
+       if(x<0||x>=W||y<0||y>=H||q[2]*s<this.zbuf[y*W+x]-2*s)continue;
+       const key=Math.floor(q[0]/14)+','+Math.floor(q[1]/14);
+       if(seen.has(key))continue;seen.add(key);
+       const axis=[axes[i],axes[i+1],axes[i+2]],a=this.project(add(pt,axis,-len/2)),d=this.project(add(pt,axis,len/2));
+       if(Math.hypot(a[0]-d[0],a[1]-d[1])<2){c.moveTo(q[0]+1.4,q[1]);c.arc(q[0],q[1],1.4,0,2*Math.PI)}
+       else{c.moveTo(a[0],a[1]);c.lineTo(d[0],d[1])}
+     }
+     c.stroke();c.lineCap='butt';
+   }
    if(this.box){
      const pts=corners(b);
      for(let i=0;i<8;i++)for(let k=0;k<3;k++)if(!(i&(1<<k)))line(pts[i],pts[i|(1<<k)],'#344d66a8',1,[4,3]);
@@ -203,10 +219,10 @@ class Viewer {
        let x=p[i]-cx[0],y=p[i+1]-cx[1],d=p[i+2]-cx[2];
        const X=(x*u[0]+y*u[1]+d*u[2])*scale+this.w*s*.5,Y=-(x*v[0]+y*v[1]+d*v[2])*scale+this.h*s*.5,Z=(x*n[0]+y*n[1]+d*n[2])*scale;
        if(!usePoints){P[i]=X;P[i+1]=Y;P[i+2]=Z;continue}
-       let col=heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
-       const j=Math.floor(X),k=Math.floor(Y);
-       for(let yy=Math.max(0,k-radius);yy<=Math.min(H-1,k+radius);yy++)for(let xx=Math.max(0,j-radius);xx<=Math.min(W-1,j+radius);xx++){
-         if((xx-j)**2+(yy-k)**2>radius*radius)continue;
+       let col=state.pointFlags?(state.pointFlags[i/3]?[226,50,47]:[91,148,186]):heat?ramp[Math.min(512,Math.round(heat[i/3]*unit))]:cut&&(p[i+cut.axis]-cut.offset)*cut.side<0?mint:color;
+       const j=Math.floor(X),k=Math.floor(Y),r=state.pointFlags?.[i/3]?Math.round(s*3):radius;
+       for(let yy=Math.max(0,k-r);yy<=Math.min(H-1,k+r);yy++)for(let xx=Math.max(0,j-r);xx<=Math.min(W-1,j+r);xx++){
+         if((xx-j)**2+(yy-k)**2>r*r)continue;
          let t=yy*W+xx;if(Z<=z[t])continue;
          z[t]=Z;layer[t]=l;if(this.cloudIds)this.cloudIds[t]=i;
          if(heat)this.fields[t]=heat[i/3];

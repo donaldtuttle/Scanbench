@@ -78,6 +78,7 @@ function work({op,a,b,opt}){
     case 'csv':return Quality.csv(a,opt);
     case 'cadObj':return CadWorker.obj(opt);
     case 'meshCloud':return CloudMesh.run(a,opt);
+    case 'analyzeCloud':return CloudAnalysis.analyze(a);
     case 'densityCloud':return Density.run(a,opt);
     case 'cadMtl':return {colors:CadObj.readColors(opt.mtl)};
     case 'cadOutput':return CadWorker.output(a,opt);
@@ -123,6 +124,7 @@ if(typeof document==="undefined" && typeof self!=="undefined"){
    }
    for(const mask of out.wires||[])buffers.push(mask.buffer);
    if(out.values)buffers.push(out.values.buffer);
+   for(const key of ['spacings','normals','scores'])if(out[key])buffers.push(out[key].buffer);
    if(out.centers)buffers.push(out.centers.buffer);
    self.postMessage(out,buffers)}
   catch(err){self.postMessage({error:err.message||String(err)})}

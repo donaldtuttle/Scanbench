@@ -6,6 +6,14 @@ Start with **Open** and choose an OBJ or PLY containing points without faces. To
 
 ![Wireframe of the curved plate with the opening visible. The preview uses 1,986 points and has 3,748 triangles.](cloud.png)
 
+## Inspect the points
+
+In **Prepare**, choose **Analyze & recommend**. The analysis needs at least 12 distinct positions and accepts up to 250,000 points per pass. Crop larger scans first. If Scanbench says **Compare methods**, inspect the previews yourself. Advanced is always a manual choice.
+
+- **Density** shows point spacing. Blue means close together. Warm colors mark sparse regions. This view leaves the points unchanged.
+- **Normals** shows a short teal line wherever a local plane fits well. Each line shows an axis without assigning an inside or outside.
+- **Outliers** marks isolated points in red. Choose **Show retained** to check what would remain. Check thin details before choosing **Apply removal**. **Undo** restores removed points.
+
 ## Choose a method
 
 Verify a known distance with **Inspect**. Scanbench reads coordinates in millimeters. In **Prepare**, crop the scan bed and remove stray points. If you have multiple passes, register them and check for doubled edges before merging.
@@ -14,8 +22,15 @@ Verify a known distance with **Inspect**. Scanbench reads coordinates in millime
 | --- | --- | --- |
 | On the skin of a part | **Surface** | Triangles between measured positions. One-sided sheets can stay open. |
 | Around the centerlines of wires or throughout a volume | **Density** | A surface around dense regions. Thickness depends on sampling and settings. |
+| On one surface with uneven spacing | **Advanced** | Surface triangles plus locally supported connections in sparse regions. |
 
 Select the method in **Prepare → Mesh point cloud** and choose **Preview mesh**. Switch between **Points**, **Shaded** and **Wireframe** (**Quad wire** in Density) without changing the camera. Orbit the part, use **+** or **−** to zoom and look through each passage. Inspect thin rims and areas where two surfaces nearly touch.
+
+### Advanced Surface
+
+From the starting bracket, choose **Prepare → Try uneven scan → Preview mesh**. Inspect the change in spacing and the deliberate opening in wireframe. Use **Discard** to compare **Surface** on the same points.
+
+Leave **Maximum edge** at **0** for adaptive spacing. A positive value runs standard Surface with that fixed limit. Advanced can take longer. Sharp folds may remain split, and a narrow gap can be hard to distinguish from missing samples. Inspect openings, thin walls and nearby parts before applying.
 
 ### Surface
 
@@ -62,7 +77,11 @@ Run these commands at the repository root with Python 3.9+ and Node.js 22+.
 ```sh
 python3 build.py --test
 node tests/cloud-bracket.cjs
+node tests/advanced-bracket.cjs
+node tests/advanced-slots.cjs
 ```
+
+The Advanced checks repeat the bracket tests and look for accidental connections across gaps of five widths. For browser checks, install Python Playwright, Pillow and a Playwright browser. Run `python3 tests/cloud-analysis-browser.py` and `python3 tests/advanced-browser.py`. Add `--webkit` for WebKit.
 
 The [Surface comparison](../tests/cloud-bracket.cjs) samples the 6,860-triangle reference bracket, shuffles the points and gives the mesher only XYZ coordinates. The dense case uses a minimum separation of 1 mm. For the damaged case, the test removes an 8 mm diameter disk and adds up to ±0.03 mm error on each axis. Coverage is the percentage of 25,000 independent, area-weighted reference samples within 0.25 mm of the reconstructed surface.
 
